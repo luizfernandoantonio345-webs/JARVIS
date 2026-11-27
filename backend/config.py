@@ -11,7 +11,9 @@ from pathlib import Path
 # Load .env from project root
 _root_dir = Path(__file__).parent.parent
 _env_file = _root_dir / ".env"
-if _env_file.exists():
+# JARVIS_NO_DOTENV=1 (definido pelo conftest) isola os testes do .env real,
+# que com override=True sobrescreveria as variaveis de teste.
+if _env_file.exists() and os.getenv("JARVIS_NO_DOTENV") != "1":
     try:
         from dotenv import load_dotenv
         load_dotenv(_env_file, override=True)

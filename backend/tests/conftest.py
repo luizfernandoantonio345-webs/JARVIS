@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 # ── Variáveis de ambiente para testes ────────────────────────────────────────
 # JARVIS_SECRET_KEY vazio = Guardian desativado (modo aberto, para testes gerais)
+os.environ["JARVIS_NO_DOTENV"] = "1"  # nao ler o .env real da maquina
 os.environ["JARVIS_MODEL"] = "smollm2:135m"
 os.environ["JARVIS_VOICE_ENABLED"] = "false"
 os.environ["JARVIS_HEADSET_MODE"] = "false"
