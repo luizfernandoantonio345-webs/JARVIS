@@ -82,7 +82,9 @@ def _try_instant_agent(message: str) -> str | None:
 
     sys_kw = ["cpu", "ram", "memória do sistema", "desempenho", "performance do sistema",
               "uso de memória", "processos"]
-    if any(k in msg for k in sys_kw):
+    # Palavra inteira: substring fazia "programação" casar com "ram".
+    import re as _re
+    if any(_re.search(rf"\b{_re.escape(k)}\b", msg) for k in sys_kw):
         try:
             import psutil
             cpu = psutil.cpu_percent(interval=0.5)
