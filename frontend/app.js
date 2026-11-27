@@ -195,9 +195,13 @@ const snips=[
 <span class="ln">48</span>    <span class="kw">return</span> tts.speak(response)`,
 ];
 let ci=0;
+// O painel de codigo (#codeEl/#clinf) saiu do HTML no 04aecca. Sem esta guarda,
+// cEl=null derruba o script aqui, antes do orbe e do WebSocket iniciarem.
 const cEl=document.getElementById('codeEl');
-cEl.innerHTML=snips[0];cEl.style.transition='opacity 0.32s';
-setInterval(()=>{ci=(ci+1)%snips.length;cEl.style.opacity='0';setTimeout(()=>{cEl.innerHTML=snips[ci];cEl.style.opacity='1';document.getElementById('clinf').textContent=`SL#${17+ci*12} / 060`;},340);},5000);
+if(cEl){
+  cEl.innerHTML=snips[0];cEl.style.transition='opacity 0.32s';
+  setInterval(()=>{ci=(ci+1)%snips.length;cEl.style.opacity='0';setTimeout(()=>{cEl.innerHTML=snips[ci];cEl.style.opacity='1';const inf=document.getElementById('clinf');if(inf)inf.textContent=`SL#${17+ci*12} / 060`;},340);},5000);
+}
 const DSC='01アイウエオカキABCDEFX¥§∑∂√∞≠≈ΩΨΦ';
 function buildStreams(){
   ['ds-l','ds-r'].forEach(id=>{const el=document.getElementById(id);el.innerHTML='';const rows=Math.floor(H/11)+5;for(let i=0;i<rows;i++){const d=document.createElement('div');d.className='dsc';d.textContent=DSC[Math.floor(Math.random()*DSC.length)];d.style.animationDuration=(2+Math.random()*4.5)+'s';d.style.animationDelay=(Math.random()*5)+'s';el.appendChild(d);}});
@@ -645,7 +649,10 @@ document.addEventListener('keydown',e=>{
   if(e.key==='0'){hideAll();setSpeaking(false)}
 });
 cmdText.addEventListener('keydown',e=>{
-  if(e.key==='Enter'){runCmd(cmdText.value);cmdInput.classList.remove('show')}
+  // Enter e tratado so pelo handler com historico/Shift+Enter (mais abaixo).
+  // Os dois chamavam runCmd: cada Enter mandava 2 POST /chat/stream e o
+  // cronometro do 1o startElapsed() nunca parava.
+  if(e.key==='Enter'&&!e.shiftKey){cmdInput.classList.remove('show')}
   if(e.key==='Escape'){cmdInput.classList.remove('show')}
   e.stopPropagation();
 });
@@ -1540,6 +1547,8 @@ function _startMediaKeepAlive(){
 
 // ── VIBRATION FEEDBACK ────────────────────────────────────────────────────────
 function vibrateDevice(pattern=[50,30,50]){
+  // Sem gesto do usuario o Chrome bloqueia e loga erro no console mesmo dentro do try
+  if(navigator.userActivation&&!navigator.userActivation.hasBeenActive)return;
   try{if(navigator.vibrate)navigator.vibrate(pattern);}catch(e){}
 }
 
@@ -2151,7 +2160,10 @@ function toggleAutoScroll(v){
 // Patch appendResponse para respeitar auto-scroll
 const _origAppendResponse=window.appendResponse;
 window.appendResponse=function(chunk){
-  _origAppendResponse?.(chunk)||appendResponse(chunk);
+  // So a original. O antigo "_orig?.(chunk)||appendResponse(chunk)" caia sempre
+  // no || (a original retorna undefined) e appendResponse aqui ja e este wrapper:
+  // recursao infinita que congelava a aba no primeiro token recebido.
+  _origAppendResponse(chunk);
   if(_autoScroll){const rp=document.getElementById('respanel');if(rp)rp.scrollTop=rp.scrollHeight;}
 };
 

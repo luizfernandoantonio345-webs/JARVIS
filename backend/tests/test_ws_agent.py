@@ -228,3 +228,33 @@ async def test_confirmacao_orfa_recebe_ack_negativo(app):
         ack = await ws.receber()
         assert ack["type"] == "agent_confirm_ack"
         assert ack["handled"] is False
+
+
+# ── Heartbeat do frontend ─────────────────────────────────────────────────────
+
+async def test_heartbeat_json_nao_vira_chat(app, monkeypatch):
+    """O frontend manda {"type":"ping"} a cada 30s e {"type":"pong"} em resposta
+    ao ping do servidor. Nenhum dos dois pode chegar ao modelo como mensagem."""
+    import agents.master_orchestrator as mo
+    textos = []
+
+    class _Orq:
+        async def execute(self, texto, session_id, on_token=None):
+            textos.append(texto)
+            if on_token:
+                await on_token("Bom dia, Sir.")
+            return "Bom dia, Sir."
+
+    monkeypatch.setattr(mo, "get_orchestrator", lambda: _Orq())
+
+    async with SocketFalso(app) as ws:
+        await ws.receber()
+        await ws.enviar('{"type":"ping"}')
+        resposta = json.loads((await ws._bruta())["text"])
+        assert resposta == {"type": "pong"}
+        await ws.enviar('{"type":"pong"}')
+        await ws.enviar("bom dia")
+        primeira = await ws.receber()
+        assert primeira.get("status") == "thinking"
+        await ws.coletar(ate="done")
+    assert textos == ["bom dia"]

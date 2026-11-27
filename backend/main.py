@@ -1,5 +1,6 @@
 """JARVIS Backend — FastAPI v9.0"""
 import asyncio
+import json
 import logging
 import os
 import sys
@@ -471,6 +472,19 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
             if data.strip() == '__ping__':
                 await ws.send_json({'type': 'pong'})
                 continue
+            # O frontend manda heartbeat como JSON ({"type":"ping"} a cada 30s e
+            # {"type":"pong"} em resposta ao nosso ping). Sem isto, cada um virava
+            # mensagem de chat e ia ao LLM ("Pong. Como posso ajudar?").
+            if data.lstrip().startswith('{'):
+                try:
+                    _ctl = json.loads(data).get('type')
+                except Exception:
+                    _ctl = None
+                if _ctl == 'ping':
+                    await ws.send_json({'type': 'pong'})
+                    continue
+                if _ctl == 'pong':
+                    continue
 
             # Resposta de confirmação de ação irreversível: libera a thread do
             # agente que está parada esperando e volta a ouvir.

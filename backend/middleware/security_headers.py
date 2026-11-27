@@ -27,7 +27,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         # Content Security Policy (restrictive)
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline'; "  # Allow inline for dashboard
+            # Allow inline for dashboard + mermaid (diagramas), so o caminho dele no CDN
+            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/mermaid@10/; "
             "style-src 'self' 'unsafe-inline'; "  # Allow inline CSS
             "img-src 'self' data:; "
             "font-src 'self'; "
@@ -47,7 +48,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "geolocation=(), "
             "gyroscope=(), "
             "magnetometer=(), "
-            "microphone=(), "
+            "microphone=(self), "  # entrada de voz da interface; () bloqueava o getUserMedia
             "payment=(), "
             "usb=()"
         )

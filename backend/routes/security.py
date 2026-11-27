@@ -71,10 +71,18 @@ class DeviceBanRequest(BaseModel):
 def _get_guardian():
     try:
         from security.guardian import get_guardian
-        return get_guardian()
     except ImportError:
         from backend.security.guardian import get_guardian
-        return get_guardian()
+    return get_guardian()  # RuntimeError se o Guardian nao subiu (chave vazia)
+
+
+_DISABLED_STATUS = {
+    "status": "disabled",
+    "active": False,
+    "lockdown": False,
+    "security_score": None,
+    "detail": "Guardian desativado (JARVIS_SECRET_KEY vazia) — modo local aberto",
+}
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -82,14 +90,24 @@ def _get_guardian():
 @router.get("/status")
 async def security_status():
     """Dashboard completo de segurança (alias de /guardian)."""
-    guardian = _get_guardian()
+    try:
+        guardian = _get_guardian()
+    except RuntimeError:
+        # Sem JARVIS_SECRET_KEY (padrao local) o Guardian nao sobe; o painel
+        # le esta rota ao carregar e recebia 500.
+        return dict(_DISABLED_STATUS)
     return guardian.security_status()
 
 
 @router.get("/guardian")
 async def guardian_status():
     """Status completo do Guardian — tokens, IPs bloqueados, ameaças."""
-    guardian = _get_guardian()
+    try:
+        guardian = _get_guardian()
+    except RuntimeError:
+        # Sem JARVIS_SECRET_KEY (padrao local) o Guardian nao sobe; o painel
+        # le esta rota ao carregar e recebia 500.
+        return dict(_DISABLED_STATUS)
     return guardian.security_status()
 
 
