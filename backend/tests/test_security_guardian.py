@@ -155,6 +155,19 @@ class TestAutoBan:
         failures = guardian.detector.get_auth_failures(ip)
         assert failures >= 1
 
+    def test_one_bad_request_counts_once(self, guardian):
+        ip = "10.200.0.4"
+        guardian.check_request(ip, "/api", "POST", token="w" * 64)
+        assert guardian.detector.get_auth_failures(ip) == 1
+
+    def test_no_ban_before_limit(self, guardian):
+        ip = "10.200.0.5"
+        limit = guardian.detector.max_auth_failures
+        for _ in range(limit - 1):
+            guardian.check_request(ip, "/api", "POST", token="v" * 64)
+        blocked, _ = guardian.auth.is_ip_blocked(ip)
+        assert blocked is False
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # PAYLOAD SCAN
@@ -438,3 +451,30 @@ class TestDeviceBan:
             assert "honeypot_triggers" in status
         except AttributeError:
             pytest.skip("honeypot_triggers not in status")
+
+
+# ── Interface pública e WebSocket ──────────────────────────────────────────────
+
+class TestRootAndWebSocket:
+    def test_root_is_public(self, guardian):
+        ok, status, _ = guardian.check_request("10.0.0.9", "/", "GET")
+        assert ok and status == 200
+
+    def test_root_prefix_does_not_open_api(self, guardian):
+        ok, status, _ = guardian.check_request("10.0.0.9", "/chat", "POST")
+        assert not ok and status == 401
+
+    def test_ws_without_token_denied(self, guardian):
+        ok, _ = guardian.check_ws("10.0.0.9", "")
+        assert not ok
+
+    def test_ws_with_valid_token_allowed(self, guardian):
+        token = guardian.auth.generate_token("ws-device")
+        ok, device = guardian.check_ws("10.0.0.9", token)
+        assert ok and device == "ws-device"
+
+    def test_ws_denied_in_lockdown(self, guardian):
+        token = guardian.auth.generate_token("ws-device")
+        guardian.enable_lockdown()
+        ok, _ = guardian.check_ws("10.0.0.9", token)
+        assert not ok

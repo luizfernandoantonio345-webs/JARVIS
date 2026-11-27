@@ -142,7 +142,10 @@ class JarvisGuardian:
         )
 
         if not token_ok:
-            should_ban, failures = self.detector.record_auth_failure(ip, path)
+            # inspect_request(auth_ok=False) acima já contou esta falha;
+            # chamar record_auth_failure aqui contaria a mesma requisição duas vezes.
+            failures = self.detector.get_auth_failures(ip)
+            should_ban = failures >= self.detector.max_auth_failures
             if should_ban:
                 self._auto_ban(ip, ThreatEvent(
                     ip=ip, threat_type="brute_force",
@@ -159,6 +162,32 @@ class JarvisGuardian:
             return False, status, event.detail
 
         return True, 200, device_name
+
+    def check_ws(self, ip: str, token: str = "") -> tuple[bool, str]:
+        """
+        Verificação para WebSocket, que não passa pelo middleware HTTP.
+        Mesmas regras do HTTP para rota protegida: lockdown, allowlist,
+        IP bloqueado e token válido. Retorna (permitido, motivo).
+        """
+        if self._lockdown:
+            return False, "Sistema em lockdown"
+        if self.auth.is_ip_allowlisted(ip):
+            return True, "allowlisted"
+        blocked, reason = self.auth.is_ip_blocked(ip)
+        if blocked:
+            return False, f"Acesso negado: {reason}"
+        token_ok, device_name = self.auth.validate_token(token, ip)
+        if not token_ok:
+            should_ban, failures = self.detector.record_auth_failure(ip, "/ws")
+            if should_ban:
+                self._auto_ban(ip, ThreatEvent(
+                    ip=ip, threat_type="brute_force",
+                    level=ThreatLevel.CRITICAL,
+                    detail=f"Brute force WS: {failures} falhas de autenticação",
+                    path="/ws",
+                ))
+            return False, "Token inválido"
+        return True, device_name
 
     # ── Auto-ban ──────────────────────────────────────────────────────────────
 
@@ -225,6 +254,10 @@ class JarvisGuardian:
     @staticmethod
     def _is_public_path(path: str) -> bool:
         """Rotas que não exigem token."""
+        # "/" serve só o index.html estático; o token vem depois, do localStorage,
+        # nas chamadas de API. Sem isso a interface dá 401 ao abrir sem ?auth=.
+        if path == "/":
+            return True
         public = (
             "/health", "/ping", "/sw.js", "/manifest.json",
             "/static/", "/favicon",

@@ -427,6 +427,16 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
             return
     except Exception:
         pass  # Fail-open: se guard falhar, permite conexão
+
+    # ── Guardian: o middleware HTTP não cobre WebSocket, então o token
+    # (?auth=, enviado pelo frontend) é validado aqui. Fail-closed.
+    if _guardian:
+        client_ip = ws.client.host if ws.client else "unknown"
+        ok, reason = _guardian.check_ws(client_ip, ws.query_params.get('auth', ''))
+        if not ok:
+            await ws.close(code=1008, reason=reason)
+            log.warning('[WS] Conexão recusada pelo Guardian: %s — %s', client_ip, reason)
+            return
     await manager.connect(ws)
 
     # Accept a stable session_id from the client (stored in localStorage).
