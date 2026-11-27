@@ -4,6 +4,7 @@
 
 # ── Core Framework ─────────────────────────────────────────────────────────────
 fastapi==0.115.0
+python-multipart>=0.0.9   # Form/UploadFile: sem ele a rota /voice nao carrega
 uvicorn[standard]==0.32.0
 pydantic==2.8.2
 pydantic-settings==2.4.0
@@ -28,6 +29,8 @@ pydub>=0.25.1
 
 # ── Voice STT (optional — requires model download ~150MB) ────────────────────
 faster-whisper>=1.0.3
+# faster-whisper 1.2.1 chama av.open(metadata_errors=...), removido no av 19
+av>=11,<19
 
 # ── Vector Store & Embeddings ─────────────────────────────────────────────────
 chromadb>=0.5.0
@@ -46,12 +49,23 @@ structlog>=24.1.0
 
 # ── Security & Crypto ─────────────────────────────────────────────────────────
 cryptography>=41.0
+slowapi>=0.1.9             # RateLimiter
 
 # ── File Operations ───────────────────────────────────────────────────────────
 Pillow>=10.0.0
 
 # ── System Utilities ──────────────────────────────────────────────────────────
 watchdog>=6.0.0
+
+# ── Action modules (controle do PC, navegador, git) ───────────────────────────
+# Linux: exigem tambem  apt install xclip gnome-screenshot
+# Playwright: depois rode  python -m playwright install chromium
+pyautogui>=0.9.54
+pyperclip>=1.8
+GitPython>=3.1
+PyGithub>=2.1
+playwright>=1.40
+opencv-python-headless>=4.8   # screen_processor: captura da camera
 
 # ── Testing ───────────────────────────────────────────────────────────────────
 pytest>=8.0.0

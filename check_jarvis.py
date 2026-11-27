@@ -10,6 +10,13 @@ ROOT = Path(__file__).parent
 BACKEND = ROOT / "backend"
 sys.path.insert(0, str(BACKEND))
 
+# Carrega o .env antes das checagens (o modelo e a URL do Ollama vem dele)
+try:
+    from dotenv import load_dotenv
+    load_dotenv(ROOT / ".env", override=False)
+except ImportError:
+    pass
+
 _issues = 0
 _warns  = 0
 
@@ -58,7 +65,7 @@ for pkg, name in optional.items():
     try:
         __import__(pkg)
         check(name, True)
-    except ImportError:
+    except (ImportError, OSError):  # OSError: lib de sistema ausente (ex: PortAudio)
         check(name, False, "nao instalado -- funcionalidade opcional desabilitada", warn=True)
 
 # ── 3. Ollama ─────────────────────────────────────────────
@@ -80,7 +87,7 @@ except Exception as e:
 
 # ── 4. Banco de dados ─────────────────────────────────────
 print("\n[4] Banco de dados")
-db_path = ROOT / "backend" / "security.db"
+db_path = ROOT / "backend" / "data" / "security.db"
 try:
     if db_path.exists():
         con = sqlite3.connect(str(db_path))
@@ -134,7 +141,7 @@ print()
 print("=" * 58)
 if _issues == 0:
     print(f"  OK  JARVIS pronto! ({_warns} aviso(s))")
-    print("  Execute: .\\start_jarvis.bat  (ou start_jarvis_escola.bat)")
+    print("  Execute: ./start.sh  (Linux)  |  start.bat  (Windows)")
 else:
     print(f"  ERRO: {_issues} problema(s) critico(s), {_warns} aviso(s).")
     print("  Corrija os [ERRO] acima antes de iniciar.")
