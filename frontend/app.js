@@ -1,5 +1,8 @@
+// Mesmo endereco pelo qual a pagina foi aberta: http://localhost:8000 no PC,
+// https://<pc>.ts.net no iPhone (Tailscale). Antes era http + porta 8000 fixos:
+// pelo HTTPS do celular a pagina tentava a porta errada e sem criptografia.
 const _h = window.location.hostname || 'localhost';
-const API_URL = `http://${_h}:8000`;
+const API_URL = window.location.protocol.startsWith('http') ? window.location.origin : 'http://localhost:8000';
 // session_id persiste entre recarregamentos via localStorage
 let _sessionId = localStorage.getItem('jarvis_session') || '';
 
@@ -30,7 +33,8 @@ function _wsUrl(){
   const params=[];
   if(_sessionId)params.push('session_id='+_sessionId);
   if(tok)params.push('auth='+tok);
-  return`ws://${_h}:8000/ws/jarvis${params.length?'?'+params.join('&'):''}`;
+  const base=API_URL.replace(/^http/,'ws');  // https -> wss
+  return`${base}/ws/jarvis${params.length?'?'+params.join('&'):''}`;
 }
 const WS_URL = _wsUrl(); // mantido para compatibilidade
 const cvStars=document.getElementById('c-stars'),cxS=cvStars.getContext('2d');
@@ -42,7 +46,7 @@ function resize(){
   W=window.innerWidth;H=window.innerHeight;
   [cvStars,cvRings,cvOrb,cvFx].forEach(c=>{c.width=W;c.height=H});
   CX=W/2;CY=H/2;R=Math.min(W,H)*0.22;
-  buildMap();drawCharts();buildStreams();initStars();
+  drawCharts();buildStreams();initStars();
 }
 window.addEventListener('resize',resize);
 let t=0,al=0,tal=0,speaking=false,wvis=false,alertMode=false;
@@ -165,43 +169,7 @@ function drawChart(id,data,color,fill){
   mctx.beginPath();data.forEach((v,i)=>{const x=pad+i*bw+bw/2,y=h-(v/100)*(h*0.92);i===0?mctx.moveTo(x,y):mctx.lineTo(x,y)});mctx.strokeStyle=color;mctx.lineWidth=1.1;mctx.stroke();
 }
 function drawCharts(){drawChart('cc',cpuH,'rgba(0,229,255,0.72)','rgba(0,229,255,0.062)');drawChart('rc',ramH,'rgba(255,200,80,0.65)','rgba(255,200,80,0.05)');}
-function buildMap(){
-  const w=document.getElementById('mapwrap');if(!w)return;
-  w.querySelectorAll('.mdot').forEach(d=>d.remove());
-  [{t:'17%',l:'12%',dl:'0s'},{t:'31%',l:'49%',dl:'.5s'},{t:'59%',l:'67%',dl:'1s'},{t:'19%',l:'79%',dl:'.3s'},{t:'63%',l:'27%',dl:'.8s'},{t:'41%',l:'91%',dl:'1.35s'}].forEach(d=>{const el=document.createElement('div');el.className='mdot';el.style.top=d.t;el.style.left=d.l;el.style.animationDelay=d.dl;w.appendChild(el);});
-}
-const snips=[
-`<span class="ln">16</span><span class="kw">import</span> jarvis.neural <span class="kw">as</span> nn
-<span class="ln">17</span>
-<span class="ln">18</span><span class="kw">def</span> <span class="fn">optimize_neural_path</span>(self, data_stream):
-<span class="ln">19</span>    <span class="kw">return</span> data_stream.processed
-<span class="ln">20</span>
-<span class="ln">21</span><span class="kw">def</span> <span class="fn">optimize_procalpath</span>(self, data_stream):
-<span class="ln">22</span>    data_stream.stream = deste.data_stream
-<span class="ln">23</span>    <span class="kw">return</span> data_stream.procset(self)`,
-`<span class="ln">30</span>
-<span class="ln">31</span><span class="cm"># Neural defense — Stark v10 —</span>
-<span class="ln">32</span><span class="kw">class</span> <span class="fn">NeuralCore</span>:
-<span class="ln">33</span>    version = <span class="st">"10.4-stark"</span>
-<span class="ln">34</span>    <span class="kw">def</span> <span class="fn">__init__</span>(self):
-<span class="ln">35</span>        self.active = <span class="kw">True</span>
-<span class="ln">36</span>        self.mode = <span class="st">"stark_priority"</span>`,
-`<span class="ln">42</span><span class="kw">async def</span> <span class="fn">listen_voice</span>():
-<span class="ln">43</span>    audio = <span class="kw">await</span> capture_stream()
-<span class="ln">44</span>    <span class="cm"># STT pipeline stark mark X</span>
-<span class="ln">45</span>    text = stt.transcribe(audio)
-<span class="ln">46</span>    response = <span class="kw">await</span> orq.process(
-<span class="ln">47</span>        text, source=<span class="st">"voice_input"</span>)
-<span class="ln">48</span>    <span class="kw">return</span> tts.speak(response)`,
-];
-let ci=0;
-// O painel de codigo (#codeEl/#clinf) saiu do HTML no 04aecca. Sem esta guarda,
-// cEl=null derruba o script aqui, antes do orbe e do WebSocket iniciarem.
-const cEl=document.getElementById('codeEl');
-if(cEl){
-  cEl.innerHTML=snips[0];cEl.style.transition='opacity 0.32s';
-  setInterval(()=>{ci=(ci+1)%snips.length;cEl.style.opacity='0';setTimeout(()=>{cEl.innerHTML=snips[ci];cEl.style.opacity='1';const inf=document.getElementById('clinf');if(inf)inf.textContent=`SL#${17+ci*12} / 060`;},340);},5000);
-}
+// Painel de codigo animado (#codeEl) e mapa (#mapwrap) sairam do HTML; codigo removido.
 const DSC='01アイウエオカキABCDEFX¥§∑∂√∞≠≈ΩΨΦ';
 function buildStreams(){
   ['ds-l','ds-r'].forEach(id=>{const el=document.getElementById(id);el.innerHTML='';const rows=Math.floor(H/11)+5;for(let i=0;i<rows;i++){const d=document.createElement('div');d.className='dsc';d.textContent=DSC[Math.floor(Math.random()*DSC.length)];d.style.animationDuration=(2+Math.random()*4.5)+'s';d.style.animationDelay=(Math.random()*5)+'s';el.appendChild(d);}});
@@ -349,9 +317,15 @@ function setSpeaking(v,dur){
 }
 // ── SEND MESSAGE via SSE stream ──
 let currentStream=null;
+let _ultimoEnvio={txt:'',em:0};
 function sendMessage(msg){
   if(!msg.trim())return;
+  const _norm=msg.trim().toLowerCase().replace(/[.!?,]+$/,'');
+  if(_norm===_ultimoEnvio.txt&&Date.now()-_ultimoEnvio.em<5000){addEvent('info','Pedido repetido ignorado');return;}
+  _ultimoEnvio={txt:_norm,em:Date.now()};
+  const porVoz=!!window._origemVoz;window._origemVoz=false;
   if(currentStream){currentStream.abort();currentStream=null;}
+  if(window.JarvisTTS)window.JarvisTTS.calar();_ttsStream.reset();
   clearResponse();resPanel.classList.add('show');
   document.getElementById('stlive').textContent='STATUS: PROCESSANDO...';
   document.getElementById('sbar').classList.add('on');
@@ -371,7 +345,7 @@ function sendMessage(msg){
     body:JSON.stringify({message:msg,session_id:_sessionId||'jarvis'})
   }).then(async r=>{
     const reader=r.body.getReader(),dec=new TextDecoder();
-    let buf='',gotFirst=false;
+    let buf='',gotFirst=false,spoke=false;
     while(true){
       const{done,value}=await reader.read();if(done)break;
       buf+=dec.decode(value,{stream:true});
@@ -382,14 +356,19 @@ function sendMessage(msg){
           const ev=JSON.parse(line.slice(5).trim());
           if(ev.type==='token'){
             if(!gotFirst){removeThinking();gotFirst=true;}
-            appendResponse(ev.content);
+            appendResponse(ev.content);_ttsStream.token(ev.content);
           }else if(ev.type==='turbo'){
             removeThinking();showResponse(ev.response);setSpeaking(true,3500);
-            addConvEntry('jarvis',ev.response);
+            // resposta de comando (clima, noticias, musica) e feita para a voz: fala inteira
+            addConvEntry('jarvis',ev.response);_falarResposta(ev.response,ev.tier==='instant');spoke=true;
+            // Pergunta de volta ("Qual musica, senhor?"): ouve a resposta sem
+            // precisar de "JARVIS" de novo, como a Alexa.
+            if(porVoz&&ev.tier==='instant'&&/\?\s*$/.test(ev.response))_ouvirResposta();
             addEvent('ok',`RESP [${ev.tier||'turbo'}]: ${ev.response.substring(0,60)}…`);
           }else if(ev.type==='done'){
             stopElapsed();setSpeaking(true,3500);currentStream=null;
-            if(_fullResponseText){addConvEntry('jarvis',_fullResponseText);}
+            // turbo ja registrou e falou a resposta; o done que vem depois nao repete
+            if(_fullResponseText&&!spoke){addConvEntry('jarvis',_fullResponseText);_ttsStream.fim();}
             addEvent('ok',`CONCLUÍDO em ${((Date.now()-_reqStart)/1000).toFixed(1)}s`);
           }else if(ev.type==='error'){
             removeThinking();showResponse('⚠ Erro: '+ev.detail);setSpeaking(false);currentStream=null;
@@ -433,6 +412,27 @@ function connectWS(){
       try{
         const m=JSON.parse(ev.data);
         if(m.type==='ping'){ws.send(JSON.stringify({type:'pong'}));return;}
+        // Comando ouvido pela escuta LOCAL (backend, sem Google): a janela executa
+        if(m.type==='comando_voz'){
+          const t=(m.texto||'').trim();
+          if(window.JarvisTTS&&window.JarvisTTS.estaFalando()&&/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t)){
+            window.JarvisTTS.calar();addEvent('voice','FALA INTERROMPIDA');return;
+          }
+          if(_pttWhisper||!t)return;
+          window._origemVoz=true;cmdText.value=t;cmdInput.classList.add('show');
+          addEvent('voice','OUVI (local): '+t.substring(0,60));runCmd(t);
+          setTimeout(()=>cmdInput.classList.remove('show'),1600);
+          return;
+        }
+        // Atalho global (Super+J): comeca a ouvir; apertar de novo encerra.
+        if(m.type==='ouvir'){
+          // segunda barreira contra a repeticao do teclado (ver jarvis-ouvir.sh)
+          const agora=Date.now();if(agora-(window._ultimoOuvir||0)<800){window._ultimoOuvir=agora;return;}
+          window._ultimoOuvir=agora;
+          if(_pttWhisper){stopRecording();return;}
+          if(!_vozOcupada){window._origemVoz=true;startRecording();addEvent('voice','ATALHO: ouvindo');}
+          return;
+        }
         if(m.type==='pong'||m.status==='pong'){
           const lat=Date.now()-_wsPingSent;
           document.getElementById('sWsLatency').textContent=lat+'ms';
@@ -449,7 +449,7 @@ function connectWS(){
             // Toca no NAVEGADOR para o orb poder analisar a voz. Se o backend
             // tambem estiver falando (JARVIS_VOICE_ENABLED=true), desligue um
             // dos dois para nao ouvir em dobro.
-            window.JarvisTTS&&window.JarvisTTS.falar(m.message);
+            _falarResposta(m.message);
           }
           addEvent('voice','TTS: FALANDO');}
         if(m.status==='thinking'){document.getElementById('stlive').textContent='STATUS: PROCESSANDO...';addEvent('ai','PROCESSANDO...');}
@@ -523,15 +523,6 @@ function _onSecurityAlert(m){
     ss.textContent=`ALERTA ${_secAlertCount}x — ${typeLabel}`;
     ss.style.color=color;
   }
-  // Registrar no console de ameaças (se existir)
-  const tc=document.getElementById('threatConsole');
-  if(tc){
-    const row=document.createElement('div');
-    row.style.cssText=`padding:2px 4px;border-left:2px solid ${color};margin:1px 0;font-size:clamp(5px,0.55vw,6.5px)`;
-    row.textContent=`[${new Date().toLocaleTimeString()}] ${lvl.toUpperCase()} ${typeLabel} ${m.ip||''}`;
-    tc.prepend(row);
-    if(tc.children.length>50)tc.lastChild.remove();
-  }
 }
 // ── COMMAND SYSTEM ──
 const cmdInput=document.getElementById('cmdinput'),cmdText=document.getElementById('cmdtext');
@@ -556,24 +547,341 @@ const CMDS={
 function runCmd(raw){
   const cmd=raw.trim().toLowerCase();
   if(!cmd)return;
+  if(typeof _respostaFaladaAConfirmacao==='function'&&_respostaFaladaAConfirmacao(raw))return;
   _hasInteracted=true;
   let ran=false;
-  for(const key in CMDS){if(cmd.includes(key)){CMDS[key]();addConvEntry('user',raw);addEvent('info','CMD: '+key);ran=true;break}}
+  // Comando de tela so quando a frase E o comando ("fechar", "mostrar tudo").
+  // Antes bastava CONTER a palavra: "e normal o PC esquentar?" ou "como
+  // fechar um processo" nunca chegavam ao JARVIS.
+  const chave=cmd.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^(jarvis[\s,]+)/,'').replace(/[.!?,;:]+/g,' ').replace(/\s+/g,' ').trim();
+  if(Object.prototype.hasOwnProperty.call(CMDS,chave)){CMDS[chave]();addConvEntry('user',raw);addEvent('info','CMD: '+chave);ran=true;}
   if(!ran&&cmd.length>2){sendMessage(raw);showAll();}
 }
+// Respostas do chat (SSE) nao passavam pelo TTS: so as que vinham pelo WS
+// com status 'speaking' falavam. Codigo nao e lido em voz alta.
+function _ttsMudo(){return typeof _ttsIsMuted!=='undefined'&&_ttsIsMuted;}
+function _limparParaFala(texto){
+  return texto
+    .replace(/```[\s\S]*?```/g,' O código está no painel. ')
+    .replace(/`([^`]*)`/g,'$1')
+    .replace(/\[[A-Z_ ]{3,}\]/g,' ')   // etiquetas de agente: [ARCHITECT]
+    .replace(/https?:\/\/\S+/g,' link ')
+    .replace(/^\s*[-*•]\s+/gm,'')
+    .replace(/^\s*\d+[.)]\s+/gm,'')
+    .replace(/[*_#>|~]/g,'')
+    .replace(/\s+/g,' ').trim();
+}
+// Resposta inteira de uma vez (turbo/WS): tambem vai frase a frase, para a
+// primeira (curta) sintetizar e tocar logo enquanto as outras sao geradas.
+function _falarResposta(texto,inteira){
+  if(_ttsMudo()||!window.JarvisTTS||!texto)return;
+  window.JarvisTTS.calar();
+  _ttsStream.reset();if(inteira)_ttsStream.MAX_FRASES_AGORA=99;
+  _ttsStream.token(texto);_ttsStream.fim();
+}
+// Fala em streaming: cada frase vai para a fila do TTS assim que termina,
+// e a voz comeca enquanto o modelo ainda escreve o resto. Blocos de codigo
+// nao sao lidos: viram uma frase so ao fechar.
+const _ttsStream={
+  buf:'',emCodigo:false,falouCodigo:false,
+  // Fala as 2 primeiras frases (ate ~260 caracteres) e avisa que o resto esta
+  // na tela: resposta longa lida inteira cansa e prende o microfone.
+  MAX_FRASES:2,MAX_CHARS:260,
+  reset(){this.buf='';this.emCodigo=false;this.falouCodigo=false;this.frases=0;this.chars=0;this.cortou=false;this.MAX_FRASES_AGORA=this.MAX_FRASES;},
+  _enviar(frase){
+    const limpo=_limparParaFala(frase);
+    if(!(limpo&&/[\p{L}\p{N}]/u.test(limpo)&&window.JarvisTTS&&!_ttsMudo()))return;
+    if(this.cortou)return;
+    if(this.MAX_FRASES_AGORA<99&&(this.frases>=this.MAX_FRASES_AGORA||this.chars+limpo.length>this.MAX_CHARS*1.3)){
+      if(this.frases>0){this.cortou=true;window.JarvisTTS.enfileirar('Os detalhes estão na tela.');return;}
+    }
+    this.frases++;this.chars+=limpo.length;
+    window.JarvisTTS.enfileirar(limpo);
+  },
+  token(t){
+    this.buf+=t;
+    while(true){
+      if(this.emCodigo){
+        const f=this.buf.indexOf('```');
+        if(f<0)return;
+        this.buf=this.buf.slice(f+3);this.emCodigo=false;
+        if(!this.falouCodigo){this._enviar('O código está no painel.');this.falouCodigo=true;}
+        continue;
+      }
+      const c=this.buf.indexOf('```');
+      // fim de frase: . ! ? … seguido de espaco, ou quebra de linha
+      const re=/[.!?…](?=\s)|\n/g;let m,corte=-1;
+      while((m=re.exec(this.buf))){
+        if(c>=0&&m.index>c)break;
+        // nao corta em abreviacao/numero ("Sr.", "3.5") nem em frase curtinha
+        if(this.buf.slice(0,m.index+1).trim().length>=20){corte=m.index+1;break;}
+      }
+      if(corte>0){this._enviar(this.buf.slice(0,corte));this.buf=this.buf.slice(corte);continue;}
+      if(c>=0){this._enviar(this.buf.slice(0,c));this.buf=this.buf.slice(c+3);this.emCodigo=true;continue;}
+      return;
+    }
+  },
+  fim(){if(!this.emCodigo)this._enviar(this.buf);this.reset();}
+};
+// Avisos do TTS: sem isso a voz falhava em silencio.
+window.addEventListener('jarvis-tts',e=>{
+  const{estado,info}=e.detail||{};
+  // relata cada passo da fala ao backend (journalctl --user -u jarvis | grep DIAG)
+  try{if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'diag',ev:'voz:'+estado,info:String(info||'').slice(0,60),audio:window.JarvisTTS&&window.JarvisTTS.diag()}));}catch(_){}
+  if(estado==='bloqueado'){addEvent('warn','VOZ BLOQUEADA: '+info);showToast('🔊 CLIQUE NA TELA PARA ATIVAR A VOZ','info');}
+  else if(estado==='erro'){addEvent('err','VOZ FALHOU: '+info);showToast('Falha na voz: '+info,'error');}
+  else if(estado==='tocando'){setSpeaking(true,4000);}
+});
+
+// ── PALAVRA DE ATIVACAO ──
+// O reconhecimento fica ouvindo sempre, mas so envia o que vier depois de
+// "JARVIS". "JARVIS, que horas sao?" envia "que horas sao?". So "JARVIS"
+// arma por 8 s e a proxima frase e o comando. Enquanto o JARVIS fala, tudo
+// e ignorado (senao ele ouve a propria voz pela caixa de som).
+// So no INICIO da frase (ate 2 palavras antes: "ei", "ok", "oi"...). Antes
+// valia em qualquer posicao, e falas de TV/conversa que passavam pelo
+// reconhecimento viravam pergunta. "jarbas" saiu: e nome comum.
+// Variantes de como o Chrome escreve "JARVIS". Pode ser permissivo: o
+// Whisper precisa confirmar o "JARVIS" no audio antes de qualquer comando.
+const _WAKE_RE=/^\s*(?:\S+\s+){0,2}?(jarvis|jarves|jarvas|jarvi|javis|jervis|djarvis|jar vis|jarbis|jarbas|garvis|charvis|harvis|já vis|já vi|travis|davis)\b[\s,.:!?-]*/i;
+const _WAKE_JANELA_MS=8000;
+let _wakeArmadoAte=0;
+function _jarvisFalando(){return !!(window.JarvisTTS&&window.JarvisTTS.estaFalando());}
+function _extrairComandoVoz(transcript){
+  const m=transcript.match(_WAKE_RE);
+  if(m)return{wake:true,cmd:transcript.slice(m.index+m[0].length).trim()};
+  return{wake:false,cmd:transcript.trim()};
+}
+function _armarWake(){
+  _wakeArmadoAte=Date.now()+_WAKE_JANELA_MS;
+  if(typeof setWakeWordVisual==='function'){setWakeWordVisual(true);setTimeout(()=>{if(Date.now()>=_wakeArmadoAte)setWakeWordVisual(false);},_WAKE_JANELA_MS);}
+  const h=document.getElementById('hint');if(h)h.textContent='[ ◉ JARVIS: PODE FALAR ]';
+}
+function _desarmarWake(){
+  _wakeArmadoAte=0;
+  if(typeof setWakeWordVisual==='function')setWakeWordVisual(false);
+  const h=document.getElementById('hint');if(h)h.textContent='[ ◉ DIGA "JARVIS" ]';
+}
+// ── COMANDO POR WHISPER LOCAL ──
+// O Chrome so detecta "JARVIS" (rapido, continuo). O comando em si e gravado
+// (voice-capture.js, com supressao de ruido do WebRTC) e transcrito no PC
+// pelo Whisper com vocabulario tecnico — o Chrome trocava "Python" por "pai".
+// Protecoes contra entender errado:
+//  - o Whisper tambem precisa ouvir "JARVIS" (falso disparo por TV/conversa
+//    e descartado em silencio);
+//  - transcricao de baixa confianca -> "Nao entendi, pode repetir?";
+//  - nada e ouvido enquanto o JARVIS fala.
+// "JavaScript"/"Jax" no comeco = Whisper ouvindo "JARVIS" (visto na voz real)
+const _WAKE_QQ=/\b(jarvis|jarves|jarvas|jervis|javis|djarvis|jarvi|jarbis|garvis|charvis|harvis)\b[\s,.:!?-]*|^\s*(javascript|jax)\b[\s,.:!?-]*/i;
+let _whisperOk=false,_vozOcupada=false,_srSess=0,_capturaFimEm=0;
+const _STOP_RE=/\b(jarvis|jarves|javis|jervis)\b[\s,.!]*(para|pare|parar|chega|silencio|silêncio|cala|calado|stop|ok obrigado|obrigado|ja chega|já chega)\b|\b(para|chega|silencio|silêncio)[\s,.!]+(jarvis|jarves|javis)\b/i;
+const _segTratado=new Set(),_segTexto=new Map();
+// modo: 'wake' (Chrome ouviu JARVIS), 'armado' (frase depois de JARVIS) ou
+// 'ptt' (botao do microfone / barra de espaco: nao precisa dizer JARVIS).
+async function _comandoPorWhisper(armado,chave,modo){
+  modo=modo||(armado?'armado':'wake');
+  _vozOcupada=true;
+  if(typeof setWakeWordVisual==='function')setWakeWordVisual(true);
+  const h=document.getElementById('hint');
+  if(h)h.textContent='[ ◉ OUVINDO... ]';
+  const ouvindo=()=>{window.JarvisMic.bipe();if(h)h.textContent='[ ◉ PODE FALAR, SENHOR ]';addEvent('voice','JARVIS: ouvindo…');};
+  const ehResposta=modo==='resposta';if(ehResposta)modo='ptt';
+  if(modo==='ptt')ouvindo();
+  try{
+    const r=await window.JarvisMic.capturar(modo==='ptt'
+      ?{preRollMs:300,jaFalando:false,esperaFalaMs:6000}
+      :{preRollMs:modo==='armado'?1200:2500,jaFalando:true,
+        // so "JARVIS" ate agora (pelo que o Chrome ouviu): bipe e continua gravando
+        soWake:modo==='wake'?()=>{const t=_segTexto.get(chave)||'';const x=_extrairComandoVoz(t);return x.wake&&!x.cmd;}:null,
+        aoSoWake:ouvindo});
+    armado=armado||modo==='ptt';
+    if(!r.wav){addEvent('voice','VOZ: nada captado');return;}
+    if(h)h.textContent='[ ◉ ENTENDENDO... ]';
+    let j=null;
+    try{
+      const fd=new FormData();fd.append('audio',r.wav,'comando.wav');
+      if(armado||r.estendida)fd.append('esperando','1');   // depois do bipe: fala esperada
+      const resp=await fetch(`${API_URL}/voice/transcribe`,{method:'POST',body:fd});
+      if(resp.ok)j=await resp.json();
+    }catch(e){}
+    if(!j){
+      // Whisper fora do ar: usa o que o Chrome ouviu
+      const t=_segTexto.get(chave)||'';const{cmd}=_extrairComandoVoz(t);
+      addEvent('warn','WHISPER INDISPONÍVEL — usando reconhecimento do Chrome');
+      if(cmd){_desarmarWake();runCmd(cmd);}
+      return;
+    }
+    const conf=j.confidence!=null?` (${Math.round(j.confidence*100)}%)`:'';
+    if(!j.accepted){
+      addEvent('voice',`VOZ RECUSADA [${j.reason}]: ${(j.text||'').substring(0,50)}${conf}`);
+      // sem fala de verdade (inclui o eco do vocabulario): fica quieto, nao pede repeticao
+      if(j.reason==='sem_fala'||j.reason==='sem_audio'||j.reason==='eco_do_prompt'){if(armado)_armarWake();return;}
+      _falarResposta('Não entendi, senhor. Pode repetir?');_armarWake();
+      return;
+    }
+    // Resposta a uma pergunta ("Qual musica?"): ouvir sem "JARVIS" pega a TV.
+    // Com confianca baixa ("Obrigado a todos", 41%) pede de novo em vez de tocar.
+    if(ehResposta&&j.confidence!=null&&j.confidence<0.5){
+      addEvent('voice',`RESPOSTA INCERTA (${Math.round(j.confidence*100)}%): ${j.text.substring(0,40)}`);
+      _falarResposta('Não entendi o nome, senhor. Pode repetir?');_ouvirResposta();return;
+    }
+    // Frase mal ouvida ("JARVIS, vai te pegar o meu?", 43%) ia ao modelo e
+    // voltava uma recusa sem sentido. Abaixo de 45%: pede para repetir e
+    // ja escuta de novo (sem precisar dizer "JARVIS").
+    if(!ehResposta&&j.confidence!=null&&j.confidence<0.45){
+      addEvent('voice',`VOZ INCERTA (${Math.round(j.confidence*100)}%): ${j.text.substring(0,50)}`);
+      _falarResposta('Não entendi bem, senhor. Pode repetir?');_ouvirResposta();return;
+    }
+    let cmd;
+    const m=j.text.match(_WAKE_QQ);
+    if(m)cmd=j.text.slice(m.index+m[0].length);
+    // depois do bipe a pessoa respondeu: o chamado ja foi confirmado
+    else if(armado||r.estendida)cmd=j.text;
+    else{addEvent('voice','IGNORADO (sem "JARVIS" no áudio): '+j.text.substring(0,50));return;}
+    cmd=cmd.replace(/^[\s,.:;!?-]+/,'').trim();
+    if(!cmd){addEvent('voice','JARVIS: chamado, mas nenhum comando depois');_desarmarWake();return;}
+    _desarmarWake();
+    cmdText.value=cmd;cmdInput.classList.add('show');
+    addEvent('voice','OUVI: '+cmd.substring(0,60)+conf);
+    window._origemVoz=true;runCmd(cmd);
+    setTimeout(()=>cmdInput.classList.remove('show'),1600);
+  }finally{
+    _capturaFimEm=Date.now();
+    _vozOcupada=false;
+    if(Date.now()>=_wakeArmadoAte)_desarmarWake();
+  }
+}
+// Depois que o JARVIS termina de fazer a pergunta, bipe e escuta a resposta.
+function _ouvirResposta(){
+  if(!_whisperOk||!window.JarvisMic)return;
+  const t0=Date.now();
+  const tick=()=>{
+    if(Date.now()-t0>20000)return;
+    if(_vozOcupada||(window.JarvisTTS&&window.JarvisTTS.estaFalando())){setTimeout(tick,150);return;}
+    _comandoPorWhisper(true,null,'resposta');
+  };
+  setTimeout(tick,400);
+}
+// Janela aberta no proprio PC (localhost) ou em outro aparelho (iPhone pelo
+// Tailscale). A escuta local do backend usa o microfone DO PC: no iPhone ela
+// nao ouve nada, entao la o "JARVIS" e ouvido pela propria pagina.
+const _JANELA_DO_PC=['localhost','127.0.0.1','::1','[::1]'].includes(location.hostname);
 function initSpeech(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const mic=window.JarvisMic?window.JarvisMic.iniciar().then(()=>{_whisperOk=true;addEvent('ok','VOZ: Whisper local + filtro de ruído ativos');return true;}).catch(e=>{addEvent('warn','VOZ: microfone indisponível para o Whisper — '+e.message);return false;}):Promise.resolve(false);
+  if(!_JANELA_DO_PC){
+    mic.then(ok=>{if(ok)_escutaContinua();else document.getElementById('hint').textContent='[ TOQUE NO MICROFONE PARA FALAR ]';});
+    return;
+  }
   if(!SR){document.getElementById('hint').textContent='[ VOZ NÃO SUPORTADA — USE CHROME ]';return;}
+  // Com a escuta LOCAL ativa no backend, o reconhecimento do Chrome (que manda
+  // o audio ao Google) nao e ligado. So liga se a escuta local estiver fora.
+  fetch(`${API_URL}/status/saude`,{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).then(d=>{
+    const local=(d.itens||[]).find(i=>i.nome==='Escuta local');
+    if(local&&local.ok){
+      addEvent('ok','"JARVIS" ouvido no PC (escuta local, sem Google)');
+      document.getElementById('hint').textContent='[ ◉ DIGA "JARVIS" ]';
+    }else{_iniciarSRChrome(SR);}
+  }).catch(()=>_iniciarSRChrome(SR));
+}
+// ── "JARVIS" NO IPHONE / OUTRO APARELHO ──
+// O Safari nao tem reconhecimento continuo confiavel (e mandaria o audio a
+// Apple). Aqui cada trecho de fala vai ao Whisper do PC pelo Tailscale, e so
+// vira comando se comecar com "JARVIS" -- igual a escuta local do PC.
+// Limite do iOS: so ouve com o app aberto na tela (tela bloqueada = mudo).
+const _ESCUTA_CONF_MIN=0.5;
+async function _escutaContinua(){
+  addEvent('ok','"JARVIS" ouvido neste aparelho (Whisper do PC, sem Google/Apple)');
+  document.getElementById('hint').textContent='[ ◉ DIGA "JARVIS" ]';
+  const espera=ms=>new Promise(r=>setTimeout(r,ms));
+  for(;;){
+    try{
+      if(_vozOcupada||_jarvisFalando()||document.hidden||window.JarvisMic.capturando()){await espera(250);continue;}
+      // fala do proprio JARVIS no meio do trecho: descarta (ouviria a si mesmo)
+      const vigia=setInterval(()=>{if(_jarvisFalando()||_vozOcupada)window.JarvisMic.cancelar();},150);
+      let r;
+      try{r=await window.JarvisMic.capturar({preRollMs:400,jaFalando:false,esperaFalaMs:20000,aparar:true});}
+      finally{clearInterval(vigia);}
+      if(!r.wav||r.motivo==='substituida'||_vozOcupada||_jarvisFalando())continue;
+      if(r.segundos>12)continue;               // TV/conversa longa, nao e comando
+      const fd=new FormData();fd.append('audio',r.wav,'escuta.wav');
+      let j=null;
+      try{const resp=await fetch(`${API_URL}/voice/transcribe`,{method:'POST',body:fd});if(resp.ok)j=await resp.json();}catch(e){await espera(2000);}
+      if(!j||!j.accepted||(j.confidence||0)<_ESCUTA_CONF_MIN||_vozOcupada)continue;
+      const m=j.text.match(_WAKE_QQ);
+      if(!m||m.index>12)continue;              // sem "JARVIS" no comeco: ignora
+      const cmd=j.text.slice(m.index+m[0].length).replace(/^[\s,.:;!?-]+/,'').trim();
+      if(!cmd){                                 // so "JARVIS": bipe e escuta o comando
+        if(window.JarvisTTS)window.JarvisTTS.calar();
+        await _comandoPorWhisper(true,null,'ptt');continue;
+      }
+      _capturaFimEm=Date.now();
+      cmdText.value=cmd;cmdInput.classList.add('show');
+      addEvent('voice',`OUVI: ${cmd.substring(0,60)} (${Math.round(j.confidence*100)}%)`);
+      window._origemVoz=true;runCmd(cmd);
+      setTimeout(()=>cmdInput.classList.remove('show'),1600);
+    }catch(e){await espera(1000);}
+  }
+}
+function _iniciarSRChrome(SR){
+  addEvent('warn','Escuta local indisponível: usando o reconhecimento do Chrome');
   const recognition=new SR();recognition.lang='pt-BR';recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=1;
-  recognition.onstart=()=>{document.getElementById('hint').textContent='[ ◉ OUVINDO... ]';};
-  recognition.onresult=(e)=>{for(let i=e.resultIndex;i<e.results.length;i++){const transcript=e.results[i][0].transcript;cmdText.value=transcript;cmdInput.classList.add('show');if(e.results[i].isFinal){addEvent('voice','SPEECH: '+transcript.substring(0,60));runCmd(transcript);setTimeout(()=>cmdInput.classList.remove('show'),1600);}}};
+  recognition.onstart=()=>{_srSess++;_segTratado.clear();_segTexto.clear();document.getElementById('hint').textContent='[ ◉ DIGA "JARVIS" ]';};
+  recognition.onresult=(e)=>{for(let i=e.resultIndex;i<e.results.length;i++){
+    const chave=_srSess+':'+i;
+    const transcript=e.results[i][0].transcript;
+    _segTexto.set(chave,transcript);
+    if(_segTratado.has(chave)||_vozOcupada)continue;
+    if(_jarvisFalando()){
+      // "JARVIS, para" / "chega" / "silencio" corta a fala no meio. Exige o
+      // "JARVIS" junto: "para" sozinho aparece na propria fala dele.
+      if(_STOP_RE.test(transcript)){
+        window.JarvisTTS.calar();_segTratado.add(chave);
+        addEvent('voice','FALA INTERROMPIDA');_capturaFimEm=Date.now();
+      }
+      continue;
+    }
+    const{wake,cmd}=_extrairComandoVoz(transcript);
+    const armado=Date.now()<_wakeArmadoAte;
+    if(!wake&&!armado)continue;               // conversa ambiente: ignora
+    if(_whisperOk){                           // dispara ja no resultado parcial
+      _segTratado.add(chave);
+      // A mesma fala ja foi capturada (Super+J + "JARVIS" falado): sem isso
+      // "o que e Python" era respondido duas vezes.
+      if(Date.now()-_capturaFimEm<2500)continue;
+      _comandoPorWhisper(armado&&!wake,chave);
+      continue;
+    }
+    // sem Whisper: reconhecimento do Chrome, como antes
+    if(cmd){cmdText.value=cmd;cmdInput.classList.add('show');}
+    if(!e.results[i].isFinal)continue;
+    if(!cmd){_armarWake();continue;}
+    _desarmarWake();
+    addEvent('voice','SPEECH: '+cmd.substring(0,60));runCmd(cmd);
+    setTimeout(()=>cmdInput.classList.remove('show'),1600);
+  }};
   recognition.onerror=(e)=>{if(e.error==='no-speech'||e.error==='aborted')return};
   recognition.onend=()=>{setTimeout(()=>{try{recognition.start()}catch(e){}},250)};
   try{recognition.start()}catch(e){}
 }
 // ── VOICE AUDIO CAPTURE & PLAYBACK ──
 let mediaRecorder=null,audioChunks=[],audioStream=null,isRecording=false;
+let _pttWhisper=false;
 async function startRecording(){
+  // Botao/espaco pelo mesmo caminho preciso (Whisper + ruido + confianca).
+  // O caminho antigo gravava 12 s fixos sem vocabulario e mandava direto a
+  // um agente: "JARVIS, toca musica do Spotify" virou "Ja, so ta a musica".
+  if(_whisperOk&&window.JarvisMic){
+    if(_vozOcupada)return;
+    if(window.JarvisTTS)window.JarvisTTS.calar();
+    isRecording=true;_pttWhisper=true;
+    document.getElementById('pttBtn')?.classList.add('active');
+    _comandoPorWhisper(true,null,'ptt').finally(()=>{
+      isRecording=false;_pttWhisper=false;
+      document.getElementById('pttBtn')?.classList.remove('active');
+    });
+    return;
+  }
   try{
     if(!audioStream)audioStream=await navigator.mediaDevices.getUserMedia({audio:true});
     const ac=new(window.AudioContext||window.webkitAudioContext)();
@@ -587,6 +895,7 @@ async function startRecording(){
   }catch(e){console.error('Erro ao gravar:',e);document.getElementById('hint').textContent='[ ✗ ERRO MICROFONE ]';}
 }
 function stopRecording(){
+  if(_pttWhisper){window.JarvisMic.encerrar();return;}
   if(mediaRecorder&&isRecording){
     mediaRecorder.stop();
     document.getElementById('hint').textContent='[ PROCESSANDO... ]';
@@ -714,7 +1023,7 @@ function loop(now){
   if(isRecording)drawWaveform();
   requestAnimationFrame(loop);
 }
-resize();initMic();initSpeech();connectWS();
+resize();initMic();initSpeech();connectWS();setTimeout(initAvisosIphone,1500);
 lastT=performance.now();requestAnimationFrame(loop);
 
 // ── Status real-time: modelo + uptime ───────────────────────────────────────
@@ -1716,23 +2025,69 @@ window.addEventListener('beforeinstallprompt',e=>{
   }
 });
 
-// ── PWA MANIFEST dinâmico ─────────────────────────────────────────────────────
-(function(){
-  try{
-    const manifest={
-      name:'JARVIS Neural Core',short_name:'JARVIS',
-      description:'J.A.R.V.I.S. Personal AI Assistant',
-      start_url:'/',display:'standalone',
-      background_color:'#000000',theme_color:'#00e5ff',
-      orientation:'portrait-primary',
-      icons:[{src:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="%23000" stroke="%2300e5ff" stroke-width="2"/><text x="50" y="68" font-size="52" text-anchor="middle" fill="%2300e5ff" font-family="monospace">J</text></svg>',sizes:'any',type:'image/svg+xml'}]
-    };
-    const blob=new Blob([JSON.stringify(manifest)],{type:'application/json'});
-    const link=document.createElement('link');
-    link.rel='manifest';link.href=URL.createObjectURL(blob);
-    document.head.appendChild(link);
-  }catch(e){}
-})();
+// (O manifesto dinamico em blob: saiu: competia com o /static/manifest.json
+// real e no iPhone atrapalhava o app da Tela de Inicio e as notificacoes.)
+
+// ── AVISOS NO IPHONE (Web Push) ───────────────────────────────────────────────
+// Lembretes e "site pronto" chegam como notificacao mesmo com o app fechado.
+// iOS: so com o JARVIS aberto pela Tela de Inicio, e a permissao precisa de
+// um toque (botao). Na janela do PC nao aparece: la os avisos ja tocam na hora.
+function _b64ParaBytes(b64){
+  const pad='='.repeat((4-b64.length%4)%4);
+  const bin=atob((b64+pad).replace(/-/g,'+').replace(/_/g,'/'));
+  return Uint8Array.from(bin,c=>c.charCodeAt(0));
+}
+async function _inscreverAvisos(){
+  const reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub){
+    const {chave}=await (await fetch(`${API_URL}/push/chave`)).json();
+    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:_b64ParaBytes(chave)});
+  }
+  const r=await fetch(`${API_URL}/push/inscrever`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub.toJSON()})});
+  if(!r.ok)throw new Error('servidor recusou ('+r.status+')');
+  return true;
+}
+function _botaoAvisos(texto,aoTocar){
+  let b=document.getElementById('btnAvisos');
+  if(!b){
+    b=document.createElement('button');b.id='btnAvisos';
+    b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 88px);z-index:9999;'+
+      'background:#001a20;color:#00e5ff;border:1px solid #00e5ff;border-radius:22px;padding:10px 18px;font:600 13px system-ui,sans-serif;'+
+      'box-shadow:0 0 18px rgba(0,229,255,.35)';
+    document.body.appendChild(b);
+  }
+  b.textContent=texto;b.onclick=aoTocar;b.hidden=false;
+  return b;
+}
+function initAvisosIphone(){
+  if(_JANELA_DO_PC||!('serviceWorker' in navigator))return;
+  const ios=/iPhone|iPad/.test(navigator.userAgent);
+  const instalado=window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+  if(!('PushManager' in window)||!('Notification' in window)){
+    if(ios&&!instalado){
+      const b=_botaoAvisos('📲 Para receber avisos: Compartilhar → Adicionar à Tela de Início',()=>{b.hidden=true;});
+      setTimeout(()=>{b.hidden=true;},12000);
+    }
+    return;
+  }
+  if(Notification.permission==='denied')return;
+  if(Notification.permission==='granted'){
+    // ja autorizado: (re)inscreve em silencio (o servidor pode ter perdido)
+    _inscreverAvisos().then(()=>addEvent('ok','AVISOS: ativos neste aparelho')).catch(e=>addEvent('warn','AVISOS: '+e.message));
+    return;
+  }
+  const b=_botaoAvisos('🔔 Ativar avisos do JARVIS neste aparelho',async()=>{
+    b.textContent='…';
+    try{
+      const p=await Notification.requestPermission();
+      if(p!=='granted'){b.textContent='Avisos não autorizados';setTimeout(()=>{b.hidden=true;},3000);return;}
+      await _inscreverAvisos();
+      b.textContent='✔ Avisos ativados';addEvent('ok','AVISOS: ativos neste aparelho');
+      setTimeout(()=>{b.hidden=true;},2500);
+    }catch(e){b.textContent='Falhou: '+e.message;setTimeout(()=>{b.hidden=true;},5000);}
+  });
+}
 
 // ── INICIALIZAÇÃO MOBILE ──────────────────────────────────────────────────────
 setTimeout(()=>{
@@ -2713,6 +3068,7 @@ async function shareResponse(){
 let _ttsIsMuted=false;
 function toggleMute(){
   _ttsIsMuted=!_ttsIsMuted;
+  if(_ttsIsMuted&&window.JarvisTTS)window.JarvisTTS.calar();
   const btn=document.getElementById('muteBtn');
   if(btn){btn.textContent=_ttsIsMuted?'🔇':'🔊';btn.classList.toggle('muted',_ttsIsMuted);}
   showToast(_ttsIsMuted?'TTS SILENCIADO':'TTS ATIVADO','info');
@@ -2807,33 +3163,30 @@ window.renderMd=function(text){
 };
 
 // ── SERVICE HEALTH CHECK ──────────────────────────────────────────────────────
+// Le /status/saude (modelo na GPU, VRAM, ouvido, voz, Spotify, backup).
+// Antes: itens fixos ("Memoria" sempre verde) e, a cada minuto, a lista era
+// ACRESCENTADA de novo ao painel em vez de substituida.
 async function checkServiceHealth(){
-  const services=[
-    {name:'Backend',url:`${API_URL}/health`,id:'svcBackend'},
-    {name:'Ollama',url:`${API_URL}/health`,key:'ollama_ok',id:'svcOllama'},
-    {name:'SQLite',url:`${API_URL}/health`,key:'sqlite_ok',id:'svcSqlite'},
-    {name:'RAG',url:`${API_URL}/chat/rag/stats`,id:'svcRag'},
-  ];
   const agentList=document.getElementById('agentList');
   if(!agentList)return;
+  let bloco=document.getElementById('svcBloco');
+  if(!bloco){bloco=document.createElement('div');bloco.id='svcBloco';agentList.prepend(bloco);}
+  let itens;
   try{
-    const health=await fetch(`${API_URL}/health`,{signal:AbortSignal.timeout(3000)}).then(r=>r.json());
-    const svcHtml=`
-      <div style="font-size:5px;letter-spacing:2px;color:rgba(0,229,255,0.22);margin-bottom:4px;text-transform:uppercase">SERVIÇOS</div>
-      ${[
-        {name:'Backend API',ok:health.status==='ok'},
-        {name:'Ollama LLM',ok:health.ollama_ok!==false},
-        {name:'SQLite DB',ok:health.sqlite_ok!==false},
-        {name:'Memória',ok:true},
-      ].map(s=>`<div class="svc-row"><span class="svc-dot ${s.ok?'ok':'err'}"></span>${s.name}</div>`).join('')}
-      <div style="margin-top:6px;font-size:5px;letter-spacing:2px;color:rgba(0,229,255,0.22);margin-bottom:4px;text-transform:uppercase">AGENTES</div>`;
-    // Prepend to agent list
-    const existing=agentList.innerHTML;
-    agentList.innerHTML=svcHtml+existing;
-  }catch(e){}
+    const r=await fetch(`${API_URL}/status/saude`,{signal:AbortSignal.timeout(4000)}).then(r=>r.json());
+    itens=r.itens;
+  }catch(e){itens=[{nome:'Backend',ok:false,detalhe:'sem resposta'}];}
+  itens=itens.concat([{nome:'Microfone',ok:!!_whisperOk,detalhe:_whisperOk?'ouvindo (Whisper local)':'sem acesso ao microfone'}]);
+  bloco.innerHTML=`<div style="font-size:5px;letter-spacing:2px;color:rgba(0,229,255,0.22);margin-bottom:4px;text-transform:uppercase">SERVIÇOS</div>`+
+    itens.map(s=>`<div class="svc-row" title="${escHtml(s.detalhe||'').replace(/"/g,'&quot;')}"><span class="svc-dot ${s.ok?'ok':'err'}"></span>${escHtml(s.nome)}${s.ok?'':`<span style="opacity:.55"> — ${escHtml(s.detalhe||'')}</span>`}</div>`).join('')+
+    `<div style="margin-top:6px;font-size:5px;letter-spacing:2px;color:rgba(0,229,255,0.22);margin-bottom:4px;text-transform:uppercase">AGENTES</div>`;
+  const ruins=itens.filter(s=>!s.ok).map(s=>s.nome);
+  const chave=ruins.join(',');
+  if(chave&&chave!==window._saudeAvisada)addEvent('warn','SAÚDE: '+ruins.join(', ')+' com problema');
+  window._saudeAvisada=chave;
 }
 setTimeout(checkServiceHealth,4000);
-setInterval(checkServiceHealth,60000);
+setInterval(checkServiceHealth,30000);
 
 // ── AUTOCOMPLETE ──────────────────────────────────────────────────────────────
 const AUTOCOMPLETE_TRIGGERS=[
@@ -3102,7 +3455,8 @@ function _pedirConfirmacao(m){
   el.querySelector('.ac-nao').focus();
 
   addEvent('warn','AGUARDANDO SUA AUTORIZAÇÃO — '+(m.preview||m.name||''));
-  try{window.JarvisTTS&&window.JarvisTTS.falar('Preciso da sua autorização, senhor.');}catch(e){}
+  try{window.JarvisTTS&&window.JarvisTTS.falar('Preciso da sua autorização, senhor. Para confirmar, diga: JARVIS, autorizo. Para negar, diga: não.');}catch(e){}
+  el.querySelector('.ac-dica').textContent='Esc ou "não" nega · "JARVIS, autorizo" confirma';
 
   // Barra de prazo: responde "quanto tempo eu tenho", não é decoração.
   const prazo=Number(m.timeout_s)||120;
@@ -3114,6 +3468,19 @@ function _pedirConfirmacao(m){
   });
   clearTimeout(_confirmTimer);
   _confirmTimer=setTimeout(()=>_fecharConfirmacao(),prazo*1000+1500);
+}
+
+// Resposta FALADA ao pedido de autorizacao (escuta local, Super+J ou texto).
+// Negar: qualquer "nao/cancela/nega". Autorizar: so a frase explicita
+// "autorizo"/"confirmo" (com "JARVIS" na escuta local) -- "sim" ou "pode"
+// soltos no ambiente (TV, outra pessoa) nao aprovam acao irreversivel.
+function _respostaFaladaAConfirmacao(texto){
+  if(!_confirmAtual)return false;
+  const t=(texto||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.!?,]/g,' ').trim();
+  if(/^(nao|nega|negado|negar|cancela|cancelar|nao autorizo|para)\b/.test(t)){_responderConfirmacao(false);return true;}
+  if(/^(autorizo|confirmo|autorizado|confirmado|eu autorizo|pode executar)\b/.test(t)){_responderConfirmacao(true);return true;}
+  addEvent('warn','Autorização pendente: diga "JARVIS, autorizo" ou "não"');
+  return true;  // enquanto ha pedido aberto, outra frase nao vira comando
 }
 
 function _responderConfirmacao(aprovado){

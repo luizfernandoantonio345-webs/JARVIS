@@ -12,7 +12,7 @@ FALLBACK_DIM = 384
 @lru_cache(maxsize=1)
 def _load_model():
     from sentence_transformers import SentenceTransformer
-    return SentenceTransformer(MODEL_NAME)
+    return SentenceTransformer(MODEL_NAME, device="cpu")  # VRAM fica toda para o LLM
 
 
 def _fallback_embedding(text: str) -> List[float]:

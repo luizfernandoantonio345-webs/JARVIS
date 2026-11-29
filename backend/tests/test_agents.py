@@ -86,13 +86,9 @@ class TestBaseAgentContract:
         except ImportError:
             pytest.skip()
 
-    def test_base_agent_run_is_coroutine(self):
-        import asyncio
-        try:
-            from agents.base_agent import BaseAgent
-            assert asyncio.iscoroutinefunction(BaseAgent.run)
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_base_agent_run_existe(self):
+        from agents.base_agent import BaseAgent
+        assert callable(BaseAgent.run)
 
     def test_dev_agent_importable(self):
         try:

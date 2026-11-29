@@ -1,15 +1,18 @@
-from datetime import datetime
 import sqlite3
 import json
 import pathlib
 import logging
 
 log = logging.getLogger(__name__)
-DB_PATH = pathlib.Path("data/jarvis_memory.db")
+# Ancorado na raiz do projeto: o caminho relativo "data/..." mudava conforme a
+# pasta de onde o backend era iniciado. JARVIS_PERSISTENT_DB troca (testes).
+import os as _os
+DB_PATH = pathlib.Path(_os.getenv("JARVIS_PERSISTENT_DB")
+                       or pathlib.Path(__file__).resolve().parents[2] / "data" / "jarvis_memory.db")
 
 class PersistentMemory:
     def __init__(self):
-        DB_PATH.parent.mkdir(exist_ok=True)
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
     def _init_db(self):

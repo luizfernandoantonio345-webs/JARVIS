@@ -22,7 +22,7 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
-from agents.base_agent import BaseAgent, AgentResult
+from agents.base_agent import BaseAgent
 
 log = logging.getLogger(__name__)
 

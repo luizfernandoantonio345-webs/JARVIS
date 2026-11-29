@@ -14,7 +14,6 @@ import sqlite3
 import struct
 import threading
 from datetime import datetime
-from pathlib import Path
 from typing import List, Tuple
 
 from config import get_config
@@ -155,6 +154,23 @@ def _boost_score(table: str, row_id: int) -> None:
             (SCORE_BOOST_ON_USE, row_id),
         )
         _conn.commit()
+
+
+def consolidate() -> dict:
+    """Consolida a memoria episodica: remove duplicatas exatas (mesma sessao,
+    pergunta e resposta; fica a mais recente) e as entradas que ja perderam
+    relevancia (score efetivo abaixo de MIN_EFFECTIVE_SCORE)."""
+    with _lock:
+        antes = _conn.execute("SELECT COUNT(*) FROM memory").fetchone()[0]
+        dup = _conn.execute("""
+            DELETE FROM memory WHERE id NOT IN (
+                SELECT MAX(id) FROM memory GROUP BY session_id, message, response)
+        """).rowcount
+        _conn.commit()
+        _vacuum()
+        depois = _conn.execute("SELECT COUNT(*) FROM memory").fetchone()[0]
+    return {"antes": antes, "duplicatas_removidas": dup,
+            "irrelevantes_removidas": antes - dup - depois, "depois": depois}
 
 
 def _vacuum() -> None:

@@ -21,11 +21,9 @@ from __future__ import annotations
 
 import ast
 import re
-import sys
 import logging
 from dataclasses import dataclass, field
 from enum import Enum
-from pathlib import Path
 
 log = logging.getLogger(__name__)
 

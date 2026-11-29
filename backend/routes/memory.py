@@ -8,7 +8,7 @@ POST /memory/{session_id}/project     — upsert a project context entry
 DELETE /memory/{session_id}          — clear all tiers for a session
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from services.memory_service import (
@@ -66,7 +66,10 @@ async def memory_stats():
 
 @router.post("/consolidate")
 async def consolidate_memory():
-    return await MemoryLifecycle().consolidate()
+    # Antes chamava MemoryLifecycle, classe que nunca existiu: 500 sempre.
+    import asyncio
+    from services.memory_service import consolidate
+    return await asyncio.to_thread(consolidate)
 
 
 @router.get("/{session_id}")

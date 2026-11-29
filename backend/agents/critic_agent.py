@@ -38,14 +38,13 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import re
 from typing import Any, Callable
 
 import structlog
 
 from backend.services.llm_service import call_llm
-from backend.agents.agent_protocol import AgentMessage, MessageType, Task
+from backend.agents.agent_protocol import AgentMessage, Task
 
 log: structlog.BoundLogger = structlog.get_logger(__name__)
 

@@ -1,0 +1,27 @@
+# JARVIS como servico do usuario (instalado por scripts/instalar_servico.sh).
+# Roda na sessao grafica: tem DISPLAY e D-Bus para abrir apps, controlar o
+# volume e o Spotify. Sem o rotulo "vscode" do AppArmor, o Spotify (snap)
+# aceita os comandos de midia.
+[Unit]
+Description=J.A.R.V.I.S. — assistente pessoal (backend)
+After=graphical-session.target network-online.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=@RAIZ@
+ExecStart=@RAIZ@/start.sh
+Environment=JARVIS_SERVICO=1
+# explicito: gdbus (Spotify/MPRIS) e o volume (PipeWire) usam o barramento da sessao
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/bus
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+# SIGTERM so para o start.sh: o trap dele derruba o backend e descarrega o
+# modelo da GPU; o resto recebe SIGKILL se passar do prazo.
+KillMode=mixed
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=5
+# Logs: journalctl --user -u jarvis -f   (o journald faz a rotacao)
+
+[Install]
+WantedBy=graphical-session.target

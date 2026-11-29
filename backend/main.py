@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import sys
 import time
 import uuid
@@ -78,6 +79,22 @@ app.add_middleware(
     allow_headers=['*'],
 )
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+
+# ── Anti-CSRF: POST/PUT/DELETE de outro site sao recusados ─────────────────────
+# Formulario/multipart/POST sem corpo nao passam pelo preflight do CORS: um
+# site qualquer conseguia mandar audio para /voice/command (que aciona o
+# agente do computador) ou chamar /security/lockdown.
+@app.middleware("http")
+async def _anti_csrf(request: Request, call_next):
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        from middleware.origin_policy import pedido_cruzado
+        ip = request.client.host if request.client else None
+        if pedido_cruzado(request.headers, ip):
+            log.warning('[CSRF] %s %s recusado — origem %s', request.method, request.url.path,
+                        request.headers.get("origin") or request.headers.get("sec-fetch-site"))
+            return JSONResponse(status_code=403, content={'error': 'origem não autorizada'})
+    return await call_next(request)
 
 # ── Request-ID + Timing middleware ─────────────────────────────────────────────
 @app.middleware("http")
@@ -223,17 +240,45 @@ async def serve_manifest():
 
 # ── WebSocket connection manager ───────────────────────────────────────────────
 class ConnectionManager:
+    """Janelas conectadas. "Locais" = abertas no proprio PC (localhost); as
+    outras vem do celular/notebook pelo Tailscale. Comandos da escuta local e
+    do Super+J vao so para as locais: senao o iPhone executaria a mesma ordem."""
+
     def __init__(self):
         self.active: List[WebSocket] = []
+        self.locais: set = set()
+
+    @staticmethod
+    def _eh_local(ws: WebSocket) -> bool:
+        from urllib.parse import urlsplit
+        origin = ws.headers.get('origin') or ''
+        host = (urlsplit(origin).hostname or '') if origin else 'localhost'
+        return host in ('localhost', '127.0.0.1', '::1', 'testserver')
 
     async def connect(self, ws: WebSocket):
         await ws.accept()
         self.active.append(ws)
-        log.info('[WS] Conectado. Total: %d', len(self.active))
+        if self._eh_local(ws):
+            self.locais.add(id(ws))
+        log.info('[WS] Conectado (%s). Total: %d', 'PC' if id(ws) in self.locais else 'remoto', len(self.active))
 
     def disconnect(self, ws: WebSocket):
         if ws in self.active:
             self.active.remove(ws)
+        self.locais.discard(id(ws))
+
+    def janelas_locais(self) -> List[WebSocket]:
+        return [w for w in self.active if id(w) in self.locais]
+
+    async def enviar_locais(self, msg: dict) -> int:
+        """Manda so para as janelas do PC; devolve quantas receberam."""
+        alvos = self.janelas_locais()
+        for ws in alvos:
+            try:
+                await ws.send_json(msg)
+            except Exception:
+                self.disconnect(ws)
+        return len(alvos)
 
     async def broadcast(self, msg: dict):
         dead = []
@@ -247,6 +292,23 @@ class ConnectionManager:
 
 
 manager = ConnectionManager()
+
+
+@app.post('/voice/ouvir')
+async def voice_ouvir():
+    """Atalho global (Super+J): manda a interface aberta comecar a ouvir, como
+    o botao do microfone. Pressionar de novo durante a escuta encerra.
+    Outro site nao chama isto: o anti-CSRF recusa POST de outra origem."""
+    n = len(manager.janelas_locais())
+    if n:
+        try:
+            from voice_v2.escuta_local import instancia
+            if instancia():
+                instancia().pausar(12)   # a janela vai gravar: a escuta local nao duplica
+        except Exception:
+            pass
+        await manager.enviar_locais({'type': 'ouvir'})
+    return {'janelas': n}
 
 
 # ── Router loader (executado no nível de módulo — rotas disponíveis imediatamente) ──
@@ -270,6 +332,8 @@ def _mount_routers():
         ('routes.tasks',        '/tasks',         False),  # Background task queue
         # ── JARVIS v9.0: Security dashboard ───────────────────────────────────
         ('routes.security',     '/security',      False),  # Auth tokens + threat dashboard
+        ('routes.saude',        '/status',        False),  # Painel de saude da interface
+        ('routes.push',         '/push',          False),  # Notificacoes no iPhone (Web Push)
     ]
     for module, prefix, required in cfg_map:
         try:
@@ -320,6 +384,8 @@ async def startup():
         log.info('[SECURITY] Alertas de ameaça conectados ao WebSocket.')
 
     asyncio.create_task(_init_voice())
+    asyncio.create_task(_aquecer_rag())
+    asyncio.create_task(_lembretes())
     asyncio.create_task(_prewarm_ollama())
     asyncio.create_task(_check_model_health())
 
@@ -328,8 +394,71 @@ async def startup():
     log.info('=' * 50)
 
 
+async def _falar_ao_dono(msg: str):
+    """Aviso espontaneo (lembrete, site pronto): janela do PC; senao qualquer
+    janela aberta (iPhone); senao a caixa de som do PC. E notificacao no
+    iPhone, a menos que o app do iPhone esteja aberto e ja tenha falado."""
+    falou_no_celular = False
+    if not await manager.enviar_locais(speaking_msg(msg)):
+        if manager.active:
+            await manager.broadcast(speaking_msg(msg))
+            falou_no_celular = any(id(w) not in manager.locais for w in manager.active)
+        else:
+            from voice_v2.escuta_local import tocar_wav
+            from routes.jarvis_tts import sintetizar_wav
+            audio = await sintetizar_wav(msg)
+            if audio:
+                await asyncio.to_thread(tocar_wav, audio)
+    if not falou_no_celular:
+        try:
+            from services import notificacoes
+            titulo = 'Lembrete' if msg.lower().startswith(('lembrete', 'senhor, lembrete', 'senhor, o tempo', 'hora de')) else 'JARVIS'
+            notificacoes.enviar_em_segundo_plano(titulo, msg)
+        except Exception as e:
+            log.debug('[PUSH] %s', e)
+
+
+async def _lembretes():
+    """Dispara lembretes/timers na hora: a interface fala e aparece notificacao."""
+    if os.getenv('JARVIS_NO_DESKTOP') == '1':
+        return
+    try:
+        from services import construtor
+        construtor.configurar(asyncio.get_running_loop(), _falar_ao_dono)
+    except Exception as e:
+        log.warning('[CONSTRUTOR] indisponivel: %s', e)
+    try:
+        from services import lembretes
+    except Exception as e:
+        log.warning('[LEMBRETE] modulo indisponivel: %s', e)
+        return
+
+    await lembretes.laco(_falar_ao_dono)
+
+
+async def _aquecer_rag():
+    """Abre a base de vetores em segundo plano: a primeira consulta levava ~5 s."""
+    if os.getenv('JARVIS_NO_DESKTOP') == '1':
+        return
+    await asyncio.sleep(3)
+    try:
+        from services.rag_service import _is_available, _get_collection
+        if _is_available():
+            await asyncio.to_thread(_get_collection)
+    except Exception as e:
+        log.debug('[RAG] aquecimento: %s', e)
+
+
 async def _init_voice():
     await asyncio.sleep(2)
+    # Whisper do comando de voz ja carregado: o primeiro "JARVIS, ..." nao
+    # paga a carga do modelo.
+    if os.getenv('JARVIS_NO_DESKTOP') != '1':
+        try:
+            from voice_v2.stt_precise import aquecer
+            aquecer()
+        except Exception as e:
+            log.warning('[STT] aquecimento falhou: %s', e)
     try:
         from voice_v2.resilient_loader import load_voice_safe
         result = load_voice_safe()
@@ -342,6 +471,44 @@ async def _init_voice():
 
     if os.getenv('JARVIS_HEADSET_MODE', 'false').lower() == 'true':
         asyncio.create_task(_init_headset_pipeline())
+
+    if os.getenv('JARVIS_ESCUTA_LOCAL', '1') != '0' and os.getenv('JARVIS_NO_DESKTOP') != '1':
+        asyncio.create_task(_init_escuta_local())
+
+
+_STOP_FALA = re.compile(r"^(para|pare|parar|chega|silencio|silêncio|cala a boca|cala|stop)\W*$", re.I)
+
+
+async def _executar_comando_voz(cmd: str):
+    """Comando ouvido pela escuta local. Com a janela aberta, ela executa (fala,
+    painel, pergunta de volta); sem janela, o backend executa e fala sozinho."""
+    if await manager.enviar_locais({'type': 'comando_voz', 'texto': cmd}):
+        return
+    from services.command_agent import try_command
+    from voice_v2.escuta_local import tocar_wav
+    from routes.jarvis_tts import sintetizar_wav
+    if _STOP_FALA.match(cmd):
+        return
+    resposta = await asyncio.to_thread(try_command, cmd, 'voz_local')
+    if not resposta:
+        from services.chat_service import process_message
+        resposta = await asyncio.to_thread(process_message, cmd, 'voz_local')
+    log.info('[ESCUTA] resposta (sem janela): %s', (resposta or '')[:120])
+    # sem janela nao ha tela: fala ate ~3 frases
+    frases = re.split(r'(?<=[.!?])\s+', (resposta or '').strip())
+    falar = ' '.join(frases[:3])
+    audio = await sintetizar_wav(falar)
+    if audio:
+        await asyncio.to_thread(tocar_wav, audio)
+
+
+async def _init_escuta_local():
+    await asyncio.sleep(6)  # depois do Whisper carregar
+    try:
+        from voice_v2 import escuta_local
+        escuta_local.iniciar(asyncio.get_running_loop(), _executar_comando_voz)
+    except Exception as e:
+        log.warning('[ESCUTA] nao iniciou (sem microfone?): %s', e)
 
 
 async def _init_headset_pipeline():
@@ -421,13 +588,14 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
         from middleware.ws_guard import check_ws_allowed
         client_ip = ws.client.host if ws.client else "unknown"
         origin = ws.headers.get("origin")
-        allowed, reason = check_ws_allowed(client_ip, origin)
-        if not allowed:
-            await ws.close(code=1008, reason=reason)
-            log.warning('[WS] Conexão recusada: %s — %s', client_ip, reason)
-            return
-    except Exception:
-        pass  # Fail-open: se guard falhar, permite conexão
+        allowed, reason = check_ws_allowed(client_ip, origin, ws.headers.get("host"))
+    except Exception as e:
+        # Fail-closed: antes um erro aqui liberava a conexao.
+        allowed, reason = False, f"guard indisponivel: {e}"
+    if not allowed:
+        await ws.close(code=1008, reason=reason[:120])
+        log.warning('[WS] Conexão recusada: %s — %s', ws.client.host if ws.client else '?', reason)
+        return
 
     # ── Guardian: o middleware HTTP não cobre WebSocket, então o token
     # (?auth=, enviado pelo frontend) é validado aqui. Fail-closed.
@@ -485,6 +653,11 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
                     continue
                 if _ctl == 'pong':
                     continue
+                if _ctl == 'diag':  # relato da janela (voz), so para o log
+                    # so falha de audio interessa no dia a dia; o resto e debug
+                    _nivel = logging.INFO if ('"voz:erro"' in data or '"voz:bloqueado"' in data) else logging.DEBUG
+                    log.log(_nivel, '[DIAG-UI] %s', data[:400])
+                    continue
 
             # Resposta de confirmação de ação irreversível: libera a thread do
             # agente que está parada esperando e volta a ouvir.
@@ -505,6 +678,21 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
 
             log.info('[WS] Input (%s): %s', session_id, data[:60])
             await ws.send_json(thinking_msg('Processing...'))
+
+            # Comandos de PC (musica, midia, volume, apps, hora) pelo mesmo
+            # entendimento da caixa de texto: antes este caminho usava um agente
+            # antigo do Windows (notepad, calc, wt) e a mesma frase dava outro
+            # resultado aqui.
+            try:
+                from services.command_agent import try_command
+                pronto = await asyncio.to_thread(try_command, data, session_id)
+            except Exception as e:
+                log.warning('[WS] comando falhou: %s', e)
+                pronto = None
+            if pronto:
+                await ws.send_json({'type': 'done', 'action': 'command', 'full_response': pronto})
+                await manager.broadcast(speaking_msg(pronto))
+                continue
 
             # Pedido de trabalho vai para o laço com ferramentas; conversa segue
             # pelo caminho de sempre. Modelo pequeno com 9 schemas na frente de
@@ -529,17 +717,19 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
 
             tokens: List[str] = []
             last_flush = [time.time()]
+            enviados = [0]  # quantos tokens ja foram ao cliente
 
-            async def on_tok(tok: str):
+            async def on_tok(tok: str, tokens=tokens, last_flush=last_flush, enviados=enviados):
+                # Envia so o que ainda nao foi: antes mandava tokens[-3:] tambem
+                # no gatilho por tempo, e trechos chegavam duplicados.
                 tokens.append(tok)
                 now = time.time()
-                if len(tokens) % 3 == 0 or (now - last_flush[0]) > 0.08:
+                if len(tokens) - enviados[0] >= 3 or (now - last_flush[0]) > 0.08:
+                    pedaco = ''.join(tokens[enviados[0]:])
+                    enviados[0] = len(tokens)
                     last_flush[0] = now
                     try:
-                        await ws.send_json({
-                            'type': 'token',
-                            'content': ''.join(tokens[-3:])
-                        })
+                        await ws.send_json({'type': 'token', 'content': pedaco})
                     except Exception:
                         pass
 
@@ -575,12 +765,20 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
                             await on_tok(full)
 
             except asyncio.TimeoutError:
-                full = 'Request timed out, Sir. Please try again.'
+                full = 'A resposta demorou demais, senhor. Tente de novo.'
                 await on_tok(full)
             except Exception as e:
                 log.error('[WS] Erro: %s', e)
-                full = 'System error, Sir. Please try again.'
+                full = 'Erro no sistema, senhor. Tente de novo.'
                 await on_tok(full)
+
+            # o que sobrou depois do ultimo envio (menos de 3 tokens, < 80 ms)
+            if enviados[0] < len(tokens):
+                try:
+                    await ws.send_json({'type': 'token', 'content': ''.join(tokens[enviados[0]:])})
+                except Exception:
+                    pass
+                enviados[0] = len(tokens)
 
             elapsed = time.time() - t0
             log.info('[WS] Resposta em %.1fs', elapsed)
@@ -880,6 +1078,10 @@ async def server_error_handler(request: Request, exc: Exception):
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     req_id = request.headers.get("X-Request-ID", "unknown")
+    # Navegador cancelou a resposta no meio (nova pergunta): nao e erro.
+    if isinstance(exc, RuntimeError) and "No response returned" in str(exc):
+        log.debug('[CLIENTE] %s %s cancelado pelo cliente', request.method, request.url.path)
+        return JSONResponse(status_code=499, content={'error': 'cancelado pelo cliente'})
     log.error('[UNHANDLED] %s %s — req_id=%s — %s: %s',
               request.method, request.url.path, req_id, type(exc).__name__, exc)
     return JSONResponse(

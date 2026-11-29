@@ -14,13 +14,12 @@ Conecta AuthManager + ThreatDetector e define a resposta automática:
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import time
 from typing import TYPE_CHECKING, Callable, Optional
 
-from .auth_manager import AuthManager, get_auth_manager
-from .threat_detector import ThreatDetector, ThreatEvent, ThreatLevel, init_threat_detector
+from .auth_manager import AuthManager
+from .threat_detector import ThreatEvent, ThreatLevel, init_threat_detector
 
 if TYPE_CHECKING:
     pass

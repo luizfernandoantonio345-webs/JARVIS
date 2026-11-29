@@ -1,8 +1,6 @@
 """Previsão do tempo usando Open-Meteo (sem API key)"""
-import os
 
 import httpx
-import json
 
 from backend.utils.env import env_flag
 

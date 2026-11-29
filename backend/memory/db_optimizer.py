@@ -6,10 +6,8 @@ SQLite Database Optimizer
 """
 
 import sqlite3
-import pathlib
 import logging
 import asyncio
-import time
 
 log = logging.getLogger(__name__)
 

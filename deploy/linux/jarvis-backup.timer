@@ -1,0 +1,11 @@
+[Unit]
+Description=Backup diário do JARVIS
+
+[Timer]
+OnCalendar=daily
+# PC desligado na hora marcada: faz assim que ligar
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

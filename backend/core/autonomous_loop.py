@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -48,7 +47,7 @@ import structlog
 
 from services.llm_service import call_llm
 from services.memory_service import save_memory, build_context_for_task
-from services.session_store import get_history, append_message
+from services.session_store import append_message
 from tools.shell_feedback import run_with_feedback, FeedbackResult
 from integrations.vscode_bridge import read_diagnostics, is_available as vscode_available
 

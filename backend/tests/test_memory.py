@@ -3,6 +3,7 @@ Testes de memória, sessão, persistência e RAG — 80 casos.
 """
 from __future__ import annotations
 import sys, os, time
+from pathlib import Path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import pytest
@@ -103,55 +104,36 @@ class TestSessionStore:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestMemoryService:
-    def test_importable(self):
-        try:
-            from services.memory_service import get_memory_service
-            assert callable(get_memory_service)
-        except ImportError:
-            pytest.skip()
+    """API real do services.memory_service (os testes antigos usavam
+    get_memory_service, que nao existe, e eram pulados)."""
 
-    def test_returns_object(self):
-        try:
-            from services.memory_service import get_memory_service
-            assert get_memory_service() is not None
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_salva_e_le_por_sessao(self):
+        from services import memory_service as ms
+        sid = f"t-mem-{time.time_ns()}"
+        ms.save_memory(sid, "qual o meu editor?", "VS Code, senhor.")
+        assert ("qual o meu editor?", "VS Code, senhor.") in ms.get_memory(sid, limit=5)
 
-    def test_has_store_method(self):
-        try:
-            from services.memory_service import get_memory_service
-            svc = get_memory_service()
-            assert hasattr(svc, "store") or hasattr(svc, "save") or hasattr(svc, "add")
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_limpar_sessao(self):
+        from services import memory_service as ms
+        sid = f"t-clr-{time.time_ns()}"
+        ms.save_memory(sid, "a", "b")
+        ms.clear_memory(sid)
+        assert ms.get_memory(sid) == []
 
-    def test_has_search_or_retrieve(self):
-        try:
-            from services.memory_service import get_memory_service
-            svc = get_memory_service()
-            assert hasattr(svc, "retrieve") or hasattr(svc, "search") or hasattr(svc, "get")
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_consolidar_remove_duplicatas(self):
+        from services import memory_service as ms
+        sid = f"t-dup-{time.time_ns()}"
+        for _ in range(3):
+            ms.save_memory(sid, "mesma pergunta", "mesma resposta")
+        r = ms.consolidate()
+        assert r["duplicatas_removidas"] >= 2
+        assert ms.get_memory(sid, limit=10).count(("mesma pergunta", "mesma resposta")) == 1
 
-    def test_search_returns_list_or_dict(self):
-        try:
-            from services.memory_service import get_memory_service
-            svc = get_memory_service()
-            if hasattr(svc, "search"):
-                result = svc.search("python code", limit=5)
-                assert isinstance(result, (list, dict))
-        except (ImportError, Exception):
-            pytest.skip()
-
-    def test_store_no_crash(self):
-        try:
-            from services.memory_service import get_memory_service
-            svc = get_memory_service()
-            session = f"mem_{int(time.time())}"
-            if hasattr(svc, "store"):
-                svc.store(session, "Test memory content", metadata={"type": "test"})
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_preferencias(self):
+        from services import memory_service as ms
+        sid = f"t-pref-{time.time_ns()}"
+        ms.set_preference(sid, "musica", "rock")
+        assert ms.get_preferences(sid).get("musica") == "rock"
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -159,59 +141,28 @@ class TestMemoryService:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestPersistentMemory:
-    def test_importable(self):
-        try:
-            from memory.persistent import PersistentMemory
-            assert PersistentMemory is not None
-        except ImportError:
-            pytest.skip()
+    """memory.persistent_memory (o import antigo, memory.persistent, nao existe)."""
 
-    def test_instantiates(self, tmp_path):
-        try:
-            from memory.persistent import PersistentMemory
-            mem = PersistentMemory(str(tmp_path / "test.db"))
-            assert mem is not None
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_banco_fora_do_projeto_nos_testes(self):
+        from memory import persistent_memory as pm
+        projeto = str(Path(__file__).resolve().parents[2])
+        assert "jarvis-testes-" in str(pm.DB_PATH) and not str(pm.DB_PATH).startswith(projeto)
 
-    def test_save_and_get(self, tmp_path):
-        try:
-            from memory.persistent import PersistentMemory
-            mem = PersistentMemory(str(tmp_path / "sg.db"))
-            mem.save("key1", "value1")
-            assert mem.get("key1") == "value1"
-        except (ImportError, AttributeError, Exception):
-            pytest.skip()
+    def test_salva_e_le_recentes_em_ordem(self):
+        from memory.persistent_memory import PersistentMemory
+        m = PersistentMemory()
+        sid = f"pm-{time.time_ns()}"
+        m.save(sid, "user", "oi")
+        m.save(sid, "assistant", "ola, senhor")
+        assert [x["content"] for x in m.get_recent(sid)] == ["oi", "ola, senhor"]
 
-    def test_get_nonexistent_none(self, tmp_path):
-        try:
-            from memory.persistent import PersistentMemory
-            mem = PersistentMemory(str(tmp_path / "ne.db"))
-            result = mem.get("key_does_not_exist")
-            assert result is None or result == ""
-        except (ImportError, AttributeError, Exception):
-            pytest.skip()
-
-    def test_overwrite_key(self, tmp_path):
-        try:
-            from memory.persistent import PersistentMemory
-            mem = PersistentMemory(str(tmp_path / "ow.db"))
-            mem.save("k", "v1")
-            mem.save("k", "v2")
-            assert mem.get("k") == "v2"
-        except (ImportError, AttributeError, Exception):
-            pytest.skip()
-
-    def test_multiple_keys(self, tmp_path):
-        try:
-            from memory.persistent import PersistentMemory
-            mem = PersistentMemory(str(tmp_path / "mk.db"))
-            for i in range(5):
-                mem.save(f"key_{i}", f"value_{i}")
-            for i in range(5):
-                assert mem.get(f"key_{i}") == f"value_{i}"
-        except (ImportError, AttributeError, Exception):
-            pytest.skip()
+    def test_fatos_e_perfil(self):
+        from memory.persistent_memory import PersistentMemory
+        m = PersistentMemory()
+        m.save_fact("o dono se chama Luiz")
+        m.update_profile("nome", "Luiz")
+        assert "o dono se chama Luiz" in m.get_facts()
+        assert m.get_profile().get("nome") == "Luiz"
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -272,42 +223,26 @@ class TestRAGService:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestAutonomy:
-    def test_policy_importable(self):
-        try:
-            from autonomy.policy import get_policy
-            assert callable(get_policy)
-        except ImportError:
-            pytest.skip()
+    """autonomy.policy_engine (o import antigo, autonomy.policy, nao existe)."""
 
-    def test_policy_returns_object(self):
-        try:
-            from autonomy.policy import get_policy
-            assert get_policy() is not None
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_autoteste_das_politicas(self):
+        from autonomy.policy_engine import run_policy_self_tests
+        r = run_policy_self_tests()
+        assert r["ok"], r["failures"]
 
-    def test_policy_has_check(self):
-        try:
-            from autonomy.policy import get_policy
-            p = get_policy()
-            has_check = any(hasattr(p, m) for m in ["check", "evaluate", "is_allowed", "allow"])
-            assert has_check
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_apagar_arquivos_e_negado(self):
+        from autonomy.policy_engine import PolicyEngine, Event, PolicyDecision
+        assert PolicyEngine().evaluate(Event("delete_files", {})) is PolicyDecision.DENY
 
-    def test_night_mode_importable(self):
-        try:
-            from autonomy.night_mode import NightModeScheduler
-            assert NightModeScheduler is not None
-        except ImportError:
-            pytest.skip()
+    def test_evento_desconhecido_e_negado(self):
+        from autonomy.policy_engine import PolicyEngine, Event, PolicyDecision
+        assert PolicyEngine().evaluate(Event("qualquer_coisa", {})) is PolicyDecision.DENY
 
-    def test_activity_tracker_importable(self):
-        try:
-            from autonomy.activity_tracker import ActivityTracker
-            assert ActivityTracker is not None
-        except ImportError:
-            pytest.skip()
+    def test_night_mode_e_activity_tracker_existem(self):
+        from autonomy.night_mode import get_night_mode_controller, NightModeController
+        from autonomy.activity_tracker import ActivityTracker
+        assert isinstance(get_night_mode_controller(), NightModeController)
+        assert ActivityTracker
 
 
 # ══════════════════════════════════════════════════════════════════════════════

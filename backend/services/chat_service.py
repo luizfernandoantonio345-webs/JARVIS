@@ -1,9 +1,9 @@
+import re
 import logging
 from typing import Generator
 
 from fastapi import HTTPException
 from services.session_store import get_history, append_message, SYSTEM_PROMPT
-from services.llm_router import route
 from services.planner import build_plan
 from services.executor import execute_plan
 from services.memory_service import save_memory, get_memory
@@ -71,7 +71,14 @@ def _should_fast_path_chat(message: str) -> bool:
         return False
 
     action, _ = decide_action(stripped)
-    return action == "chat"
+    if action == "chat":
+        return True
+    # "O que e Python?" caia em 'explain' -> cadeia de agentes (architect +
+    # critico): ~30 s e resposta com a etiqueta "**[ARCHITECT]**". Pergunta de
+    # conhecimento curta, sem arquivo/codigo colado, vai direto ao modelo.
+    if action == "explain" and not re.search(r"[/\\]|\.\w{1,4}\b|\barquivo\b|\bc[oó]digo\b|\bfile\b", stripped):
+        return True
+    return False
 
 
 def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
@@ -81,15 +88,42 @@ def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
     else:
         user_query = message.strip()
 
+    # O contexto prefixado (RAG + memoria) e descartado acima para manter o
+    # caminho rapido leve; mas os fatos do usuario (nome etc.) sao poucos e
+    # sem eles o modelo responde "[Nome do Usuario]".
+    system = SYSTEM_PROMPT
+    try:
+        from actions.save_memory import load_user_memory
+        user_facts = load_user_memory()
+    except Exception:
+        user_facts = ""
+    if user_facts:
+        system = f"{SYSTEM_PROMPT}\n\n{user_facts}"
+
     seeded = _seed_history(session_id)
-    messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages: list[dict] = [{"role": "system", "content": system}]
     if seeded:
         messages.extend(seeded[-4:])  # reduced from 8 to 4 for local model efficiency
     messages.append({"role": "user", "content": user_query})
     return messages
 
 
+_CONTEXT_PREFIXES = ("[MEMORIA DO USUARIO]", "[CONTEXTO RELEVANTE")
+
+
+def _raw_query(message: str) -> str:
+    """Pergunta sem os blocos de memoria/RAG que a rota prefixa.
+
+    Gravar a mensagem enriquecida poluia o historico: o bloco antigo (com o
+    nome errado, documentos irrelevantes) voltava ao modelo nos turnos seguintes.
+    """
+    if message.startswith(_CONTEXT_PREFIXES) and "\n\n" in message:
+        return message.rsplit("\n\n", 1)[-1].strip()
+    return message
+
+
 def _persist_response(session_id: str, message: str, response: str, action: str) -> None:
+    message = _raw_query(message)
     append_message(session_id, "user", message)
     append_message(session_id, "assistant", response)
     save_memory(session_id, message, response, action=action)

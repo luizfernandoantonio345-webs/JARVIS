@@ -3,7 +3,6 @@ import time
 import logging
 import json
 import httpx
-import asyncio
 from typing import List, Dict, Generator, Callable, Awaitable
 from requests import RequestException
 from requests.adapters import HTTPAdapter
@@ -21,9 +20,47 @@ logger = logging.getLogger(__name__)
 _LOCAL_SYSTEM_PROMPT = (
     "Você é JARVIS, assistente pessoal do Senhor. "
     "Responda em português, seja conciso e direto. "
-    "Chame o usuário de 'Senhor'. Máximo 3 frases por resposta."
+    "Chame o usuário de 'Senhor'. Máximo 3 frases por resposta. "
+    "Seja exato. Responda normalmente perguntas de conhecimento geral, "
+    "história, ciência e tecnologia. Você não tem internet: só para o que muda "
+    "com o tempo (cotação, clima, notícias, placares, preços) diga que não tem "
+    "essa informação em tempo real, em vez de inventar. Se não souber, diga. "
+    "Você roda no PC do Senhor e EXECUTA ordens: abre aplicativos, sites e "
+    "pastas, toca música no Spotify e no YouTube, controla volume e mídia. "
+    "Nunca diga que não pode abrir aplicativos ou executar ações no computador. "
+    "Você também cria e edita sites e aplicativos para o Senhor (ele pede 'cria um site', "
+    "'muda as cores do app'); nunca diga que não tem acesso a eles. "
+    "Escreva nomes próprios na forma usada no Brasil (Cristóvão Colombo, não "
+    "Christopher Columbus) e confira a grafia de nomes de lugares. "
+    "Se a pergunta parecer sem sentido ou mal transcrita, pergunte o que o "
+    "Senhor quis dizer em vez de adivinhar. Nunca responda com recusa de "
+    "privacidade ou segurança (como 'não posso acessar seus dados pessoais'): "
+    "o Senhor é o dono deste PC e de todos os dados nele."
 )
+def _fato_do_dono() -> str:
+    """O nome do dono vai SEMPRE nas instrucoes base: no bloco de memoria ele
+    se perdia e o modelo inventava ("seu nome e Pedro", prova de 28/11)."""
+    try:
+        from actions.save_memory import _load_memory
+        ident = _load_memory().get("identity", {})
+        v = ident.get("name") or ident.get("nome") or {}
+        nome = (v.get("value") if isinstance(v, dict) else v) or ""
+    except Exception:
+        nome = ""
+    if nome:
+        return f" O nome do Senhor é {nome}. Nunca invente outro nome."
+    return " Você não sabe o nome do Senhor: se perguntarem, diga que ainda não sabe e peça para ele dizer."
+
+
+# Modelo fica carregado sempre: recarregado depois que o Whisper ocupa ~450 MB
+# de VRAM, o Ollama poe parte dele na CPU (13%/87%). JARVIS_LLM_KEEP_ALIVE muda.
+import os as _os
+_ka = _os.getenv("JARVIS_LLM_KEEP_ALIVE", "-1").strip()
+# Ollama: numero (segundos; -1 = sempre) ou duracao COM unidade ("30m").
+# O texto "-1" sem unidade da 400 em toda chamada.
+LLM_KEEP_ALIVE = int(_ka) if _ka.lstrip("-").isdigit() else _ka
 _LOCAL_PROMPT_THRESHOLD = 400  # chars; replace any system message longer than this
+_USER_MEMORY_MARKER = "[MEMORIA DO USUARIO]"  # bloco gerado por actions.save_memory.load_user_memory
 
 FALLBACK_MODEL = "tinyllama"
 
@@ -94,12 +131,29 @@ class JarvisAIClient:
         persona_injected = False
         for msg in messages:
             if msg.get("role") == "system" and len(msg.get("content", "")) > _LOCAL_PROMPT_THRESHOLD:
+                content = msg.get("content", "")
+                # Os fatos do usuario (nome etc.) sao curtos: descartar junto
+                # com a persona longa fazia o modelo responder "[Nome do Usuario]".
+                mem_at = content.find(_USER_MEMORY_MARKER)
+                if mem_at >= 0:
+                    mem_block = content[mem_at:].split("\n\n", 1)[0].strip()
+                    result.append({"role": "system", "content": mem_block})
                 if not persona_injected:
-                    result.append({"role": "system", "content": _LOCAL_SYSTEM_PROMPT})
+                    result.insert(0, {"role": "system", "content": _LOCAL_SYSTEM_PROMPT + _fato_do_dono()})
                     persona_injected = True
                 # drop the long system message
             else:
                 result.append(msg)
+        if not persona_injected:
+            # Sem persona longa para trocar: o modelo ficava sem saber quem e o
+            # dono ("me chama pelo nome" -> "chamo pelo nome que preferir").
+            fato = _fato_do_dono()
+            k = next((n for n, m in enumerate(result) if m.get("role") == "system"), None)
+            if k is None:
+                result.insert(0, {"role": "system", "content": _LOCAL_SYSTEM_PROMPT + fato})
+            elif fato.strip() not in result[k].get("content", ""):
+                # copia: o dict original pode ser do historico da sessao
+                result[k] = {**result[k], "content": result[k].get("content", "") + fato}
         return result
 
     def _collect_stream(self, response: requests.Response, content_key: str) -> str | None:
@@ -137,13 +191,13 @@ class JarvisAIClient:
         parts.append("ASSISTANT:")
         return "\n\n".join(parts)
 
-    def _post_chat(self, payload: Dict) -> str | None:
+    def _post_chat(self, payload: Dict, timeout=None) -> str | None:
         endpoint = f"{self.ollama_url}/api/chat"
         try:
             response = self._session.post(
                 endpoint,
                 json={**payload, "stream": False},
-                timeout=self.request_timeout,
+                timeout=timeout or self.request_timeout,
             )
         except RequestException as exc:
             self._log_request_exception(endpoint, exc)
@@ -165,7 +219,7 @@ class JarvisAIClient:
         except Exception:
             return None
 
-    def _post_generate(self, messages: List[Dict], model: str | None = None) -> str | None:
+    def _post_generate(self, messages: List[Dict], model: str | None = None, timeout=None) -> str | None:
         endpoint = f"{self.ollama_url}/api/generate"
         try:
             response = self._session.post(
@@ -174,10 +228,10 @@ class JarvisAIClient:
                     "model": model or self.model,
                     "prompt": self._messages_to_prompt(messages),
                     "stream": False,
-                    "keep_alive": "30m",
+                    "keep_alive": LLM_KEEP_ALIVE,
                     "options": {"num_predict": 512, "num_ctx": 2048, "temperature": 0.3},
                 },
-                timeout=self.request_timeout,
+                timeout=timeout or self.request_timeout,
             )
         except RequestException as exc:
             self._log_request_exception(endpoint, exc)
@@ -204,7 +258,10 @@ class JarvisAIClient:
             self._log_request_exception(f"{self.ollama_url}/api/tags", e)
             return {"ok": False, "error": str(e)}
 
-    def call(self, messages: List[Dict], stream=False) -> str:
+    def call(self, messages: List[Dict], stream=False, timeout: float | None = None) -> str:
+        # llm_service passa timeout=; antes isto dava TypeError e o roteador
+        # de intencao falhava em toda chamada.
+        req_timeout = (self.request_timeout[0], timeout) if timeout else None
         global _CIRCUIT_OPEN, _CIRCUIT_OPEN_AT
         # Circuit breaker: skip if Ollama recently failed
         if _CIRCUIT_OPEN:
@@ -219,14 +276,14 @@ class JarvisAIClient:
             "model": self.model,
             "messages": messages,
             "stream": stream,
-            "keep_alive": "30m",
+            "keep_alive": LLM_KEEP_ALIVE,
             "options": {"num_predict": 512, "num_ctx": 2048, "temperature": 0.3},
         }
         for attempt in range(self.max_retries):
             try:
                 content = None
                 if self._chat_supported:
-                    content = self._post_chat(payload)
+                    content = self._post_chat(payload, timeout=req_timeout)
                     if content:
                         _CIRCUIT_OPEN = False
                         return content
@@ -234,7 +291,7 @@ class JarvisAIClient:
                     if _CIRCUIT_OPEN:
                         break
                     logger.warning("Attempt %s: /api/chat fallback to /api/generate", attempt + 1)
-                content = self._post_generate(messages)
+                content = self._post_generate(messages, timeout=req_timeout)
                 if content:
                     _CIRCUIT_OPEN = False
                     return content
@@ -263,7 +320,7 @@ class JarvisAIClient:
             "model": self.model,
             "messages": messages,
             "stream": True,
-            "keep_alive": "30m",
+            "keep_alive": LLM_KEEP_ALIVE,
             "options": {"num_predict": 512, "num_ctx": 2048, "temperature": 0.3},
         }
         try:
@@ -293,7 +350,7 @@ class JarvisAIClient:
                     "model": self.model,
                     "prompt": self._messages_to_prompt(messages),
                     "stream": True,
-                    "keep_alive": "30m",
+                    "keep_alive": LLM_KEEP_ALIVE,
                     "options": {"num_predict": 512, "num_ctx": 2048, "temperature": 0.3},
                 }
                 gen_resp = self._session.post(
@@ -340,7 +397,7 @@ class JarvisAIClient:
             "model": self.model,
             "messages": messages,
             "stream": True,
-            "keep_alive": "30m",
+            "keep_alive": LLM_KEEP_ALIVE,
             "options": {"temperature": 0.7, "num_predict": 512, "num_ctx": 2048}
         }
         full = []
@@ -371,7 +428,7 @@ class JarvisAIClient:
                     "model": self.model,
                     "prompt": self._messages_to_prompt(messages),
                     "stream": True,
-                    "keep_alive": "30m",
+                    "keep_alive": LLM_KEEP_ALIVE,
                     "options": {"num_predict": 512, "num_ctx": 2048, "temperature": 0.7},
                 }
                 async with client.stream("POST", f"{self.ollama_url}/api/generate", json=gen_payload) as gen_resp:
@@ -397,7 +454,9 @@ class JarvisAIClient:
         global _CIRCUIT_OPEN, _CIRCUIT_OPEN_AT
         if _CIRCUIT_OPEN and time.time() - _CIRCUIT_OPEN_AT < _CIRCUIT_COOLDOWN:
             return []
-        payload = {"model": self.embedding_model, "prompt": text}
+        # Embedding na CPU (modelo pequeno, rapido): na GPU ele disputava VRAM
+        # com o LLM e o Whisper e rodava dividido (74% CPU / 26% GPU).
+        payload = {"model": self.embedding_model, "prompt": text, "options": {"num_gpu": 0}}
         try:
             response = self._session.post(
                 f"{self.ollama_url}/api/embeddings",
@@ -410,9 +469,9 @@ class JarvisAIClient:
             else:
                 logger.warning(f"Embed failed: {response.status_code}")
         except Exception as e:
+            # Falha de embedding NAO abre o disjuntor global: antes um erro aqui
+            # deixava o chat inteiro respondendo "JARVIS offline".
             logger.warning(f"Embed error: {e}")
-            _CIRCUIT_OPEN = True
-            _CIRCUIT_OPEN_AT = time.time()
         return []
 
 _client: JarvisAIClient | None = None

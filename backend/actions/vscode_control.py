@@ -24,9 +24,8 @@ from __future__ import annotations
 import logging
 import shutil
 import subprocess
-from pathlib import Path
 
-from services.fs_controller import get_fs, WORKSPACE_DIR, _safe_path, FSResult
+from services.fs_controller import get_fs, _safe_path, FSResult
 
 log = logging.getLogger(__name__)
 

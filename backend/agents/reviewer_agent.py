@@ -14,7 +14,7 @@ import json
 import logging
 import re
 
-from agents.base_agent import BaseAgent, AgentResult
+from agents.base_agent import BaseAgent
 
 log = logging.getLogger(__name__)
 

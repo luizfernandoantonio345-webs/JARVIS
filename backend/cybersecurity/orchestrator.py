@@ -9,14 +9,12 @@ All offensive capabilities require explicit authorization context.
 from __future__ import annotations
 
 import logging
-import time
 import uuid
 from typing import Optional
 
 from .schemas import (
-    TargetInput, ScanResult, ExploitResult,
-    PostExploitResult, DefenseResult, IncidentResult,
-    CyberCommand, CVSSScore, SeverityLevel, Vulnerability,
+    TargetInput, ScanResult, DefenseResult, IncidentResult,
+    CyberCommand, SeverityLevel, Vulnerability,
 )
 
 log = logging.getLogger(__name__)

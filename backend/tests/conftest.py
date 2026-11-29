@@ -19,6 +19,31 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 # ── Variáveis de ambiente para testes ────────────────────────────────────────
 # JARVIS_SECRET_KEY vazio = Guardian desativado (modo aberto, para testes gerais)
 os.environ["JARVIS_NO_DOTENV"] = "1"  # nao ler o .env real da maquina
+os.environ["JARVIS_NO_DESKTOP"] = "1"   # comandos de PC (abrir app, volume) nao rodam nos testes
+import atexit as _atexit
+import shutil as _shutil
+import tempfile as _tf
+# Uma pasta temporaria por execucao, apagada no fim (antes ficavam 7 pastas
+# /tmp/jarvis-* por rodada, nunca apagadas).
+_TMP = _tf.mkdtemp(prefix="jarvis-testes-")
+_atexit.register(_shutil.rmtree, _TMP, ignore_errors=True)
+
+
+def _sub(nome: str) -> str:
+    p = os.path.join(_TMP, nome)
+    os.makedirs(p, exist_ok=True)
+    return p
+
+
+os.environ["JARVIS_CHROMA_DIR"] = _sub("chroma")                                    # nunca a base real
+os.environ["JARVIS_MEMORY_DB_PATH"] = os.path.join(_sub("mem"), "memory.db")        # nunca o historico real
+os.environ["JARVIS_PERSISTENT_DB"] = os.path.join(_sub("pm"), "jarvis_memory.db")
+os.environ["JARVIS_LEMBRETES_DB"] = os.path.join(_sub("lemb"), "lembretes.db")
+os.environ["JARVIS_CRIACOES"] = _sub("criacoes")
+os.environ["JARVIS_USER_MEMORY"] = os.path.join(_sub("um"), "jarvis_memory.json")
+os.environ["JARVIS_LICOES"] = os.path.join(_sub("lic"), "licoes.json")
+os.environ["JARVIS_RELATORIOS"] = _sub("relatorios")
+os.environ["JARVIS_PUSH_DIR"] = os.environ.get("JARVIS_PUSH_DIR") or _sub("push")
 os.environ["JARVIS_MODEL"] = "smollm2:135m"
 os.environ["JARVIS_VOICE_ENABLED"] = "false"
 os.environ["JARVIS_HEADSET_MODE"] = "false"

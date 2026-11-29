@@ -1,62 +1,220 @@
 /**
  * TTS no navegador — faz o orb reagir à voz REAL do JARVIS.
  *
- * O problema que isto resolve:
+ * O áudio toca no navegador e a Web Audio API mede a amplitude, para o orb
+ * responder às vogais e pausas em vez de pulsar numa senoide fixa.
  *
- * O orb do app.js já é reativo, mas só ao microfone. Quando o JARVIS fala, a
- * amplitude vinha de uma senoide falsa:
+ * Fila por frase: o app.js entrega cada frase assim que o modelo termina de
+ * escrevê-la (`enfileirar`). A síntese de todas começa na hora, em paralelo,
+ * e elas tocam em ordem — a primeira frase sai enquanto o resto ainda está
+ * sendo gerado, em vez de esperar a resposta inteira.
  *
- *     tal = m > 0.01 ? m : (speaking ? 0.16 + Math.sin(t*18)*0.22 : 0);
- *                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
- *
- * Isso acontecia porque o TTS tocava no BACKEND, pelo alto-falante do
- * servidor. O navegador nunca via aquele áudio, então não tinha o que
- * analisar — e o orb pulsava num ritmo fixo, sem relação com as palavras.
- *
- * Aqui o áudio passa a tocar no navegador. A Web Audio API analisa, e o orb
- * responde às vogais, às pausas, ao fim da frase. É a diferença entre pulsar
- * e falar.
+ * Autoplay: o Chrome só libera som depois de um clique/tecla. O primeiro gesto
+ * destrava o áudio; se uma fala for barrada antes disso, ela fica guardada e
+ * toca no gesto seguinte, e a página recebe o evento 'jarvis-tts' para avisar.
  *
  * Uso:
- *     import { falar, nivelTTS, estaFalando } from '/static/tts-voice.js';
- *     await falar('Sistemas operacionais, senhor.');
- *     nivelTTS();  // 0..1 — ligue isto no 'tal' do drawOrb
+ *     JarvisTTS.falar('Sistemas operacionais, senhor.');   // substitui o que estiver tocando
+ *     JarvisTTS.enfileirar('Primeira frase.');               // soma à fila
+ *     JarvisTTS.nivelTTS();  // 0..1 — ligado no 'tal' do drawOrb
  */
 
 const ENDPOINT = '/tts-iron/tts';
 const SUAVIZACAO = 0.84;   // mesmo valor do analisador de microfone do app.js
+// Margem após o fim: o reconhecimento de voz ainda entrega o final da
+// própria fala do JARVIS um instante depois de o áudio parar.
+const MARGEM_ECO_MS = 1200;
 
 let ctx = null;
 let analisador = null;
 let bins = null;
 let elemento = null;
 let fonteLigada = false;
-let falando = false;
+let tocando = false;        // há áudio saindo agora
 let nivel = 0;
+let _fimEm = 0;
+let _geracao = 0;           // muda a cada calar(): itens antigos se descartam
+let _fila = [];             // [{texto, blob: Promise<Blob|null>, ger, resolver}]
+let _rodando = false;
+let _bloqueado = null;      // item barrado pelo autoplay, à espera de gesto
 
-/** Cria o contexto de áudio na primeira chamada. */
+function _avisar(estado, info) {
+  try { window.dispatchEvent(new CustomEvent('jarvis-tts', { detail: { estado, info } })); } catch { /* */ }
+}
+
+/** Estado do audio, para diagnostico (relatado ao backend pela janela). */
+export function diag() {
+  return {
+    ctx: ctx ? ctx.state : 'sem-contexto', analiseLigada: fonteLigada, tocando,
+    fila: _fila.length, bloqueado: _bloqueado !== null,
+    elemento: elemento ? { pausado: elemento.paused, mudo: elemento.muted, volume: elemento.volume,
+                           erro: elemento.error ? elemento.error.code : null } : null,
+  };
+}
+
 function _garantir() {
-  if (ctx) return;
+  if (elemento) return;
+  elemento = new Audio();
+  elemento.preload = 'auto';
   const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
   ctx = new AC();
   analisador = ctx.createAnalyser();
   analisador.fftSize = 512;
   analisador.smoothingTimeConstant = SUAVIZACAO;
   bins = new Uint8Array(analisador.frequencyBinCount);
-
-  elemento = new Audio();
-  elemento.crossOrigin = 'anonymous';
-  elemento.preload = 'auto';
 }
 
 /**
- * Nível atual da voz, 0..1.
- *
- * Usa só os primeiros 40% dos bins: a voz humana vive nos graves e nos médios,
- * e incluir o resto do espectro diluiria o sinal com silêncio.
+ * Liga o elemento ao analisador só com o contexto RODANDO. Ligado a um
+ * contexto suspenso, o elemento "toca" em silêncio — e a ligação não se
+ * desfaz. Sem contexto, ele toca direto no alto-falante (sem reação do orb).
+ */
+async function _ligarAnalise() {
+  if (fonteLigada || !ctx) return;
+  if (ctx.state === 'suspended') {
+    try { await ctx.resume(); } catch { /* sem gesto ainda */ }
+  }
+  if (ctx.state !== 'running') return;
+  try {
+    const fonte = ctx.createMediaElementSource(elemento);
+    _efeitoIA(fonte, analisador);
+    analisador.connect(ctx.destination);
+    fonteLigada = true;
+  } catch (err) {
+    console.warn('[TTS] análise indisponível; tocando sem reação', err);
+  }
+}
+
+/**
+ * "Voz de IA" (amostra 8 escolhida pelo dono): o sinal seco mais duas cópias
+ * muito próximas (9 e 17 ms — dão o timbre levemente metálico) e quatro ecos
+ * curtos decrescentes (sala pequena). Ganho final normaliza o volume.
+ */
+const EFEITO_IA = {
+  dobras: [[0.009, 0.45], [0.017, 0.25]],
+  sala: [[0.045, 0.22], [0.080, 0.14], [0.130, 0.08], [0.190, 0.04]],
+  ganho: 0.5,  // soma dos ramos ~2,2x: evita estourar
+};
+function _efeitoIA(fonte, destino) {
+  const saida = ctx.createGain();
+  saida.gain.value = EFEITO_IA.ganho;
+  fonte.connect(saida);
+  for (const [seg, g] of [...EFEITO_IA.dobras, ...EFEITO_IA.sala]) {
+    const atraso = ctx.createDelay(1);
+    atraso.delayTime.value = seg;
+    const ganho = ctx.createGain();
+    ganho.gain.value = g;
+    fonte.connect(atraso).connect(ganho).connect(saida);
+  }
+  saida.connect(destino);
+}
+
+function _sintetizar(texto) {
+  const url = `${ENDPOINT}?text=${encodeURIComponent(texto.slice(0, 500))}&lang=pt`;
+  return fetch(url)
+    .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status))))
+    .catch((err) => { _avisar('erro', String(err && err.message || err)); return null; });
+}
+
+/** Toca um blob; resolve 'ok' | 'bloqueado' | 'erro' | 'cancelado'. */
+function _tocarBlob(blob, ger) {
+  return new Promise((resolve) => {
+    const src = URL.createObjectURL(blob);
+    let feito = false;
+    const fim = (r) => {
+      if (feito) return;
+      feito = true;
+      elemento.removeEventListener('ended', aoTerminar);
+      elemento.removeEventListener('error', aoFalhar);
+      clearInterval(vigia);
+      URL.revokeObjectURL(src);
+      resolve(r);
+    };
+    const aoTerminar = () => fim('ok');
+    const aoFalhar = () => fim('erro');
+    // calar() no meio: pause() não dispara 'ended'.
+    const vigia = setInterval(() => { if (ger !== _geracao) fim('cancelado'); }, 100);
+    elemento.addEventListener('ended', aoTerminar);
+    elemento.addEventListener('error', aoFalhar);
+    elemento.src = src;
+    elemento.play().then(() => { tocando = true; }).catch((err) => {
+      if (ger !== _geracao) return fim('cancelado');
+      fim(err && err.name === 'NotAllowedError' ? 'bloqueado' : 'erro');
+    });
+  });
+}
+
+async function _rodarFila() {
+  if (_rodando) return;
+  _rodando = true;
+  try {
+    while (_fila.length) {
+      const item = _fila[0];
+      const blob = await item.blob;
+      if (item.ger !== _geracao) { _fila.shift(); item.resolver(false); continue; }
+      if (!blob) { _fila.shift(); item.resolver(false); continue; }
+      await _ligarAnalise();
+      _avisar('tocando', item.texto.slice(0, 60));
+      const r = await _tocarBlob(blob, item.ger);
+      _avisar('fim', r);
+      tocando = false;
+      _fimEm = Date.now();
+      if (r === 'bloqueado') {
+        // Fica guardado; o próximo clique/tecla toca de novo a partir daqui.
+        _bloqueado = item.ger;
+        _avisar('bloqueado', 'clique na página para ativar a voz');
+        return;
+      }
+      if (r === 'erro') _avisar('erro', 'falha ao tocar o áudio');
+      _fila.shift();
+      item.resolver(r === 'ok');
+    }
+  } finally {
+    _rodando = false;
+  }
+}
+
+/** Soma uma frase à fila. A síntese começa já, em paralelo com o que toca. */
+export function enfileirar(texto) {
+  if (!texto || !texto.trim()) return Promise.resolve(false);
+  _garantir();
+  _avisar('pedido', texto.slice(0, 40));
+  return new Promise((resolver) => {
+    _fila.push({ texto, blob: _sintetizar(texto), ger: _geracao, resolver });
+    if (_bloqueado === null) _rodarFila();
+  });
+}
+
+/** Interrompe o que estiver tocando e fala só este texto. */
+export function falar(texto) {
+  calar();
+  return enfileirar(texto);
+}
+
+/** Para tudo e esvazia a fila. */
+export function calar() {
+  _geracao++;
+  for (const item of _fila) item.resolver(false);
+  _fila = [];
+  _bloqueado = null;
+  if (elemento && !elemento.paused) {
+    elemento.pause();
+    _fimEm = Date.now();
+  }
+  tocando = false;
+}
+
+export function estaFalando() {
+  return tocando || _fila.length > 0 || Date.now() < _fimEm + MARGEM_ECO_MS;
+}
+
+/**
+ * Nível atual da voz, 0..1. Usa os primeiros 40% dos bins: a voz vive nos
+ * graves e médios, e o resto do espectro diluiria o sinal com silêncio.
  */
 export function nivelTTS() {
-  if (!falando || !analisador) {
+  if (!tocando || !analisador || !fonteLigada) {
     nivel += (0 - nivel) * 0.12;
     return nivel;
   }
@@ -65,87 +223,28 @@ export function nivelTTS() {
   let soma = 0;
   for (let i = 0; i < uteis; i++) soma += bins[i];
   const bruto = (soma / uteis) / 255;
-  // Ganho: fala normalizada raramente passa de 0.45 no médio.
   nivel += (Math.min(bruto * 1.9, 1) - nivel) * 0.30;
   return nivel;
 }
 
-export function estaFalando() {
-  return falando;
-}
-
 /** Espectro cru, para quem quiser desenhar banda a banda. */
 export function espectroTTS() {
-  if (!falando || !analisador) return null;
+  if (!tocando || !analisador || !fonteLigada) return null;
   analisador.getByteFrequencyData(bins);
   return bins;
 }
 
-/**
- * Sintetiza e toca no navegador.
- * @param {string} texto
- * @returns {Promise<boolean>} true se chegou a tocar
- */
-export async function falar(texto) {
-  if (!texto || !texto.trim()) return false;
+// Primeiro gesto: destrava o contexto de áudio e retoma fala barrada.
+function _aoGesto() {
   _garantir();
-
-  // Navegador mantém o contexto suspenso até um gesto do usuário.
-  if (ctx.state === 'suspended') {
-    try { await ctx.resume(); } catch { /* segue sem análise */ }
+  if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (_bloqueado !== null && _bloqueado === _geracao) {
+    _bloqueado = null;
+    _rodarFila();
   }
-
-  // createMediaElementSource só pode ser chamado uma vez por elemento.
-  if (!fonteLigada) {
-    try {
-      const fonte = ctx.createMediaElementSource(elemento);
-      fonte.connect(analisador);
-      analisador.connect(ctx.destination);
-      fonteLigada = true;
-    } catch (err) {
-      console.warn('[TTS] análise indisponível; tocando sem reação', err);
-    }
-  }
-
-  const url = `${ENDPOINT}?text=${encodeURIComponent(texto.slice(0, 500))}&lang=pt`;
-
-  return new Promise((resolve) => {
-    let encerrado = false;
-    const encerrar = (ok) => {
-      if (encerrado) return;
-      encerrado = true;
-      falando = false;
-      elemento.removeEventListener('ended', aoTerminar);
-      elemento.removeEventListener('error', aoFalhar);
-      resolve(ok);
-    };
-    const aoTerminar = () => encerrar(true);
-    const aoFalhar = () => {
-      console.warn('[TTS] falha ao carregar áudio de', url);
-      encerrar(false);
-    };
-
-    elemento.addEventListener('ended', aoTerminar);
-    elemento.addEventListener('error', aoFalhar);
-
-    elemento.src = url;
-    falando = true;
-    elemento.play().catch((err) => {
-      // Política de autoplay: sem gesto prévio, o navegador recusa.
-      console.warn('[TTS] navegador bloqueou a reprodução', err);
-      encerrar(false);
-    });
-  });
 }
-
-/** Interrompe a fala no meio. */
-export function calar() {
-  if (elemento && !elemento.paused) {
-    elemento.pause();
-    elemento.currentTime = 0;
-  }
-  falando = false;
-}
+['pointerdown', 'keydown', 'touchstart'].forEach((ev) =>
+  document.addEventListener(ev, _aoGesto, { capture: true, passive: true }));
 
 // Exposto também em window: o app.js é script clássico, não módulo.
-window.JarvisTTS = { falar, calar, nivelTTS, espectroTTS, estaFalando };
+window.JarvisTTS = { falar, enfileirar, calar, nivelTTS, espectroTTS, estaFalando, diag };

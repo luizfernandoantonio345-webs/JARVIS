@@ -152,7 +152,8 @@ async def test_pedido_de_trabalho_aciona_o_laco(app, monkeypatch):
 
 
 async def test_conversa_nao_aciona_o_laco(app, monkeypatch):
-    """"bom dia" não pode custar 25 idas ao modelo."""
+    """Conversa ("me conta uma curiosidade") não pode custar 25 idas ao modelo.
+    ("bom dia" agora é a rotina de comando, não conversa.)"""
     from core import agent_bridge as ab
     chamou = {"sim": False}
 
@@ -164,7 +165,7 @@ async def test_conversa_nao_aciona_o_laco(app, monkeypatch):
 
     async with SocketFalso(app) as ws:
         await ws.receber()
-        await ws.enviar("bom dia")
+        await ws.enviar("me conta uma curiosidade")
         msgs = await ws.coletar(ate="done")
         assert chamou["sim"] is False
         assert next(m for m in msgs if m.get("type") == "done")["action"] == "chat"
@@ -253,8 +254,35 @@ async def test_heartbeat_json_nao_vira_chat(app, monkeypatch):
         resposta = json.loads((await ws._bruta())["text"])
         assert resposta == {"type": "pong"}
         await ws.enviar('{"type":"pong"}')
-        await ws.enviar("bom dia")
+        await ws.enviar("me conta uma curiosidade")
         primeira = await ws.receber()
         assert primeira.get("status") == "thinking"
         await ws.coletar(ate="done")
-    assert textos == ["bom dia"]
+    assert textos == ["me conta uma curiosidade"]
+
+
+def test_tokens_pelo_ws_chegam_sem_repeticao_e_sem_cortar_o_fim(monkeypatch, client):
+    """Antes: tokens[-3:] tambem no gatilho por tempo (duplicava) e o resto
+    depois do ultimo envio nunca saia."""
+    import time as _t
+    from agents import master_orchestrator as mo
+
+    class _Orq:
+        async def execute(self, data, sid, on_token=None):
+            for tok in ["Bom", " dia", ",", " senhor", "."]:
+                await on_token(tok)
+                _t.sleep(0.1)  # forca o gatilho por tempo
+            return "Bom dia, senhor."
+
+    monkeypatch.setattr(mo, "get_orchestrator", lambda: _Orq())
+    with client.websocket_connect("/ws/jarvis") as ws:
+        ws.receive_json()
+        ws.send_text("me conta uma curiosidade")
+        recebido = ""
+        for _ in range(30):
+            m = ws.receive_json()
+            if m.get("type") == "token":
+                recebido += m["content"]
+            if m.get("type") == "done":
+                break
+    assert recebido == "Bom dia, senhor."

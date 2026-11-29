@@ -32,9 +32,7 @@ import asyncio
 import json
 import logging
 import sqlite3
-import threading
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Any
 
 log = logging.getLogger(__name__)

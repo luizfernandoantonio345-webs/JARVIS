@@ -2,7 +2,6 @@
 Encryption module for sensitive data in JARVIS.
 Provides EncryptedString for API keys, tokens, and passwords.
 """
-import base64
 import os
 from typing import Optional
 

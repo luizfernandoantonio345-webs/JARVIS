@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from actions.shell_exec import run_process
-from services.fs_controller import WORKSPACE_DIR, _safe_path
+from services.fs_controller import _safe_path
 
 log = logging.getLogger(__name__)
 

@@ -1,9 +1,7 @@
 """Controle direto de mouse, teclado e tela com validação de segurança."""
 
 import logging
-import os
 import time
-from typing import Any
 
 import pyautogui
 import pyperclip

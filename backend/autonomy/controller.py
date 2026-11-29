@@ -4,7 +4,6 @@ Provides get_autonomy_controller() used by routes/autonomy.py
 """
 from __future__ import annotations
 
-import asyncio
 from datetime import datetime, timezone
 
 

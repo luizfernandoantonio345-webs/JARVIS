@@ -40,12 +40,9 @@ Usage example
 from __future__ import annotations
 
 import asyncio
-import logging
-from typing import Any
 
 import structlog
 
-from backend.services import memory_service as mem
 from backend.services.memory_service import (
     save_memory,
     get_relevant_memory,

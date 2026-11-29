@@ -20,13 +20,10 @@ Role in the system:
 from __future__ import annotations
 
 import asyncio
-import logging
 import os
-import platform
-import re
 import subprocess
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import AsyncIterator, Callable, List

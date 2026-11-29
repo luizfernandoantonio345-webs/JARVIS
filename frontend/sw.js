@@ -8,7 +8,7 @@
  * - WebSocket: ignorado pelo SW.
  */
 
-const CACHE_NAME = 'jarvis-v10';
+const CACHE_NAME = 'jarvis-v11';
 const OFFLINE_URL = '/';
 
 const PRECACHE_ASSETS = ['/', '/manifest.json'];
@@ -16,7 +16,7 @@ const PRECACHE_ASSETS = ['/', '/manifest.json'];
 const API_PREFIXES = [
   '/health', '/status', '/chat', '/voice', '/agents', '/tts-iron',
   '/investigate', '/analyze', '/architect', '/generate',
-  '/tasks', '/memory', '/metrics', '/network', '/security', '/ws',
+  '/tasks', '/memory', '/metrics', '/network', '/security', '/ws', '/push',
 ];
 
 self.addEventListener('install', (event) => {
@@ -74,12 +74,29 @@ async function networkOnly(request) {
   }
 }
 
+// Aviso do JARVIS (lembrete, site pronto) com o app fechado. No iOS so chega
+// com o JARVIS na Tela de Inicio e a permissao dada pelo botao "Ativar avisos".
 self.addEventListener('push', (event) => {
-  const data = event.data ? event.data.json() : {};
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
   event.waitUntil(
     self.registration.showNotification(data.title || 'JARVIS', {
-      body: data.body || 'Notificacao do JARVIS',
-      tag: 'jarvis-notification',
+      body: data.body || 'Aviso do JARVIS',
+      tag: data.tag || 'jarvis',
+      data: { url: data.url || '/' },
     })
   );
+});
+
+// Tocar no aviso abre (ou traz para frente) o JARVIS
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const alvo = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  event.waitUntil((async () => {
+    const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const j of janelas) {
+      if (j.url.startsWith(self.location.origin)) { await j.focus(); return; }
+    }
+    await self.clients.openWindow(alvo);
+  })());
 });

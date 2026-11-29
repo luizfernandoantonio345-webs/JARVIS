@@ -1,7 +1,6 @@
 """Busca voos no Google Flights via browser."""
 from __future__ import annotations
 
-import os
 import urllib.parse
 import webbrowser
 from datetime import datetime

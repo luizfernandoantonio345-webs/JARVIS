@@ -5,7 +5,6 @@ Thin wrappers around git CLI using asyncio subprocess.
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 from typing import Any
 
 

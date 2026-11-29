@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=JARVIS
+GenericName=Assistente pessoal
+Comment=Abre a interface do JARVIS (inicia o servico se preciso)
+Exec=@RAIZ@/scripts/jarvis-abrir.sh
+Icon=@RAIZ@/deploy/linux/jarvis.svg
+Terminal=false
+Categories=Utility;
+Keywords=jarvis;assistente;voz;
+StartupWMClass=JARVIS

@@ -23,7 +23,6 @@ session store, not from disk, so it adds < 1 ms overhead.
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 log = logging.getLogger(__name__)
 

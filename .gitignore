@@ -146,3 +146,4 @@ test_screen.png
 
 # Reports internos
 backend/reports/
+backend/data/voice_clips/

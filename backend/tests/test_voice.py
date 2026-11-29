@@ -95,28 +95,18 @@ class TestWakeWord:
         except ImportError:
             pytest.skip()
 
-    def test_detector_class_importable(self):
-        try:
-            from voice_v2.wake_word import WakeWordDetector
-            assert WakeWordDetector is not None
-        except (ImportError, Exception):
-            pytest.skip()
+    # A classe real e WakeWordEngine (WakeWordDetector nao existe: os testes
+    # antigos pulavam sem testar nada).
+    def test_engine_instancia_parado(self):
+        from voice_v2.wake_word import WakeWordEngine
+        e = WakeWordEngine(on_wake=lambda a: None)
+        assert e.is_running() is False
 
-    def test_detector_instantiates(self):
-        try:
-            from voice_v2.wake_word import WakeWordDetector
-            wwd = WakeWordDetector(on_wake=lambda a: None)
-            assert wwd is not None
-        except (ImportError, Exception):
-            pytest.skip()
-
-    def test_detector_has_threshold(self):
-        try:
-            from voice_v2.wake_word import WakeWordDetector
-            wwd = WakeWordDetector(on_wake=lambda a: None)
-            assert hasattr(wwd, "energy_threshold") or wwd is not None
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_engine_stop_sem_start_nao_quebra(self):
+        from voice_v2.wake_word import WakeWordEngine
+        e = WakeWordEngine(on_wake=lambda a: None)
+        e.stop()
+        assert e.is_running() is False
 
 
 class TestVoicePipeline:

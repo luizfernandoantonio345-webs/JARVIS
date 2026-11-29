@@ -34,6 +34,9 @@ class SemanticMemory:
             "tags": [],
             **(metadata or {}),
         }
+        # Chroma recusa lista vazia e None em metadata ("Expected metadata list
+        # value for key 'tags' to be non-empty") e a memoria nao era salva.
+        metadata = {k: v for k, v in metadata.items() if v is not None and v != []}
         return get_vector_store().add_memory(text=content, metadata=metadata)
 
     async def search(self, query: str, n_results: int = 5) -> list[MemoryResult]:

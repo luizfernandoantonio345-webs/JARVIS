@@ -16,10 +16,9 @@ Execution model:
 
 from __future__ import annotations
 
-import json
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 from services.planner import Plan, Step, validate_plan_output
 from services.execute_service import run_python
@@ -27,7 +26,6 @@ from services.llm_service import call_llm
 from services.memory_service import (
     build_context_for_task,
     record_failure,
-    resolve_failure,
     get_known_failures,
 )
 from services.session_store import SYSTEM_PROMPT

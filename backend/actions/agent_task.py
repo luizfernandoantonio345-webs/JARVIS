@@ -1,7 +1,6 @@
 """Fila de tarefas multi-step com prioridade."""
 from __future__ import annotations
 
-import os
 import threading
 import time
 import uuid

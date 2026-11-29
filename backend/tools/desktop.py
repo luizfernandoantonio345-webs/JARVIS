@@ -5,7 +5,6 @@ Wraps pyautogui / subprocess for app/browser control.
 from __future__ import annotations
 
 import asyncio
-import subprocess
 import sys
 from typing import Any
 

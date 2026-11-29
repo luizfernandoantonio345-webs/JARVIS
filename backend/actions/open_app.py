@@ -49,6 +49,14 @@ def open_app(parameters: dict, response=None, player=None) -> str:
             return f"Abrindo {app_name}"
 
         else:
+            # Linux: .desktop (snap/flatpak/apt) pelo mesmo caminho dos comandos
+            # de voz; o nome do Windows ("calculator", "explorer") nao existe aqui.
+            from services.command_agent import _x_abrir, _norm
+            nome = {"calculator": "calculadora", "explorer": "arquivos", "cmd": "terminal",
+                    "powershell": "terminal", "notepad": "editor de texto"}.get(app_name, app_name)
+            r = _x_abrir({"intent": "abrir", "alvo": _norm(nome)})
+            if r:
+                return r.rstrip(".").replace(", senhor", "")
             if shutil.which(app_name):
                 subprocess.Popen([app_name])
                 return f"Abrindo {app_name}"

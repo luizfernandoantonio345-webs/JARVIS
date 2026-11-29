@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import time
 from collections import defaultdict, deque
 from datetime import datetime
@@ -67,7 +66,9 @@ def _detect_anomaly(ip: str, status: int, path: str) -> str | None:
     # Regista request
     _ip_requests[ip].append(now)
     reqs_60s = sum(1 for t in _ip_requests[ip] if now - t < 60)
-    if reqs_60s > _REQUEST_THRESHOLD:
+    # A propria interface (localhost) consulta status/metricas dezenas de vezes
+    # por minuto: o alarme disparava sem parar e escondia os de verdade.
+    if reqs_60s > _REQUEST_THRESHOLD and ip not in ("127.0.0.1", "::1", "localhost"):
         return f"FLOOD: {reqs_60s} requests/60s de {ip}"
 
     # Regista erros (4xx/5xx)
@@ -95,8 +96,15 @@ class AuditMiddleware(BaseHTTPMiddleware):
         req_id = uuid.uuid4().hex[:12]
         ip = (request.client.host if request.client else "unknown")
 
-        # Processar request
-        response = await call_next(request)
+        # Processar request. Se o navegador cancelar no meio (nova pergunta
+        # enquanto a resposta anterior ainda vinha), o Starlette levanta
+        # "No response returned" e o log ganhava um ERROR com traceback.
+        try:
+            response = await call_next(request)
+        except RuntimeError as exc:
+            if "No response returned" in str(exc) and await request.is_disconnected():
+                return Response(status_code=499)
+            raise
         latency_ms = int((time.perf_counter() - start) * 1000)
 
         # Adicionar request ID ao response

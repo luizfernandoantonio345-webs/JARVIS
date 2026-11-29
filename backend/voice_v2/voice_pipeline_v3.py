@@ -6,7 +6,6 @@ import asyncio
 import logging
 import numpy as np
 import io
-import wave
 
 log = logging.getLogger(__name__)
 

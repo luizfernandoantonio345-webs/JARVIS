@@ -1,7 +1,6 @@
 """Agenda lembretes persistentes via Windows Task Scheduler"""
 import subprocess
 import platform
-import os
 from datetime import datetime
 from pathlib import Path
 

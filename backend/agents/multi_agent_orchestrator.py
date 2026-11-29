@@ -42,8 +42,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
-import re
 import time
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -249,24 +247,6 @@ class MultiAgentOrchestrator:
         enriched_goal = "\n".join(enriched_parts)
         self._emit(f"run_with_intent | domain={intent.domain} | subgoals={len(intent.subgoals)}")
         return await self.run(enriched_goal)
-
-        # Start background agents
-        mem_task  = asyncio.create_task(self._memory_agent.run())
-        crit_task = asyncio.create_task(self._critic_agent.run())
-
-        try:
-            result = await self._run_pipeline(goal, run_id)
-        finally:
-            await self._memory_agent.stop()
-            await self._critic_agent.inbox.put(None)  # type: ignore[arg-type]
-            try:
-                await asyncio.wait_for(asyncio.gather(mem_task, crit_task), timeout=5)
-            except asyncio.TimeoutError:
-                pass
-
-        duration = round(time.monotonic() - t0, 2)
-        self._emit(f"✅ Orchestrator done | status={result.status} | {duration}s")
-        return result
 
     async def _run_pipeline(self, goal: str, run_id: str) -> FinalResult:
         # 1. Plan

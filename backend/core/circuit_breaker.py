@@ -15,7 +15,6 @@ import logging
 import sqlite3
 import time
 from collections import deque
-from pathlib import Path
 
 from config import get_config
 

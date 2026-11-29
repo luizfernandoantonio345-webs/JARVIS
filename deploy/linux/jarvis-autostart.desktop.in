@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=JARVIS (ao entrar)
+Comment=Abre a interface do JARVIS ao entrar no Ubuntu (a palavra "JARVIS" so e ouvida com ela aberta)
+Exec=@RAIZ@/scripts/jarvis-abrir.sh --ao-entrar
+Icon=@RAIZ@/deploy/linux/jarvis.svg
+Terminal=false
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=8

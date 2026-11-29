@@ -26,7 +26,6 @@ Uso:
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from dataclasses import dataclass, field
 
@@ -64,8 +63,10 @@ PERFIS: dict[str, PerfilVoz] = {
             "entusiasmo. É o registro do mordomo britânico, em português."
         ),
         voice="pt-BR-AntonioNeural",
-        rate="-14%",
-        pitch="-18Hz",
+        # Escolhida pelo dono ouvindo amostras (opcao 8): levemente grave.
+        # O efeito de "voz de IA" e aplicado no navegador (tts-voice.js).
+        rate="-6%",
+        pitch="-8Hz",
         alternativas=("pt-BR-FabioNeural", "pt-PT-DuarteNeural"),
     ),
     "jarvis_en": PerfilVoz(

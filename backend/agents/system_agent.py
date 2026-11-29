@@ -23,8 +23,6 @@ Dependencies (optional):
 from __future__ import annotations
 
 import logging
-import shutil
-from typing import Generator
 
 from agents.base_agent import BaseAgent, AgentResult
 

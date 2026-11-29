@@ -29,7 +29,7 @@ _ws_conn_times: dict[str, list[float]] = defaultdict(list)
 _WS_MAX_CONN_PER_MIN = 10  # máximo de conexões WS por IP por minuto
 
 
-def check_ws_allowed(client_ip: str, origin: str | None = None) -> tuple[bool, str]:
+def check_ws_allowed(client_ip: str, origin: str | None = None, host: str | None = None) -> tuple[bool, str]:
     """
     Verifica se conexão WS é permitida.
     Retorna (permitido, motivo_de_recusa).
@@ -55,16 +55,12 @@ def check_ws_allowed(client_ip: str, origin: str | None = None) -> tuple[bool, s
     _ws_conn_times[client_ip].append(now)
 
     # ── 3. Validar origem (CSRF protection para WS) ───────────────────────────
-    if origin:
-        allowed_origins_str = os.getenv("JARVIS_CORS_ORIGINS", "*")
-        if allowed_origins_str != "*":
-            allowed = {o.strip() for o in allowed_origins_str.split(",") if o.strip()}
-            # Extrair host da origem
-            import re
-            origin_host = re.sub(r"^https?://", "", origin).split(":")[0]
-            if not any(origin_host in ao for ao in allowed) and origin not in allowed:
-                log.warning("[WS_GUARD] Origem WS bloqueada: %s", origin)
-                return False, f"Origem {origin} não autorizada"
+    # Origem: WebSocket nao tem CORS. Antes lia JARVIS_CORS_ORIGINS com
+    # padrao "*" e aceitava qualquer site (o agente tem terminal e arquivos).
+    from middleware.origin_policy import origem_permitida
+    if not origem_permitida(origin, host, client_ip):
+        log.warning("[WS_GUARD] Origem WS bloqueada: %s (ip %s)", origin, client_ip)
+        return False, f"Origem {origin or '(nenhuma)'} não autorizada"
 
     log.debug("[WS_GUARD] WS permitido: %s", client_ip)
     return True, ""

@@ -1,7 +1,6 @@
 """Captura e analisa a tela usando Ollama vision."""
 
 import base64
-import os
 
 import httpx
 import pyautogui

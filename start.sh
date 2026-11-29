@@ -49,7 +49,14 @@ command -v ollama >/dev/null || die "Comando 'ollama' nao encontrado." "Instale 
 ollama_up() { curl -s --connect-timeout 2 "$OLLAMA_URL/api/tags" >/dev/null; }
 
 info "Verificando Ollama em $OLLAMA_URL..."
+if ! ollama_up && [[ -n "${JARVIS_SERVICO:-}" ]]; then
+    # Como servico (systemd --user) nao ha terminal para o sudo: o ollama.service
+    # do sistema sobe sozinho no boot, so espera ele.
+    info "Aguardando o Ollama (servico do sistema) ficar pronto..."
+    for _ in $(seq 1 90); do ollama_up && break; sleep 1; done
+fi
 if ! ollama_up; then
+    [[ -n "${JARVIS_SERVICO:-}" ]] && die "Ollama nao respondeu em 90s." "Confira: systemctl status ollama"
     if systemctl list-unit-files ollama.service >/dev/null 2>&1; then
         info "Servico ollama inativo -- iniciando (pode pedir senha do sudo)..."
         sudo systemctl start ollama || die "Nao consegui iniciar o servico ollama." \
@@ -84,13 +91,27 @@ fi
 mkdir -p data
 export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
 export PYTHONIOENCODING=utf-8
-export OLLAMA_KEEP_ALIVE=30m
+# Modelos (Whisper, MiniLM) ja baixados: sem consulta ao HuggingFace a cada
+# inicio. Para baixar um modelo novo: JARVIS_HF_ONLINE=1 ./start.sh
+[ "${JARVIS_HF_ONLINE:-0}" = "1" ] || export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+export OLLAMA_KEEP_ALIVE=-1  # LLM sempre carregado (ver backend/ai/client.py)
 
 # ── [7] Backend ─────────────────────────────────────────────
 info "Iniciando backend JARVIS em $HOST:$PORT..."
 python -m uvicorn backend.main:app --host "$HOST" --port "$PORT" --log-level warning &
 UVICORN_PID=$!
-trap 'echo; info "Encerrando JARVIS..."; kill "$UVICORN_PID" 2>/dev/null || true; wait "$UVICORN_PID" 2>/dev/null || true; ok "JARVIS encerrado."' INT TERM
+encerrar() {
+    echo; info "Encerrando JARVIS..."
+    kill "$UVICORN_PID" 2>/dev/null || true
+    wait "$UVICORN_PID" 2>/dev/null || true
+    # O modelo fica fixo na GPU enquanto o JARVIS roda (keep_alive -1); ao sair
+    # descarrega, senao 4,6 GB de VRAM ficam presos ate um "ollama stop".
+    curl -s --max-time 5 "$OLLAMA_URL/api/generate" \
+        -d "{\"model\":\"$MODEL\",\"keep_alive\":0}" >/dev/null 2>&1 || true
+    ok "JARVIS encerrado (modelo descarregado da GPU)."
+    exit 0  # encerramento pedido (Ctrl+C / systemctl stop) nao e falha
+}
+trap encerrar INT TERM
 
 for _ in $(seq 1 60); do
     kill -0 "$UVICORN_PID" 2>/dev/null || die "O backend encerrou durante a inicializacao." "Rode manualmente para ver o traceback:" \
@@ -104,7 +125,7 @@ ok "Backend online"
 
 # ── [8] Pre-aquece o modelo (evita a latencia da 1a mensagem) ──
 curl -s --max-time 60 "$OLLAMA_URL/api/generate" \
-    -d "{\"model\":\"$MODEL\",\"prompt\":\"ready\",\"stream\":false,\"keep_alive\":\"30m\"}" >/dev/null 2>&1 &
+    -d "{\"model\":\"$MODEL\",\"prompt\":\"ready\",\"stream\":false,\"keep_alive\":-1,\"options\":{\"num_ctx\":2048}}" >/dev/null 2>&1 &
 
 echo
 echo " ============================================="

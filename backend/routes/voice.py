@@ -4,7 +4,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 
 _TTS_DIR = Path(__file__).parent.parent / "data" / "tts"
@@ -52,6 +52,47 @@ async def voice_command(
         raise HTTPException(500, f"Erro no pipeline de voz: {e}")
 
     return result
+
+
+def _retomar_escuta_local() -> None:
+    """A janela terminou de gravar (Super+J): a escuta local volta em 1,5 s."""
+    try:
+        import time
+        from voice_v2.escuta_local import instancia
+        if instancia():
+            instancia().pausado_ate = time.time() + 1.5
+    except Exception:
+        pass
+
+
+@router.post("/transcribe")
+async def voice_transcribe(request: Request, audio: UploadFile = File(..., description="WAV 16 kHz mono (ou webm/ogg)"),
+                           esperando: str = Form("0", description="1 = fala esperada (bipe/botao)")):
+    """So transcreve (Whisper local + reducao de ruido + filtro de confianca).
+
+    Usado pela interface depois do "JARVIS": o texto volta para o navegador,
+    que envia ao /chat/stream como se tivesse sido digitado.
+    """
+    import asyncio
+    dados = await audio.read()
+    if len(dados) < 1000:
+        raise HTTPException(400, "Audio vazio")
+    if len(dados) > 4_000_000:  # ~2 min de WAV 16 kHz: comando de voz nao chega perto
+        raise HTTPException(413, "Audio grande demais")
+    try:
+        from voice_v2.stt_precise import transcrever
+    except ImportError:
+        from backend.voice_v2.stt_precise import transcrever
+    try:
+        return await asyncio.to_thread(transcrever, dados, True, esperando == "1")
+    except Exception as e:
+        log.error("[VOICE] transcricao falhou: %s", e)
+        raise HTTPException(500, f"Falha na transcricao: {e}")
+    finally:
+        # So a janela do PC pausa a escuta do PC: a escuta continua do iPhone
+        # manda trechos o tempo todo e deixaria o PC surdo.
+        if (request.client.host if request.client else "") in ("127.0.0.1", "::1", "testclient"):
+            _retomar_escuta_local()
 
 
 @router.get("/tts")

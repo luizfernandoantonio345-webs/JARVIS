@@ -35,11 +35,15 @@ async def process_audio_pipeline(
       2. Envia texto ao orchestrator (LLM)
       3. Gera TTS e retorna URL servível ao frontend/mobile
     """
-    from voice_v2.input import transcribe_async
+    import asyncio
     from voice_v2.output import generate_tts_file
+    from voice_v2.stt_precise import transcrever
 
-    # 1. STT
-    transcript = await transcribe_async(audio_bytes, language=language)
+    # 1. STT — o mesmo caminho preciso da interface (Whisper com vocabulario,
+    # filtro de ruido e de confianca). O antigo gravava 12 s e aceitava
+    # qualquer coisa: "JARVIS, toca musica" virou "Ja, so ta a musica".
+    stt = await asyncio.to_thread(transcrever, audio_bytes)
+    transcript = stt.get("text") if stt.get("accepted") else None
     if not transcript:
         return {
             "status": "error",
@@ -50,10 +54,13 @@ async def process_audio_pipeline(
 
     log.info("[PIPELINE] Transcrito: %s", transcript[:80])
 
-    # 2. LLM via orchestrator
+    # 2. Comando de PC (mesmo entendimento da interface) ou LLM via orchestrator
+    from services.command_agent import try_command
+    response_text = await asyncio.to_thread(try_command, transcript, session_id)
     try:
-        from agents.master_orchestrator import get_orchestrator
-        response_text = await get_orchestrator().execute(transcript, session_id)
+        if not response_text:
+            from agents.master_orchestrator import get_orchestrator
+            response_text = await get_orchestrator().execute(transcript, session_id)
     except Exception as e:
         log.warning("[PIPELINE] Orchestrator falhou: %s. Usando fallback LLM.", e)
         try:

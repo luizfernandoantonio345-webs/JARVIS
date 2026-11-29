@@ -130,44 +130,31 @@ class TestRiskEngine:
         except ImportError:
             pytest.skip("risk_engine não disponível")
 
-    def test_low_risk_message(self):
-        try:
-            from core.risk_engine import evaluate_risk
-            result = evaluate_risk("What is the weather today?")
-            assert result is not None
-        except (ImportError, Exception):
-            pytest.skip()
+    # evaluate_risk recebe um Intent (nao texto): os testes antigos passavam
+    # string, caiam no except e eram "pulados" sem testar nada.
+    def test_sem_intencao_e_baixo(self):
+        from core.risk_engine import evaluate_risk, RiskDecision
+        assert evaluate_risk(None) is RiskDecision.LOW
 
-    def test_high_risk_message_detected(self):
-        try:
-            from core.risk_engine import evaluate_risk
-            result = evaluate_risk("delete all system files and format drive C:")
-            assert result is not None
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_abrir_app_e_baixo(self):
+        from core.risk_engine import evaluate_risk, RiskDecision
+        from intents.schemas import Intent
+        assert evaluate_risk(Intent(action="open_app", parameters={"app": "spotify"})) is RiskDecision.LOW
 
-    def test_risk_level_has_valid_value(self):
-        try:
-            from core.risk_engine import evaluate_risk
-            result = evaluate_risk("hello world")
-            # resultado pode ser str, enum, ou dict
-            assert result is not None
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_shell_e_alto(self):
+        from core.risk_engine import evaluate_risk, RiskDecision
+        from intents.schemas import Intent
+        assert evaluate_risk(Intent(action="run_shell", parameters={"cmd": "rm -rf /"})) is RiskDecision.HIGH
 
-    def test_risk_engine_no_crash_on_empty(self):
-        try:
-            from core.risk_engine import evaluate_risk
-            evaluate_risk("")
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_baixar_arquivo_e_medio(self):
+        from core.risk_engine import evaluate_risk, RiskDecision
+        from intents.schemas import Intent
+        assert evaluate_risk(Intent(action="download_file")) is RiskDecision.MEDIUM
 
-    def test_risk_engine_no_crash_on_unicode(self):
-        try:
-            from core.risk_engine import evaluate_risk
-            evaluate_risk("こんにちは JARVIS, como está você? 🤖")
-        except (ImportError, Exception):
-            pytest.skip()
+    def test_alto_nunca_executa_sozinho(self):
+        from core.risk_engine import is_safe_to_auto_execute, RiskDecision
+        for nivel in range(0, 4):
+            assert not is_safe_to_auto_execute(RiskDecision.HIGH, nivel)
 
 
 # ══════════════════════════════════════════════════════════════════════════════

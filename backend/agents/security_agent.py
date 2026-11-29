@@ -17,7 +17,6 @@ ETHICS BOUNDARY:
 from __future__ import annotations
 
 import logging
-from typing import Generator
 
 from agents.base_agent import BaseAgent, AgentResult
 from services.security_engine import scan_code, probe_endpoint, ScanResult

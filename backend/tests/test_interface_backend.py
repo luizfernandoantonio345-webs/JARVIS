@@ -1,5 +1,6 @@
 """Contrato do backend com a interface: cabecalhos e rotas usadas no carregamento."""
 from __future__ import annotations
+import pytest
 
 
 class TestSecurityHeaders:
@@ -11,6 +12,10 @@ class TestSecurityHeaders:
         csp = client.get("/").headers.get("content-security-policy", "")
         assert "https://cdn.jsdelivr.net/npm/mermaid@10/" in csp
         assert "https://cdn.jsdelivr.net " not in csp and "https://cdn.jsdelivr.net;" not in csp
+
+    def test_csp_permite_audio_data_uri(self, client):
+        csp = client.get("/").headers.get("content-security-policy", "")
+        assert "media-src 'self' data: blob:" in csp
 
 
 class TestSecurityRoutesSemGuardian:
@@ -26,3 +31,167 @@ class TestSecurityRoutesSemGuardian:
         # o contrato que a interface usa e so: responde, nao 500.
         r = client.get("/security/status")
         assert r.status_code == 200
+
+
+class TestChatStreamTurbo:
+    """Caminho rapido (mensagens simples) do /chat/stream usado pela interface."""
+
+    def test_turbo_emite_turbo_e_done_sem_erro(self, client, monkeypatch):
+        import json
+        from routes import chat as chat_mod
+
+        class _Cls:
+            def classify(self, msg):
+                return "simple"
+
+            def get_simple_response(self, msg, sid):
+                return "Ok, senhor."
+
+        monkeypatch.setattr(chat_mod, "get_intent_classifier", lambda: _Cls())
+        r = client.post("/chat/stream", json={"message": "oi", "session_id": "t-turbo"})
+        assert r.status_code == 200
+        evs = [json.loads(l[5:]) for l in r.text.splitlines() if l.startswith("data:")]
+        assert [e["type"] for e in evs] == ["turbo", "done"]
+        assert evs[0]["response"] == "Ok, senhor."
+
+
+class TestMemoriaNoChatRapido:
+    def test_fatos_do_usuario_vao_no_system_prompt(self, monkeypatch):
+        from services import chat_service
+        import actions.save_memory as sm
+
+        monkeypatch.setattr(sm, "load_user_memory", lambda: "[MEMORIA DO USUARIO]\n- identity/name: Luiz")
+        monkeypatch.setattr(chat_service, "_seed_history", lambda sid: [])
+        msgs = chat_service._build_direct_chat_messages("ctx\n\nQual e o meu nome?", "t-mem")
+        assert "identity/name: Luiz" in msgs[0]["content"]
+        assert msgs[-1] == {"role": "user", "content": "Qual e o meu nome?"}
+
+    def test_compressao_local_preserva_memoria(self):
+        from ai.client import JarvisAIClient
+        persona = "P" * 2000
+        msgs = [{"role": "system", "content": persona + "\n\n[MEMORIA DO USUARIO]\n- identity/name: Luiz"},
+                {"role": "user", "content": "Qual e o meu nome?"}]
+        out = JarvisAIClient._compress_for_local(msgs)
+        sistema = "\n".join(m["content"] for m in out if m["role"] == "system")
+        assert "identity/name: Luiz" in sistema
+        assert persona not in sistema
+        assert out[-1]["role"] == "user"
+
+
+class TestPrecisao:
+    def test_historico_grava_pergunta_sem_contexto(self):
+        from services.chat_service import _raw_query
+        assert _raw_query("[MEMORIA DO USUARIO]\n- identity/name: Luiz\n\nO que é Python?") == "O que é Python?"
+        assert _raw_query("[CONTEXTO RELEVANTE DA BASE]\n\n--- x ---\ndoc\n\nQue horas são") == "Que horas são"
+        assert _raw_query("texto normal\n\ncom paragrafo") == "texto normal\n\ncom paragrafo"
+
+    def test_pergunta_de_conhecimento_vai_direto_ao_modelo(self):
+        from services.chat_service import _should_fast_path_chat
+        assert _should_fast_path_chat("O que é Python?")
+        assert _should_fast_path_chat("o que é fotossíntese?")
+
+    def test_rag_dos_testes_nao_usa_a_base_real(self):
+        from services import rag_service
+        assert "data/chroma" not in str(rag_service._CHROMA_DIR).replace("\\", "/")
+
+
+class TestVozDeReserva:
+    def test_edge_fora_do_ar_usa_piper(self, client, monkeypatch):
+        import routes.jarvis_tts as tts
+        import sys, types
+
+        class _Falha:
+            def __init__(self, *a, **k): pass
+            async def save(self, path): raise TimeoutError("sem rede")
+
+        monkeypatch.setitem(sys.modules, "edge_tts", types.SimpleNamespace(Communicate=_Falha))
+        monkeypatch.setattr(tts, "_edge_falhou_em", 0.0)
+        monkeypatch.setattr(tts, "_sintetizar_piper", lambda t: b"RIFF" + b"\0" * 200)
+        r = client.get("/tts-iron/tts", params={"text": "Tocando Coldplay"})
+        assert r.status_code == 200 and r.headers["x-jarvis-tts"] == "piper"
+        assert r.headers["content-type"] == "audio/wav"
+        # logo depois nem tenta o edge (60 s direto no Piper)
+        assert tts._edge_falhou_em > 0
+
+
+def test_keep_alive_do_llm_e_aceito_pelo_ollama():
+    """'-1' como texto sem unidade da 400 no Ollama em toda chamada."""
+    from ai.client import LLM_KEEP_ALIVE
+    assert LLM_KEEP_ALIVE == -1 or (isinstance(LLM_KEEP_ALIVE, str) and LLM_KEEP_ALIVE[-1] in "smh")
+
+
+def test_consolidar_memoria_funciona(client):
+    """Chamava MemoryLifecycle, que nunca existiu: 500 sempre."""
+    r = client.post("/memory/consolidate")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["depois"] == d["antes"] - d["duplicatas_removidas"] - d["irrelevantes_removidas"]
+
+
+@pytest.mark.parametrize("rota", ["/security/allowlist", "/security/audit", "/security/metrics", "/security/threats"])
+def test_rotas_de_leitura_de_seguranca_sem_guardian(client, rota):
+    r = client.get(rota)
+    assert r.status_code == 200 and r.json()["status"] == "disabled"
+
+
+def test_acao_de_seguranca_sem_guardian_e_503(client):
+    r = client.post("/security/token/revoke_all")
+    assert r.status_code == 503 and "JARVIS_SECRET_KEY" in r.json()["detail"]
+
+
+def test_historico_tem_as_conversas_do_chat(client):
+    from services.session_store import append_message
+    append_message("t-hist", "user", "toca Coldplay")
+    append_message("t-hist", "assistant", "Tocando Yellow, senhor.")
+    r = client.get("/chat/history", params={"session_id": "t-hist", "limit": 5}).json()
+    assert [m["content"] for m in r["messages"]][:2] == ["Tocando Yellow, senhor.", "toca Coldplay"]
+
+
+def test_falha_de_embedding_nao_derruba_o_chat(monkeypatch):
+    import ai.client as c
+    cli = c.JarvisAIClient() if hasattr(c, "JarvisAIClient") else c.get_ai_client()
+    monkeypatch.setattr(c, "_CIRCUIT_OPEN", False)
+
+    def _explode(*a, **k):
+        raise TimeoutError("ollama lento")
+    monkeypatch.setattr(cli._session, "post", _explode)
+    assert cli.embed("oi") == []
+    assert c._CIRCUIT_OPEN is False
+
+
+def test_atalho_ouvir_avisa_a_interface_aberta(client):
+    """Super+J -> POST /voice/ouvir -> a janela conectada recebe {'type':'ouvir'}."""
+    assert client.post("/voice/ouvir").json() == {"janelas": 0}
+    with client.websocket_connect("/ws/jarvis") as ws:
+        ws.receive_json()
+        assert client.post("/voice/ouvir").json() == {"janelas": 1}
+        assert ws.receive_json() == {"type": "ouvir"}
+
+
+def test_atalho_ouvir_nao_aceita_outro_site(client):
+    assert client.post("/voice/ouvir", headers={"origin": "https://site-malicioso.com"}).status_code == 403
+
+
+@pytest.mark.parametrize("msg,status_do_pc", [
+    ("qual a diferença entre RAM e SSD?", False),     # respondia o uso de memoria
+    ("o que é CPU", False),
+    ("como está o uso de memória?", True),
+    ("quanto de RAM estou usando", True),
+])
+def test_status_do_pc_so_quando_pergunta_o_uso(msg, status_do_pc):
+    from routes.chat import _try_instant_agent
+    r = _try_instant_agent(msg)
+    assert (r is not None and r.startswith("CPU em")) is status_do_pc
+
+
+@pytest.mark.parametrize("msg,res", [("15% de 240.", "36"), ("12 x 7", "84")])
+def test_conta_sem_quanto_e(msg, res):
+    from routes.chat import _try_instant_agent
+    assert _try_instant_agent(msg) == f"O resultado é {res}, senhor."
+
+
+def test_painel_de_saude(client):
+    r = client.get("/status/saude").json()
+    nomes = [i["nome"] for i in r["itens"]]
+    assert nomes[0] == "Backend" and "Spotify" in nomes and "Backup" in nomes
+    assert all({"nome", "ok", "detalhe"} <= set(i) for i in r["itens"])

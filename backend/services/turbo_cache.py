@@ -148,7 +148,7 @@ def _get_embed_model():
     _embed_model_loading = True
     try:
         from sentence_transformers import SentenceTransformer
-        _embed_model = SentenceTransformer("all-MiniLM-L6-v2")
+        _embed_model = SentenceTransformer("all-MiniLM-L6-v2", device="cpu")  # VRAM fica para o LLM
         log.info("turbo_cache: embedding model loaded (all-MiniLM-L6-v2)")
     except Exception as exc:
         log.warning("turbo_cache: sentence-transformers not available: %s", exc)

@@ -5,7 +5,6 @@ Bloqueia tentativas de manipulação, jailbreak e injection antes de chegarem ao
 from __future__ import annotations
 import logging
 import re
-import time
 from typing import Callable
 
 from starlette.middleware.base import BaseHTTPMiddleware

@@ -351,6 +351,19 @@ class MasterOrchestrator:
             return f"Erro ao acessar arquivos, Senhor: {e}"
 
     async def _computer_agent(self, message, session_id, on_token):
+        # Primeiro o entendimento compartilhado (Linux: .desktop, MPRIS,
+        # Spotify/YouTube, wpctl). O codigo abaixo e o legado do Windows.
+        try:
+            from services.command_agent import try_command
+            pronto = await _run_sync(try_command, message, session_id)
+        except Exception as e:
+            log.warning("[ORCH] command_agent falhou: %s", e)
+            pronto = None
+        if pronto:
+            if on_token:
+                await on_token(pronto)
+            return pronto
+
         msg = message.lower()
 
         # Check website shortcuts first

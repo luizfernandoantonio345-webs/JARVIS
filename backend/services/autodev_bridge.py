@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import threading
 from typing import Callable, Optional
 
 from core.intent_engine import IntentModel

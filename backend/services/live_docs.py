@@ -14,12 +14,10 @@ from __future__ import annotations
 import json
 import logging
 import re
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from config import get_config
 
 log = logging.getLogger(__name__)
 

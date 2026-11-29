@@ -1,0 +1,997 @@
+"""Comandos de PC no estilo Alexa: entender a ordem e executar.
+
+Duas etapas separadas (a primeira e testavel sem mexer no desktop):
+
+  entender(msg, sessao) -> dict | None   regras + pergunta pendente + LLM de reserva
+  executar(intencao)    -> str           abre app, toca musica, muda volume...
+
+A voz chega pelo Whisper com erros tipicos ("Ja soltamos o Spotify" para
+"JARVIS, solta musica no Spotify"; "Espreite-se" para o nome de uma musica).
+Por isso:
+  - as regras aceitam as variantes faladas (solta, bota, manda, poe, quero ouvir...)
+    e ignoram "JARVIS"/"Ja" no comeco;
+  - quando falta um dado ("toca uma musica no Spotify"), o JARVIS PERGUNTA
+    ("Qual musica, senhor?") e a proxima fala da mesma sessao e a resposta;
+  - se as regras nao entenderem mas a frase tiver cara de comando, o modelo
+    local extrai a intencao em JSON (tolerante a erro de transcricao);
+  - o nome da musica vai para a busca do Spotify/YouTube, que tolera erro
+    de grafia ("Sprinted" acha "Sprinter").
+
+Linux: apps por .desktop (gtk-launch), midia por MPRIS (D-Bus), volume por
+wpctl (PipeWire), musica no Spotify desktop (services.spotify_control) ou no
+YouTube pelo navegador.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import time
+import unicodedata
+import urllib.parse
+from datetime import datetime
+from pathlib import Path
+
+log = logging.getLogger("jarvis.commands")
+
+_DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira",
+         "sexta-feira", "sábado", "domingo"]
+_MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
+          "agosto", "setembro", "outubro", "novembro", "dezembro"]
+
+
+# ── Texto ─────────────────────────────────────────────────────────────────────
+
+def _sem_acento(c: str) -> str:
+    return unicodedata.normalize("NFKD", c)[0]
+
+
+class Frase:
+    """Frase em duas formas do MESMO tamanho: `a` (minuscula, sem acento, para
+    as regras casarem) e `o` (minuscula com acento, para extrair o nome da
+    musica sem estragar "Leão")."""
+
+    def __init__(self, texto: str):
+        o = texto.lower()
+        o = re.sub(r"[!?.,;:\"“”]", " ", o)
+        o = re.sub(r"\b(por favor|pfv|pf)\b", lambda m: " " * len(m.group()), o)
+        self.o = o
+        self.a = "".join(_sem_acento(c) for c in o)
+        # "JARVIS," / "Ja" / "Jair" no comeco: o Whisper troca o chamado.
+        m = re.match(r"^\s*(?:(?:ei|hey|ok|oi)\s+)?(?:jarvis|jarves|jervis|javis|jarbas|jair|ja|jax|javascript|charles|alexa)\b\s*", self.a)
+        if m and len(self.a) > m.end():
+            self.o = " " * m.end() + self.o[m.end():]
+            self.a = " " * m.end() + self.a[m.end():]
+
+    @property
+    def t(self) -> str:
+        return re.sub(r"\s+", " ", self.a).strip()
+
+    def trecho(self, ini: int, fim: int) -> str:
+        return re.sub(r"\s+", " ", self.o[ini:fim]).strip()
+
+
+def _norm(texto: str) -> str:
+    return Frase(texto).t
+
+
+# ── Efeitos (isolados para os testes) ─────────────────────────────────────────
+
+def _run(cmd: list[str], timeout: float = 4.0) -> subprocess.CompletedProcess | None:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except Exception as exc:
+        log.warning("[CMD] %s falhou: %s", cmd[0], exc)
+        return None
+
+
+def _spawn(cmd: list[str]) -> bool:
+    try:
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+        return True
+    except Exception as exc:
+        log.warning("[CMD] nao abriu %s: %s", cmd, exc)
+        return False
+
+
+def _abrir_url(url: str) -> bool:
+    return _spawn(["xdg-open", url])
+
+
+# ── Regras: hora/data ─────────────────────────────────────────────────────────
+
+def _r_ajuda(t: str) -> dict | None:
+    if re.search(r"\b(o que (?:e que )?(?:voce|vc) (?:consegue|sabe|pode) fazer|quais (?:sao )?(?:os )?(?:seus|suas) "
+                 r"(?:comandos|funcoes|habilidades|capacidades)|o que (?:voce|vc) faz|como (?:eu )?uso (?:voce|o jarvis)|"
+                 r"me ajuda a usar|(?:voce|vc) (?:consegue|sabe|pode) (?:fazer|criar|mexer em|editar|programar|escrever) (?:um |uns )?(?:sites?|apps?|aplicativos?|programas?|codigos?|scripts?))\b", t):
+        return {"intent": "ajuda", "sobre": "sites" if re.search(r"\b(sites?|apps?|aplicativos?|pagina|programas?|codigos?|scripts?)\b", t) else ""}
+    return None
+
+
+def _r_meu_nome(t: str) -> dict | None:
+    if re.search(r"\b(qual (?:e |eh )?o meu nome|como (?:e que )?eu me chamo|quem sou eu|"
+                 r"(?:voce )?sabe (?:qual (?:e )?)?o meu nome|sabe quem eu sou|lembra (?:do|o) meu nome)\b", t):
+        return {"intent": "meu_nome"}
+    return None
+
+
+def _r_hora(t: str) -> dict | None:
+    if re.search(r"\b(que horas|horas sao|hora atual|que hora|me diz as horas)\b", t):
+        return {"intent": "hora"}
+    if re.search(r"\b(que dia|data de hoje|dia e hoje|que data|dia de hoje)\b", t):
+        return {"intent": "data"}
+    return None
+
+
+# ── Regras: midia ─────────────────────────────────────────────────────────────
+
+_MIDIA = [
+    (r"^(pausa|pause|pausar|pausa a musica|pausa ai|para|para a musica|parar a musica|para de tocar|pare a musica|para o som|stop)$", "pausar"),
+    (r"^(continua|continuar|continua a musica|retoma|retomar|despausa|volta a tocar|play|solta de novo|pode tocar)$", "continuar"),
+    (r"^(proxima|proxima musica|a proxima|pula|pular|pula essa|pula a musica|passa|passa a musica|passa essa|avanca|next|troca a musica|outra musica)$", "proxima"),
+    (r"^(anterior|musica anterior|volta|volta a musica|volta uma|volta essa|previous)$", "anterior"),
+]
+
+
+def _r_midia(t: str) -> dict | None:
+    for padrao, acao in _MIDIA:
+        if re.search(padrao, t):
+            return {"intent": "midia", "acao": acao}
+    return None
+
+
+# ── Regras: volume ────────────────────────────────────────────────────────────
+
+def _r_volume(t: str) -> dict | None:
+    m = re.search(r"\b(?:volume|vol|som) (?:no |em |para |pra |a )?(\d{1,3})\s*(?:%|por cento)?$", t)
+    if m:
+        return {"intent": "volume", "nivel": max(0, min(100, int(m.group(1))))}
+    if re.search(r"\b(aumenta|aumentar|sobe|subir|mais alto|aumente)\b.*\b(volume|som)\b|\b(volume|som) (mais alto|pra cima)\b|^mais alto$", t):
+        return {"intent": "volume", "delta": +10}
+    if re.search(r"\b(abaixa|abaixar|diminui|diminuir|baixa|mais baixo|abaixe|diminua)\b.*\b(volume|som)\b|\b(volume|som) (mais baixo|pra baixo)\b|^mais baixo$", t):
+        return {"intent": "volume", "delta": -10}
+    if re.search(r"^(muta|mutar|silencia|silenciar|tira o som|sem som)$", t):
+        return {"intent": "volume", "mudo": True}
+    if re.search(r"^(desmuta|desmutar|liga o som|volta o som)$", t):
+        return {"intent": "volume", "mudo": False}
+    return None
+
+
+# ── Regras: tocar musica ──────────────────────────────────────────────────────
+
+_VERBOS_TOCAR = (
+    r"toca|tocar|toque|toka|coloca|colocar|coloque|bota|botar|bote|poe|por|ponha|"
+    r"solta|soltar|solte|soltamos|soltem|reproduz|reproduza|reproduzir|play|"
+    r"manda|mande|mandar|mete|liga|quero ouvir|queria ouvir|quero escutar|deixa tocando|"
+    r"escutar|ouvir"
+)
+_PLATAFORMA = r"\s*\b(?:no|na|pelo|pela|do|da|de|em|com o|com a|o|a)\s+(spotify|youtube|you tube|youtube music)\b"
+_GENERICO = r"(?:a |o |uma |um |as |os )?(?:musica|musicas|cancao|som|sons|faixa|music|playlist|album|algo|alguma coisa|qualquer coisa|uma boa)"
+
+
+def _limpar_busca(b: str) -> str:
+    """Tira o enchimento falado: "ai aquela do Coldplay" -> "Coldplay",
+    "ver um rock ai" -> "rock". "um/uma" so sai antes de UMA palavra (genero),
+    para nao estragar titulos como "Uma Noite e Meia"."""
+    ant = None
+    while ant != b:
+        ant = b
+        b = re.sub(r"^(?:ai|aí|ver|ae|agora|entao|então)\s+", "", b)
+        b = re.sub(r"^(?:aquela|aquele|aquelas|essa|esse|uma daquelas|um daqueles)\s+(?:(?:do|da|de|dos|das)\s+)?", "", b)
+        b = re.sub(r"\s+(?:ai|aí|ae|pra mim|para mim|agora|por favor)$", "", b)
+        b = re.sub(r"^(?:um|uma|uns|umas)\s+(?=\S+$)", "", b)
+    return b.strip()
+
+
+def _extrair_musica(f: Frase, ini: int) -> tuple[str, str | None, str]:
+    """Do ponto `ini` em diante: (busca, plataforma, tipo). Casa em `a` (sem
+    acento) e recorta de `o` (com acento) nas mesmas posicoes."""
+    a, o = f.a[ini:], f.o[ini:]
+    plataforma = None
+    m = re.search(_PLATAFORMA, a)
+    if m:
+        plataforma = "youtube" if "you" in m.group(1) else "spotify"
+        vazio = " " * (m.end() - m.start())
+        a = a[:m.start()] + vazio + a[m.end():]
+        o = o[:m.start()] + vazio + o[m.end():]
+    tipo = "playlist" if re.search(r"\bplaylist\b", a) else "track"
+    # tira "a musica", "um som", "a playlist de"... e artigos/preposicoes do comeco
+    g = re.match(rf"^\s*(?:{_GENERICO}\b\s*)?(?:(?:de|do|da|dos|das|chamada|chamado|que se chama)\b\s*)?(?:(?:a|o|as|os)\s+(?=\S))?", a)
+    off = g.end() if g else 0
+    busca = _limpar_busca(re.sub(r"\s+", " ", o[off:]).strip())
+    # so "musica"/"som" (ou o Whisper ouvindo "musica" errado): sem nome
+    if re.fullmatch(r"(?:a |o |uma |um )?(?:musica|música|musicas|músicas|som|algo|alguma coisa|qualquer coisa|uma boa|"
+                    r"mostro|mostra|musga|musca|mosca|musico|músico|musik|music|muzica)?", busca):
+        busca = ""
+    return busca, plataforma, tipo
+
+
+# Pergunta nunca e ordem de tocar: "por que o ceu e azul" casava o verbo
+# "por" (de "poe uma musica") e tocou "Azul" no Spotify (prova de 28/11).
+_PERGUNTA = re.compile(r"^\s*(?:por que|porque|por qual|por quanto|por onde|por quem|por isso|por favor|"
+                       r"por exemplo|por enquanto|o que|qual|quais|quem|como|quando|onde|quanto|quantos|quantas|"
+                       r"sera que|voce sabe|me explica|explica)\b")
+
+
+def _r_tocar(f: Frase) -> dict | None:
+    if _PERGUNTA.match(f.a) and not re.search(r"\b(spotify|youtube|playlist)\b", f.a):
+        return None
+    m = re.match(rf"^\s*(?:me |pra mim |para mim |ai )?({_VERBOS_TOCAR})\b(?!\s+(?:que|qual|quanto|onde|isso)\b)", f.a)
+    if not m:
+        # "musica X no spotify" / "X no spotify" sem verbo ("abre o spotify" e abrir)
+        if re.match(r"^\s*(?:abre|abrir|abra|abri|inicia|executa|entra|vai)\b", f.a):
+            return None
+        if re.search(_PLATAFORMA + r"\s*$", f.a) or re.match(r"^\s*(?:a )?(?:musica|playlist)\b", f.a):
+            busca, plat, tipo = _extrair_musica(f, 0)
+            if plat or re.match(r"^\s*(?:a )?(?:musica|playlist)\b", f.a):
+                return {"intent": "tocar", "busca": busca, "plataforma": plat, "tipo": tipo}
+        return None
+    verbo = m.group(1)
+    resto = f.a[m.end():]
+    # "manda as manchetes", "coloca a previsao do tempo": e informacao, nao musica
+    if re.search(r"\b(noticias|noticia|manchetes|previsao|clima|cotacao|dolar|euro|bitcoin)\b", resto):
+        return None
+    # "liga o terminal" e abrir, nao tocar; "ouvir"/"escutar" sozinhos idem
+    if verbo in ("liga", "escutar", "ouvir") and not re.search(r"\b(musica|som|spotify|youtube|playlist)\b", resto):
+        return None
+    busca, plat, tipo = _extrair_musica(f, m.end())
+    return {"intent": "tocar", "busca": busca, "plataforma": plat, "tipo": tipo}
+
+
+# ── Regras: abrir ─────────────────────────────────────────────────────────────
+
+_DIRS_DESKTOP = [
+    Path("/usr/share/applications"),
+    Path("/usr/local/share/applications"),
+    Path.home() / ".local/share/applications",
+    Path("/var/lib/snapd/desktop/applications"),
+    Path("/var/lib/flatpak/exports/share/applications"),
+    Path.home() / ".local/share/flatpak/exports/share/applications",
+]
+
+_SITES = {
+    "youtube": "https://www.youtube.com",
+    "gmail": "https://mail.google.com",
+    "email": "https://mail.google.com",
+    "e-mail": "https://mail.google.com",
+    "whatsapp": "https://web.whatsapp.com",
+    "zap": "https://web.whatsapp.com",
+    "github": "https://github.com",
+    "google": "https://www.google.com",
+    "netflix": "https://www.netflix.com",
+    "chatgpt": "https://chatgpt.com",
+    "instagram": "https://www.instagram.com",
+    "spotify web": "https://open.spotify.com",
+    "git hub": "https://github.com",
+    "linkedin": "https://www.linkedin.com",
+    "twitter": "https://x.com",
+    "x": "https://x.com",
+    "facebook": "https://www.facebook.com",
+    "tiktok": "https://www.tiktok.com",
+    "mercado livre": "https://www.mercadolivre.com.br",
+    "amazon": "https://www.amazon.com.br",
+    "google drive": "https://drive.google.com",
+    "drive": "https://drive.google.com",
+    "agenda": "https://calendar.google.com",
+    "google agenda": "https://calendar.google.com",
+    "maps": "https://maps.google.com",
+    "google maps": "https://maps.google.com",
+    "tradutor": "https://translate.google.com",
+    "claude": "https://claude.ai",
+    "twitch": "https://www.twitch.tv",
+    "prime video": "https://www.primevideo.com",
+    "disney": "https://www.disneyplus.com",
+}
+
+_APPS = {
+    "spotify": ["spotify_spotify", "com.spotify.Client", "spotify"],
+    "navegador": ["google-chrome", "firefox_firefox", "firefox"],
+    "chrome": ["google-chrome"],
+    "google chrome": ["google-chrome"],
+    "firefox": ["firefox_firefox", "firefox"],
+    "vscode": ["com.microsoft.VSCode", "code", "code_code"],
+    "vs code": ["com.microsoft.VSCode", "code", "code_code"],
+    "visual studio code": ["com.microsoft.VSCode", "code", "code_code"],
+    "terminal": ["org.gnome.Terminal"],
+    "arquivos": ["org.gnome.Nautilus"],
+    "explorador de arquivos": ["org.gnome.Nautilus"],
+    "pasta": ["org.gnome.Nautilus"],
+    "calculadora": ["org.gnome.Calculator", "gnome-calculator_gnome-calculator"],
+    "configuracoes": ["org.gnome.Settings", "gnome-control-center"],
+    "discord": ["discord_discord", "com.discordapp.Discord", "discord"],
+    "steam": ["steam"],
+    "vlc": ["vlc_vlc", "vlc"],
+    "obs": ["com.obsproject.Studio"],
+    "telegram": ["telegram-desktop_telegram-desktop", "org.telegram.desktop"],
+    "editor de texto": ["org.gnome.TextEditor", "org.gnome.gedit"],
+    "bloco de notas": ["org.gnome.TextEditor", "org.gnome.gedit"],
+    "gerenciador de tarefas": ["org.gnome.SystemMonitor", "gnome-system-monitor_gnome-system-monitor"],
+    "monitor do sistema": ["org.gnome.SystemMonitor", "gnome-system-monitor_gnome-system-monitor"],
+}
+
+
+def _r_abrir(f: Frase) -> dict | None:
+    m = re.match(r"^\s*(?:abre|abrir|abra|abri|abram|abrem|abro|inicia|iniciar|inicie|executa|executar|execute|"
+                 r"liga|ligar|lanca|entra no|entra na|entra em|vai no|vai na|vai para o|vai para a|mostra|mostrar)\s+"
+                 r"(?:o |a |os |as |meu |minha |no |na )?(?:aplicativo |app |programa |site )?(?:do |da |de )?(.+)$", f.t)
+    if not m:
+        return None
+    return {"intent": "abrir", "alvo": m.group(1).strip()}
+
+
+def _r_abrir_e_tocar(f: Frase) -> dict | None:
+    """ "abre o Spotify e toca Sprinter": comando composto. Antes virava
+    abrir(alvo="spotify e toca sprinter") e nada acontecia."""
+    m = re.match(r"^\s*(?:abre|abrir|abra|abri|entra no|entra na|vai no|vai na)\s+(?:o |a |no |na )?"
+                 r"(spotify|youtube|you tube)\s+e\s+", f.a)
+    if not m:
+        return None
+    resto = Frase(" " * m.end())  # mesma frase, so a parte depois do "e"
+    resto.o, resto.a = " " * m.end() + f.o[m.end():], " " * m.end() + f.a[m.end():]
+    i = _r_tocar(resto)
+    if not i:
+        return None
+    i["plataforma"] = i.get("plataforma") or ("youtube" if "you" in m.group(1) else "spotify")
+    return i
+
+
+# ── Rotinas (bom dia / boa tarde / boa noite) ────────────────────────────────
+
+def _r_desfazer(t: str) -> dict | None:
+    if re.match(r"^\s*(desfaz|desfazer|desfaca|desfaça|volta como estava|volta como tava|cancela isso|anula|anular)\b", t):
+        return {"intent": "desfazer"}
+    return None
+
+
+def _r_rotina(t: str) -> dict | None:
+    m = re.match(r"^\s*(bom dia|boa tarde|boa noite)\b(?:\s+(?:jarvis|senhor|tudo bem|tudo certo|como vai))*\s*$", t)
+    if not m:
+        return None
+    return {"intent": "rotina", "tipo": {"bom dia": "manha", "boa tarde": "tarde", "boa noite": "noite"}[m.group(1)]}
+
+
+def _nome_do_dono() -> str:
+    try:
+        from actions.save_memory import _load_memory
+        ident = _load_memory().get("identity", {})
+        v = (ident.get("name") or ident.get("nome") or {})
+        return (v.get("value") if isinstance(v, dict) else v) or ""
+    except Exception:
+        return ""
+
+
+def _x_rotina(tipo: str) -> str:
+    """Bom dia: saudacao, hora, clima, lembretes de hoje e a manchete do dia.
+    Cada parte e opcional: sem internet, a rotina sai so com o que der."""
+    from services import info_tempo_real as info
+    from services import lembretes
+    now = datetime.now()
+    nome = _nome_do_dono()
+    trat = f"senhor {nome}" if nome else "senhor"
+    hora = f"{now.hour}h{now.minute:02d}" if now.minute else f"{now.hour}h"
+    partes = []
+    if tipo == "manha":
+        partes.append(f"Bom dia, {trat}. São {hora} de {_DIAS[now.weekday()]}, {now.day} de {_MESES[now.month - 1]}.")
+    elif tipo == "tarde":
+        partes.append(f"Boa tarde, {trat}. São {hora}.")
+    else:
+        partes.append(f"Boa noite, {trat}.")
+
+    try:
+        if tipo == "noite":
+            partes.append(info.clima(None, dia=1))
+        else:
+            partes.append(info.clima(None, dia=0))
+    except Exception as e:
+        log.info("[ROTINA] clima indisponivel: %s", e)
+
+    try:
+        hoje = lembretes.hoje()
+        if hoje:
+            partes.append("Para hoje o senhor tem: " + "; ".join(hoje[:3]) + ".")
+        elif tipo == "manha":
+            partes.append("Nenhum lembrete para hoje.")
+    except Exception as e:
+        log.info("[ROTINA] lembretes indisponiveis: %s", e)
+
+    if tipo == "manha":
+        try:
+            _, itens = info.manchetes("", n=1)
+            if itens:
+                partes.append(f"Destaque do dia: {itens[0]['titulo'].rstrip('.')}.")
+        except Exception as e:
+            log.info("[ROTINA] noticias indisponiveis: %s", e)
+        partes.append("Quer uma música para começar o dia?")
+    elif tipo == "noite":
+        partes.append("Bom descanso.")
+    return " ".join(p for p in partes if p and "Não sei a sua cidade" not in p)
+
+
+# ── Pergunta pendente (slot filling) ──────────────────────────────────────────
+
+_PENDENTE: dict[str, dict] = {}
+_PENDENTE_TTL = 40.0
+
+
+def _pendente(sessao: str) -> dict | None:
+    p = _PENDENTE.get(sessao)
+    if p and p["ate"] > time.time():
+        return p
+    _PENDENTE.pop(sessao, None)
+    return None
+
+
+def _perguntar(sessao: str, intent: dict, pergunta: str) -> dict:
+    _PENDENTE[sessao] = {"intent": intent, "ate": time.time() + _PENDENTE_TTL}
+    return {"intent": "perguntar", "texto": pergunta}
+
+
+# ── LLM de reserva ────────────────────────────────────────────────────────────
+
+_CARA_DE_COMANDO = re.compile(
+    r"\b(spotify|youtube|musica|som|cancao|playlist|album|volume|toca|toque|solta|solte|soltar|soltamos|"
+    r"coloca|coloque|bota|bote|poe|abre|abra|abrir|abram|abri|abro|pausa|pause|proxima|pula|play|video|app|aplicativo|"
+    r"liga|desliga|ouvir|escutar)\b")
+
+_PROMPT_NLU = """Você converte ordens faladas (vindas de reconhecimento de voz, COM erros de transcrição) em JSON.
+Intenções possíveis:
+- {"intent":"tocar","busca":"<nome da música/artista ou vazio>","plataforma":"spotify"|"youtube"|null}
+- {"intent":"midia","acao":"pausar"|"continuar"|"proxima"|"anterior"}
+- {"intent":"volume","nivel":0-100} ou {"intent":"volume","delta":10|-10}
+- {"intent":"abrir","alvo":"<app ou site>"}
+- {"intent":"conversa"}  (pergunta ou papo, não é ordem)
+Regras: "JARVIS" costuma virar "Já", "Jair", "JavaScript" ou sumir; isso NÃO é nome de música. "solta/bota/manda/põe uma música" = tocar.
+Não invente nome de música: se a pessoa não disse qual, busca = "".
+Exemplos:
+"Já soltamos o Spotify" -> {"intent":"tocar","busca":"","plataforma":"spotify"}
+"JARVIS solta mostro de Spotify" -> {"intent":"tocar","busca":"","plataforma":"spotify"}
+"música no Spotify Sprinted" -> {"intent":"tocar","busca":"Sprinted","plataforma":"spotify"}
+"coloca aí Ruja o Leão" -> {"intent":"tocar","busca":"Ruja o Leão","plataforma":null}
+"dá uma pausa aí" -> {"intent":"midia","acao":"pausar"}
+"o que é Python" -> {"intent":"conversa"}
+Responda só o JSON."""
+
+
+def _nlu_llm(texto: str) -> dict | None:
+    if os.getenv("JARVIS_NLU_LLM", "1") == "0":
+        return None
+    try:
+        import httpx
+        from ai.client import LLM_KEEP_ALIVE
+        from config import get_config
+        cfg = get_config()
+        r = httpx.post(f"{cfg.ollama_url}/api/chat", json={
+            "model": os.getenv("JARVIS_MODEL") or cfg.model,
+            "messages": [{"role": "system", "content": _PROMPT_NLU}, {"role": "user", "content": texto}],
+            "format": "json", "stream": False, "keep_alive": LLM_KEEP_ALIVE,
+            "options": {"temperature": 0, "num_predict": 80, "num_ctx": 2048},
+        }, timeout=8)
+        d = json.loads(r.json()["message"]["content"])
+    except Exception as e:
+        log.warning("[CMD] NLU do modelo falhou: %s", e)
+        return None
+    it = d.get("intent")
+    if it == "tocar":
+        plat = d.get("plataforma")
+        return {"intent": "tocar", "busca": str(d.get("busca") or "").strip(),
+                "plataforma": plat if plat in ("spotify", "youtube") else None, "tipo": "track"}
+    if it == "midia" and d.get("acao") in ("pausar", "continuar", "proxima", "anterior"):
+        return {"intent": "midia", "acao": d["acao"]}
+    if it == "volume":
+        if isinstance(d.get("nivel"), (int, float)):
+            return {"intent": "volume", "nivel": max(0, min(100, int(d["nivel"])))}
+        if d.get("delta") in (10, -10):
+            return {"intent": "volume", "delta": d["delta"]}
+    if it == "abrir" and d.get("alvo"):
+        return {"intent": "abrir", "alvo": _norm(str(d["alvo"]))}
+    return None
+
+
+# ── Entender ──────────────────────────────────────────────────────────────────
+
+def entender(message: str, sessao: str = "default", usar_llm: bool = True) -> dict | None:
+    if not message or len(message) > 1500:
+        return None
+    f = Frase(message)
+    t = f.t
+    if not t:
+        return None
+    # Programar (Python/Node) e construir site/app vem primeiro e aceita
+    # pedido longo (descricao digitada)
+    from services import construtor, programador
+    pedido = re.sub(r"^\s*(?:(?:ei|hey|ok|oi)\s+)?jarvis\b[\s,.:!-]*", "", message.strip(), flags=re.I)
+    c = programador.entender(t, original=pedido) or construtor.entender(t, original=pedido)
+    if c:
+        return c
+    if len(message) > 200:
+        return None
+
+    # Resposta a uma pergunta do JARVIS ("Qual musica, senhor?" -> "Sprinter")
+    p = _pendente(sessao)
+    if p and re.fullmatch(r"(nada|esquece|deixa|deixa pra la|cancela|cancelar|nenhuma|nao|nao obrigado|agora nao)", t):
+        _PENDENTE.pop(sessao, None)
+        return {"intent": "cancelado"}
+    if p and p["intent"]["intent"] == "lembrete_criar":
+        # "Quando devo lembrar?" -> "daqui a 2 horas" / "as 18h"
+        from services import lembretes
+        quando = lembretes.quando_de(t)
+        if p["intent"].get("amanha") and not re.search(r"\b(amanha|hoje|daqui|em \d)", t):
+            # "lembrete para amanha" -> "as 9": amanha as 9, nao hoje
+            quando = lembretes.quando_de("amanha " + (t if re.match(r"(as|a)\b", t) else "as " + t)) or quando
+        _PENDENTE.pop(sessao, None)  # sem horario na resposta: segue como pedido normal
+        if quando:
+            return {k: v for k, v in {**p["intent"], "quando": quando}.items() if k != "amanha"}
+    if p and p["intent"]["intent"] == "confirmar_musica":
+        _PENDENTE.pop(sessao, None)
+        if re.match(r"^(sim|pode|claro|quero|bora|manda|toca|solta|coloca|isso|por favor|ok)\b", t):
+            return {"intent": "tocar", "busca": p["intent"]["busca"], "plataforma": None, "tipo": "playlist"}
+        p = None  # outra coisa: segue como pedido normal
+    if p and p["intent"]["intent"] == "tocar":
+        novo = _r_midia(t) or _r_volume(t) or _r_abrir(f) or _r_hora(t)
+        if not novo:
+            _PENDENTE.pop(sessao, None)
+            intent = dict(p["intent"])
+            r = _r_tocar(f)
+            if r and r.get("busca"):
+                intent["busca"] = r["busca"]
+                intent["plataforma"] = r.get("plataforma") or intent.get("plataforma")
+            else:
+                busca, plat, _ = _extrair_musica(f, 0)
+                intent["busca"] = busca or f.trecho(0, len(f.o))
+                intent["plataforma"] = plat or intent.get("plataforma")
+            if re.fullmatch(r"(nada|esquece|deixa|deixa pra la|cancela|cancelar|nenhuma)", t):
+                return {"intent": "cancelado"}
+            return intent
+        _PENDENTE.pop(sessao, None)
+
+    from services import info_tempo_real as info
+    from services import lembretes
+    original = re.sub(r"\s+", " ", f.o).strip()   # mesmas posicoes que t, com acento
+    from services import ti
+    intent = (_r_ajuda(t) or _r_meu_nome(t) or ti.entender(t, original=message) or _r_desfazer(t) or _r_rotina(t) or _r_abrir_e_tocar(f) or lembretes.entender(t, original=original) or _r_hora(t) or _r_midia(t)
+              or _r_volume(t) or _r_tocar(f) or _r_abrir(f) or info.entender(t))
+    if intent and intent["intent"] == "rotina" and intent["tipo"] == "manha":
+        _PENDENTE[sessao] = {"intent": {"intent": "confirmar_musica",
+                                        "busca": os.getenv("JARVIS_PLAYLIST_BOM_DIA") or "bom dia"},
+                             "ate": time.time() + _PENDENTE_TTL}
+    if intent and intent["intent"] == "perguntar_quando":
+        dia = " amanhã" if intent.get("amanha") else ""
+        pergunta = (f"A que horas{dia} devo lembrar o senhor?" if intent.get("sem_texto")
+                    else f"Quando{dia} devo lembrar o senhor de {intent['texto']}?")
+        return _perguntar(sessao, {"intent": "lembrete_criar", "texto": intent["texto"], "timer": False,
+                                   "amanha": intent.get("amanha", False)}, pergunta)
+    if not intent and usar_llm and _CARA_DE_COMANDO.search(t) and not _PERGUNTA.match(t):
+        intent = _nlu_llm(message)
+        if intent:
+            log.info("[CMD] NLU do modelo: %r -> %s", message, intent)
+
+    if intent and intent["intent"] == "tocar" and intent.get("busca"):
+        b = _limpar_busca(intent["busca"])
+        if re.fullmatch(r"(?:a |o |uma |um )?(?:musica|música|musicas|som|algo|alguma coisa|qualquer coisa)?", _norm(b)):
+            b = ""
+        intent["busca"] = b
+    if intent and intent["intent"] == "tocar" and not intent.get("busca"):
+        onde = {"spotify": " no Spotify", "youtube": " no YouTube"}.get(intent.get("plataforma") or "", "")
+        return _perguntar(sessao, intent, f"Qual música{onde}, senhor?")
+    return intent
+
+
+# ── Executar ──────────────────────────────────────────────────────────────────
+
+_mpris_bloqueado = False  # AppArmor (Spotify snap) recusou o ultimo comando
+
+
+def _players() -> list[str]:
+    r = _run(["gdbus", "call", "--session", "--dest", "org.freedesktop.DBus",
+              "--object-path", "/org/freedesktop/DBus",
+              "--method", "org.freedesktop.DBus.ListNames"])
+    if not r or r.returncode != 0:
+        return []
+    nomes = re.findall(r"'(org\.mpris\.MediaPlayer2\.[^']+)'", r.stdout)
+    return sorted(nomes, key=lambda n: (0 if "spotify" in n else 1, n))
+
+
+def _mpris(metodo: str) -> bool:
+    players = _players()
+    if not players:
+        return False
+    alvo = players[0]
+    for p in players:  # quem esta tocando agora tem prioridade
+        r = _run(["gdbus", "call", "--session", "--dest", p, "--object-path",
+                  "/org/mpris/MediaPlayer2", "--method", "org.freedesktop.DBus.Properties.Get",
+                  "org.mpris.MediaPlayer2.Player", "PlaybackStatus"])
+        if r and "Playing" in r.stdout:
+            alvo = p
+            break
+    r = _run(["gdbus", "call", "--session", "--dest", alvo, "--object-path",
+              "/org/mpris/MediaPlayer2", "--method", f"org.mpris.MediaPlayer2.Player.{metodo}"])
+    global _mpris_bloqueado
+    _mpris_bloqueado = bool(r and r.returncode != 0 and "AccessDenied" in (r.stderr or ""))
+    return bool(r and r.returncode == 0)
+
+
+def _primeiro_video_youtube(busca: str) -> tuple[str, str] | None:
+    try:
+        import httpx
+        r = httpx.get("https://www.youtube.com/results", params={"search_query": busca},
+                      headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "pt-BR"},
+                      timeout=6.0, follow_redirects=True)
+        m = re.search(r'"videoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})".{0,1500}?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"', r.text, re.S)
+        if m:
+            return m.group(1), json.loads(f'"{m.group(2)}"')
+        m = re.search(r'"videoId":"([A-Za-z0-9_-]{11})"', r.text)
+        return (m.group(1), busca) if m else None
+    except Exception as exc:
+        log.warning("[CMD] busca no YouTube falhou: %s", exc)
+        return None
+
+
+# Pedido de genero/clima ("toca um rock", "coloca musica pra estudar") vira
+# playlist: como faixa, "rock" tocava uma musica chamada "ROCK".
+_GENEROS = re.compile(
+    r"^(?:musica |musicas |som )?(?:de |do |da |pra |para )?(rock|rock nacional|sertanejo|sertanejo universitario|"
+    r"pagode|funk|samba|mpb|forro|piseiro|arrocha|rap|rap nacional|trap|hip hop|pop|pop rock|eletronica|"
+    r"lofi|lo-fi|jazz|blues|gospel|louvor|worship|reggae|axe|metal|classica|piano|relaxante|relaxar|"
+    r"academia|treino|estudar|estudo|foco|concentracao|dormir|natal|anos 80|anos 90|flashback|"
+    r"internacional|nacional|romantica|romanticas|kpop|k-pop|reggaeton)$")
+
+
+def _nome_falado(nome: str) -> str:
+    """Nome curto para a voz: sem emoji, sem "| MAIS TOCADAS | ...", sem "- Ao Vivo"."""
+    n = re.split(r"\s[|•·]\s|\s-\s(?=ao vivo|remaster|live|versao|ver\.)", nome, maxsplit=1, flags=re.I)[0]
+    n = re.sub(r"[^\w\s'&/.,!?()-]", "", n).strip(" -|")
+    n = re.sub(r"\s+", " ", n)
+    if len(n) > 45:
+        n = n[:45].rsplit(" ", 1)[0]
+    return n or nome[:45]
+
+
+def _eh_genero(busca: str) -> bool:
+    return bool(_GENEROS.match(_norm(busca)))
+
+
+def _semelhanca(busca: str, achado: dict) -> float:
+    from difflib import SequenceMatcher
+    b = _norm(busca)
+    return max(SequenceMatcher(None, b, _norm(x)).ratio()
+               for x in (achado["nome"], achado.get("artista", ""), f"{achado['nome']} {achado.get('artista', '')}"))
+
+
+def _corrigir_nome_musica(busca: str) -> str | None:
+    """Nome de musica/artista que o reconhecimento de voz escreveu errado ->
+    grafia real ("imagem de dragos" -> "Imagine Dragons")."""
+    if os.getenv("JARVIS_NLU_LLM", "1") == "0":
+        return None
+    try:
+        import httpx
+        from ai.client import LLM_KEEP_ALIVE
+        from config import get_config
+        cfg = get_config()
+        r = httpx.post(f"{cfg.ollama_url}/api/chat", json={
+            "model": os.getenv("JARVIS_MODEL") or cfg.model, "format": "json", "stream": False,
+            "keep_alive": LLM_KEEP_ALIVE, "options": {"temperature": 0, "num_predict": 40, "num_ctx": 2048},
+            "messages": [
+                {"role": "system", "content": (
+                    "O texto veio de reconhecimento de voz em português e é o nome de uma música ou artista, "
+                    "possivelmente escrito errado (nomes em inglês viram palavras em português). "
+                    "Responda o nome real mais provável em JSON {\"nome\": \"...\"}. "
+                    "Exemplos: \"imagem de dragos\" -> Imagine Dragons; \"codeplay\" -> Coldplay; "
+                    "\"rujuleu\" -> Ruja o Leão; \"bohemian rapsódia\" -> Bohemian Rhapsody. "
+                    "Se já estiver certo, repita.")},
+                {"role": "user", "content": busca}],
+        }, timeout=8)
+        return str(json.loads(r.json()["message"]["content"]).get("nome") or "").strip() or None
+    except Exception as e:
+        log.warning("[CMD] correcao do nome falhou: %s", e)
+        return None
+
+
+def _x_tocar(i: dict) -> str:
+    from services import spotify_control as sp
+    busca, plat = i["busca"], i.get("plataforma")
+    if i.get("tipo") != "playlist" and _eh_genero(busca):
+        i = {**i, "tipo": "playlist"}
+    if plat is None:
+        plat = "spotify" if (sp.configurado() and sp.instalado()) else "youtube"
+
+    if plat == "spotify":
+        if sp.configurado():
+            tipo_busca = "playlist" if i.get("tipo") == "playlist" else "track"
+            achado = sp.buscar(busca, tipo_busca)
+            # Resultado pouco parecido com o que foi ouvido = provavel erro do
+            # Whisper no nome ("imagem de dragos" -> tocava "Generalissima").
+            # O modelo local corrige o nome e busca de novo.
+            if tipo_busca == "track" and (not achado or _semelhanca(busca, achado) < 0.45):
+                corrigido = _corrigir_nome_musica(busca)
+                if corrigido and _norm(corrigido) != _norm(busca):
+                    novo = sp.buscar(corrigido, tipo_busca)
+                    if novo and (not achado or _semelhanca(corrigido, novo) > _semelhanca(busca, achado)):
+                        log.info("[CMD] nome corrigido: %r -> %r", busca, corrigido)
+                        achado, busca = novo, corrigido
+            if not achado:
+                return f"Não encontrei {busca} no Spotify, senhor."
+            nome = _nome_falado(achado["nome"])
+            if i.get("tipo") == "playlist":
+                nome, de = f"a playlist {nome}", ""
+            else:
+                de = f", de {achado['artista']}" if achado.get("artista") else ""
+            achado = {**achado, "nome": nome}
+            if sp.tocar_uri(achado["uri"]):
+                return f"Tocando {achado['nome']}{de}, no Spotify."
+            if sp.bloqueado_pelo_apparmor() and sp.abrir_uri_no_app(achado["uri"]):
+                return (f"Abri {achado['nome']}{de} no Spotify; aperte o play. Para eu tocar sozinho, "
+                        f"inicie o JARVIS por um terminal normal, fora do VS Code.")
+            return "O Spotify não respondeu ao comando de tocar, senhor."
+        if sp.instalado() and sp.abrir_busca(busca):
+            return (f"Abri {busca} no Spotify. Para eu tocar direto, falta conectar a API do "
+                    f"Spotify; por enquanto, escolha a música na tela.")
+        plat = "youtube"
+
+    v = _primeiro_video_youtube(busca)
+    if v:
+        _abrir_url(f"https://www.youtube.com/watch?v={v[0]}&autoplay=1")
+        return f"Tocando {v[1]}, no YouTube."
+    _abrir_url("https://www.youtube.com/results?search_query=" + urllib.parse.quote(busca))
+    return f"Abri a busca de {busca} no YouTube, senhor."
+
+
+_PASTAS = {
+    "downloads": "Downloads", "download": "Downloads", "documentos": "Documentos", "documents": "Documents",
+    "imagens": "Imagens", "fotos": "Imagens", "musicas": "Música", "musica": "Música", "videos": "Vídeos",
+    "area de trabalho": "Área de trabalho", "desktop": "Área de trabalho", "pasta pessoal": "", "home": "",
+    "projetos": "projetos", "projeto jarvis": "projetos/JARVIS", "jarvis": "projetos/JARVIS",
+}
+
+# Paineis do GNOME: "abre as configuracoes de wifi"
+_CONFIGS = {
+    "wifi": "wifi", "wi-fi": "wifi", "rede": "network", "internet": "network", "bluetooth": "bluetooth",
+    "som": "sound", "audio": "sound", "tela": "display", "monitor": "display", "energia": "power",
+    "bateria": "power", "teclado": "keyboard", "mouse": "mouse", "impressora": "printers",
+    "notificacoes": "notifications", "aparencia": "ubuntu", "papel de parede": "background",
+    "usuarios": "users", "data e hora": "datetime",
+}
+
+
+def _apps_instalados() -> list[tuple[str, str, str]]:
+    """[(id .desktop, Name, Keywords+GenericName)] dos apps visiveis no menu."""
+    if not hasattr(_apps_instalados, "_cache") or _apps_instalados._cache[0] < time.time() - 300:
+        apps = []
+        for d in _DIRS_DESKTOP:
+            if not d.is_dir():
+                continue
+            for f in d.glob("*.desktop"):
+                try:
+                    txt = f.read_text(errors="ignore")
+                except OSError:
+                    continue
+                if re.search(r"^NoDisplay=true", txt, re.M) or re.search(r"^Type=(?!Application)", txt, re.M):
+                    continue
+                nome = re.search(r"^Name=(.+)$", txt, re.M)
+                extra = " ".join(re.findall(r"^(?:GenericName|Keywords)=(.+)$", txt, re.M))
+                if nome:
+                    apps.append((f.stem, _norm(nome.group(1)), _norm(extra)))
+        _apps_instalados._cache = (time.time(), apps)
+    return _apps_instalados._cache[1]
+
+
+def _achar_app(alvo: str) -> tuple[str, str] | None:
+    """Melhor app instalado para o nome falado: exato > contem > parecido.
+    "visual studio" acha "Visual Studio Code"; "navegador" acha pelo GenericName."""
+    from difflib import SequenceMatcher
+    for c in _APPS.get(alvo, []):
+        for d in _DIRS_DESKTOP:
+            if (d / f"{c}.desktop").exists():
+                return c, alvo
+    melhor, nota_max = None, 0.0
+    for app_id, nome, extra in _apps_instalados():
+        if nome == alvo:
+            return app_id, nome
+        nota = SequenceMatcher(None, alvo, nome).ratio()
+        if alvo in nome.split() or (len(alvo) >= 4 and nome.startswith(alvo)) or (len(alvo) >= 5 and alvo in nome):
+            nota = max(nota, 0.9)
+        elif alvo and alvo in extra.split():
+            nota = max(nota, 0.75)
+        if nota > nota_max:
+            melhor, nota_max = (app_id, nome), nota
+    return melhor if nota_max >= 0.72 else None
+
+
+def _x_abrir(i: dict) -> str:
+    """Abre o que for pedido. Nunca recusa: sem app, pasta ou site conhecido,
+    pesquisa o nome no navegador ("abre o GitHub" antes caia no modelo, que
+    respondia "nao posso abrir aplicativos")."""
+    alvo = re.sub(r"^(?:o|a|os|as)\s+", "", i["alvo"].strip())
+    alvo = re.sub(r"\s+(?:pra mim|para mim|ai|agora|por favor)$", "", alvo)
+
+    if alvo in _SITES:
+        _abrir_url(_SITES[alvo])
+        return f"Abrindo {alvo}, senhor."
+
+    m = re.match(r"^(?:as )?(?:configuracoes|configuracao|ajustes)(?: de| do| da)? ?(.*)$", alvo)
+    if m and shutil.which("gnome-control-center"):
+        painel = _CONFIGS.get(m.group(1).strip(), "")
+        _spawn(["gnome-control-center"] + ([painel] if painel else []))
+        return f"Abrindo as configurações{(' de ' + m.group(1)) if painel else ''}, senhor."
+
+    pasta = re.sub(r"^(?:a )?pasta (?:de |do |da )?", "", alvo)
+    if pasta in _PASTAS or alvo.startswith("pasta "):
+        caminho = Path.home() / _PASTAS.get(pasta, pasta)
+        if caminho.is_dir():
+            _spawn(["xdg-open", str(caminho)])
+            return f"Abrindo a pasta {pasta or 'pessoal'}, senhor."
+
+    app = _achar_app(alvo)
+    if app and shutil.which("gtk-launch") and _spawn(["gtk-launch", app[0]]):
+        return f"Abrindo {alvo}, senhor."
+    for c in _APPS.get(alvo, [alvo, alvo.replace(" ", "-")]):
+        if shutil.which(c) and _spawn([c]):
+            return f"Abrindo {alvo}, senhor."
+
+    if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|com\.br|org|net|io|dev|br|app|ai|gov\.br)", alvo):
+        _abrir_url(f"https://{alvo}")
+        return f"Abrindo {alvo}, senhor."
+    # Nome de servico conhecido sem ser app ("netflix", "chatgpt", "github"...)
+    # ou qualquer outra coisa: busca no navegador; o 1o resultado costuma ser o site.
+    _abrir_url("https://www.google.com/search?q=" + urllib.parse.quote(alvo))
+    return f"Não achei um aplicativo chamado {alvo}; abri a pesquisa no navegador, senhor."
+
+
+def _x_volume(i: dict) -> str | None:
+    if not shutil.which("wpctl"):
+        return "Não consigo controlar o volume nesta máquina, senhor."
+    sink = "@DEFAULT_AUDIO_SINK@"
+    if "nivel" in i:
+        _run(["wpctl", "set-mute", sink, "0"])
+        _run(["wpctl", "set-volume", sink, f"{i['nivel']}%"])
+        return f"Volume em {i['nivel']}%."
+    if "delta" in i:
+        if i["delta"] > 0:
+            _run(["wpctl", "set-mute", sink, "0"])
+            _run(["wpctl", "set-volume", "-l", "1.0", sink, "10%+"])
+            return "Volume aumentado."
+        _run(["wpctl", "set-volume", sink, "10%-"])
+        return "Volume reduzido."
+    _run(["wpctl", "set-mute", sink, "1" if i.get("mudo") else "0"])
+    return "Som desligado." if i.get("mudo") else "Som ligado."
+
+
+# Ultima acao reversivel: {"tipo": ..., "dados": ...}. Uma so (como a Alexa).
+_DESFAZER: dict | None = None
+
+
+def _volume_atual() -> tuple[float, bool] | None:
+    r = _run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+    m = re.search(r"Volume:\s*([\d.]+)(\s*\[MUTED\])?", r.stdout if r else "")
+    return (float(m.group(1)), bool(m.group(2))) if m else None
+
+
+def _x_desfazer() -> str:
+    global _DESFAZER
+    d, _DESFAZER = _DESFAZER, None
+    from services import lembretes
+    if not d:
+        r = lembretes.desfazer_ultimo()
+        return r or "Não há nada para desfazer, senhor."
+    tipo = d["tipo"]
+    if tipo == "volume":
+        vol, mudo = d["dados"]
+        _run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{vol:.2f}"])
+        _run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1" if mudo else "0"])
+        return f"Desfeito: volume de volta a {round(vol * 100)}%."
+    if tipo == "midia":
+        inverso = {"Pause": "Play", "Play": "Pause", "Next": "Previous", "Previous": "Next"}[d["dados"]]
+        _mpris(inverso)
+        return "Desfeito."
+    if tipo == "tocar":
+        _mpris("Pause")
+        return "Desfeito: parei a música."
+    if tipo == "lembrete":
+        return lembretes.desfazer_ultimo() or "Esse lembrete já não existe, senhor."
+    return "Não há nada para desfazer, senhor."
+
+
+def executar(i: dict) -> str | None:
+    global _DESFAZER
+    it = i["intent"]
+    if it == "desfazer":
+        return _x_desfazer()
+    if it == "hora":
+        now = datetime.now()
+        return (f"São {now.hour} horas em ponto, senhor." if now.minute == 0
+                else f"São {now.hour}h{now.minute:02d}, senhor.")
+    if it == "data":
+        now = datetime.now()
+        return f"Hoje é {_DIAS[now.weekday()]}, {now.day} de {_MESES[now.month - 1]} de {now.year}, senhor."
+    if it == "perguntar":
+        return i["texto"]
+    if it == "ajuda":
+        if i.get("sobre") == "sites":
+            return ("Crio sites e aplicativos para o senhor, aqui no PC. Diga, por exemplo: cria um site para a "
+                    "barbearia tal, com preços e WhatsApp; ou faz um app de lista de tarefas. Depois é só pedir ajustes: "
+                    "muda as cores para preto e dourado, adiciona uma seção de contato, ou volta a versão anterior. "
+                    "Também escrevo programas testados em Python ou Node: cria um script em Python que organiza "
+                    "meus downloads, ou faz uma API de tarefas; e depois roda os testes do projeto quando quiser.")
+        return ("Posso abrir aplicativos e sites, tocar música no Spotify e no YouTube, controlar volume e mídia, "
+                "criar lembretes e timers, dizer clima, cotações e notícias, responder perguntas, "
+                "criar sites e aplicativos, escrever programas em Python ou Node já testados, e cuidar da "
+                "segurança e da TI: verificar o PC, a rede de casa, portas e sites. "
+                "Também faço a rotina de bom dia. É só pedir, senhor.")
+    if it == "meu_nome":
+        nome = _nome_do_dono()
+        return (f"O senhor é o {nome}." if nome else
+                "Ainda não sei o nome do senhor. Diga: meu nome é, e o seu nome.")
+    if it == "cancelado":
+        return "Tudo bem, senhor."
+    if it == "rotina":
+        return _x_rotina(i.get("tipo", "manha"))
+    if it.startswith("lembrete_"):
+        from services import lembretes
+        if it == "lembrete_criar":
+            r = lembretes.criar(i["texto"], i["quando"], i.get("timer", False))
+            _DESFAZER = {"tipo": "lembrete", "dados": lembretes.ultimo_id}
+            return r
+        if it == "lembrete_listar":
+            return lembretes.listar()
+        return lembretes.cancelar(i.get("sobre"), i.get("todos", False))
+    if it in ("clima", "cotacao", "noticias"):
+        from services import info_tempo_real as info
+        try:
+            if it == "clima":
+                return info.clima(i.get("cidade"), i.get("dia", 0))
+            if it == "cotacao":
+                return info.cotacao(i.get("moedas") or [])
+            return info.manchetes(i.get("tema", ""))[0]
+        except Exception as e:
+            log.warning("[CMD] %s indisponivel: %s", it, e)
+            return "Não consegui acessar essa informação agora, senhor. Verifique a internet."
+    if os.getenv("JARVIS_NO_DESKTOP") == "1":
+        return None
+    if it.startswith("ti_"):
+        from services import ti
+        return ti.executar(i)
+    if it == "programar" or it.startswith("programador_"):
+        from services import construtor, programador
+        return programador.executar(i, avisar=construtor.avisar)
+    if it == "construir" or it.startswith("construtor_"):
+        from services import construtor
+        return construtor.executar(i, avisar=construtor.avisar)
+    if it == "midia":
+        metodo = {"pausar": "Pause", "continuar": "Play", "proxima": "Next", "anterior": "Previous"}[i["acao"]]
+        if _mpris(metodo):
+            _DESFAZER = {"tipo": "midia", "dados": metodo}
+            return {"pausar": "Pausado.", "continuar": "Continuando.", "proxima": "Próxima.",
+                    "anterior": "Voltando uma."}[i["acao"]]
+        if _mpris_bloqueado:
+            return ("O Spotify recusou o comando, senhor: o JARVIS foi iniciado de dentro do VS Code. "
+                    "Inicie por um terminal normal.")
+        return "Não há nenhum player de mídia aberto, senhor."
+    if it == "volume":
+        antes = _volume_atual()
+        r = _x_volume(i)
+        if antes:
+            _DESFAZER = {"tipo": "volume", "dados": antes}
+        return r
+    if it == "tocar":
+        r = _x_tocar(i)
+        if r and r.startswith("Tocando"):
+            _DESFAZER = {"tipo": "tocar", "dados": None}
+        return r
+    if it == "abrir":
+        return _x_abrir(i)
+    return None
+
+
+def try_command(message: str, sessao: str = "default") -> str | None:
+    """Resposta pronta se a mensagem for um comando de PC; senao None."""
+    desktop = os.getenv("JARVIS_NO_DESKTOP") != "1"
+    i = entender(message, sessao, usar_llm=desktop)
+    if not i:
+        return None
+    r = executar(i)
+    if r:
+        log.info("[CMD] %r -> %s -> %s", message, i, r)
+    return r

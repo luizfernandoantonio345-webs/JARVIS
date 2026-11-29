@@ -31,7 +31,7 @@ import datetime
 import json
 import logging
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 from core.telemetry import get_current_trace_id
 from services.llm_service import call_llm

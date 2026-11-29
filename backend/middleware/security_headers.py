@@ -3,7 +3,6 @@ Security headers middleware for JARVIS.
 Adds standard HTTP security headers to all responses.
 """
 from fastapi import FastAPI
-from fastapi.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
@@ -31,6 +30,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/mermaid@10/; "
             "style-src 'self' 'unsafe-inline'; "  # Allow inline CSS
             "img-src 'self' data:; "
+            # Audio silencioso (keep-alive do MediaSession) e data: no app.js
+            "media-src 'self' data: blob:; "
             "font-src 'self'; "
             "connect-src 'self' ws: wss:; "  # Allow WebSocket
             "frame-ancestors 'none'; "

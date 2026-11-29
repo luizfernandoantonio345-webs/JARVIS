@@ -25,7 +25,7 @@ import logging
 import time
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 log = logging.getLogger("jarvis.routes.security")
@@ -69,11 +69,22 @@ class DeviceBanRequest(BaseModel):
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _get_guardian():
+    """Guardian ativo, ou 503 explicando por que nao (antes: 500 generico)."""
     try:
         from security.guardian import get_guardian
     except ImportError:
         from backend.security.guardian import get_guardian
-    return get_guardian()  # RuntimeError se o Guardian nao subiu (chave vazia)
+    try:
+        return get_guardian()
+    except RuntimeError:
+        raise HTTPException(503, _DISABLED_STATUS["detail"])
+
+
+def _guardian_ou_none():
+    try:
+        return _get_guardian()
+    except HTTPException:
+        return None
 
 
 _DISABLED_STATUS = {
@@ -90,11 +101,9 @@ _DISABLED_STATUS = {
 @router.get("/status")
 async def security_status():
     """Dashboard completo de segurança (alias de /guardian)."""
-    try:
-        guardian = _get_guardian()
-    except RuntimeError:
-        # Sem JARVIS_SECRET_KEY (padrao local) o Guardian nao sobe; o painel
-        # le esta rota ao carregar e recebia 500.
+    guardian = _guardian_ou_none()
+    if guardian is None:
+        # Sem JARVIS_SECRET_KEY (padrao local) o Guardian nao sobe.
         return dict(_DISABLED_STATUS)
     return guardian.security_status()
 
@@ -102,11 +111,9 @@ async def security_status():
 @router.get("/guardian")
 async def guardian_status():
     """Status completo do Guardian — tokens, IPs bloqueados, ameaças."""
-    try:
-        guardian = _get_guardian()
-    except RuntimeError:
-        # Sem JARVIS_SECRET_KEY (padrao local) o Guardian nao sobe; o painel
-        # le esta rota ao carregar e recebia 500.
+    guardian = _guardian_ou_none()
+    if guardian is None:
+        # Sem JARVIS_SECRET_KEY (padrao local) o Guardian nao sobe.
         return dict(_DISABLED_STATUS)
     return guardian.security_status()
 
@@ -158,7 +165,9 @@ async def unblock_ip(req: UnblockIPRequest):
 
 @router.get("/threats")
 async def get_threats(limit: int = 50):
-    guardian = _get_guardian()
+    guardian = _guardian_ou_none()
+    if guardian is None:
+        return {**_DISABLED_STATUS, "events": [], "stats": {}}
     return {
         "events": guardian.detector.recent_events(limit),
         "stats": guardian.detector.stats(),
@@ -183,7 +192,9 @@ async def allowlist_remove(ip: str):
 
 @router.get("/allowlist")
 async def get_allowlist():
-    guardian = _get_guardian()
+    guardian = _guardian_ou_none()
+    if guardian is None:
+        return {**_DISABLED_STATUS, "allowlist": []}
     return {"allowlist": guardian.auth.list_allowlisted_ips()}
 
 
@@ -203,7 +214,11 @@ async def disable_lockdown():
 
 @router.get("/metrics")
 async def security_metrics():
-    guardian = _get_guardian()
+    guardian = _guardian_ou_none()
+    if guardian is None:
+        return {**_DISABLED_STATUS, "lockdown_active": False, "uptime_seconds": 0,
+                "threat_summary": {}, "tokens_active": 0, "tokens_revoked": 0,
+                "ips_blocked": 0, "ips_allowlisted": 0}
     stats = guardian.detector.stats()
     return {
         "security_score": guardian.security_score(),
@@ -219,7 +234,9 @@ async def security_metrics():
 
 @router.get("/audit")
 async def get_audit_log(limit: int = 100):
-    guardian = _get_guardian()
+    guardian = _guardian_ou_none()
+    if guardian is None:
+        return {**_DISABLED_STATUS, "audit": [], "total": 0}
     return {"audit": guardian.auth.get_audit_log(limit), "total": limit}
 
 

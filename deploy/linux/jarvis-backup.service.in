@@ -1,0 +1,8 @@
+[Unit]
+Description=J.A.R.V.I.S. — backup diário do histórico e da memória
+
+[Service]
+Type=oneshot
+WorkingDirectory=@RAIZ@
+ExecStart=@RAIZ@/.venv/bin/python @RAIZ@/scripts/backup.py
+Nice=10

@@ -1,4 +1,4 @@
-import logging, asyncio, httpx
+import logging, httpx
 log = logging.getLogger("jarvis.research")
 
 class DeepResearcher:

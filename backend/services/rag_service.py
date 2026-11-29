@@ -22,7 +22,9 @@ from typing import Optional
 
 log = logging.getLogger("jarvis.rag")
 
-_CHROMA_DIR = Path(__file__).parent.parent / "data" / "chroma"
+# JARVIS_CHROMA_DIR: os testes apontam para uma pasta temporaria (antes
+# gravavam documentos falsos na base real, que iam para todo prompt).
+_CHROMA_DIR = Path(os.getenv("JARVIS_CHROMA_DIR") or Path(__file__).parent.parent / "data" / "chroma")
 _COLLECTION = "jarvis_knowledge"
 _TOP_K = 4
 _MIN_RELEVANCE = 0.35  # score mínimo para incluir no contexto
@@ -85,7 +87,7 @@ def _get_embedder():
     if _embedder is None:
         from sentence_transformers import SentenceTransformer
         # Modelo pequeno (~22MB) para velocidade
-        _embedder = SentenceTransformer("all-MiniLM-L6-v2")
+        _embedder = SentenceTransformer("all-MiniLM-L6-v2", device="cpu")  # VRAM fica para o LLM
         log.info("[RAG] Embedder carregado: all-MiniLM-L6-v2")
     return _embedder
 

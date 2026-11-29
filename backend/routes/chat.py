@@ -1,5 +1,4 @@
 import json
-import os
 import time
 
 from fastapi import APIRouter, Query
@@ -8,15 +7,14 @@ from pydantic import BaseModel
 from actions.save_memory import load_user_memory
 from services.chat_service import process_message, process_message_stream
 from core.intent_classifier import get_intent_classifier
-from core.telemetry import trace_span, record_cache_hit, record_llm_latency
+from core.telemetry import record_cache_hit, record_llm_latency
 
 from services.session_store import clear_session
 from services.memory_service import get_memory, clear_memory, get_session_list
 from services.llm_service import get_model_info
-from services.llm_service import call_llm
-from services.session_store import SYSTEM_PROMPT
 from utils.env import env_flag
 from config import get_config
+from services.command_agent import try_command
 
 router = APIRouter()
 
@@ -54,6 +52,41 @@ def _get_rag_context_sync(query: str) -> str:
         return ""
 
 
+def _fmt_num(v) -> str:
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    if isinstance(v, float):
+        return f"{v:.6g}".replace(".", ",")
+    return f"{v:,}".replace(",", ".")
+
+
+def _expressao_matematica(msg: str) -> str | None:
+    """Converte "quanto é 15% de 240" em "(15/100)*240".
+
+    So devolve expressao se a frase INTEIRA for conta. Antes as palavras eram
+    apagadas e o resto calculado: "15% de 240" virava "15 % 240" (resto da
+    divisao) e a resposta era 15 em vez de 36.
+    """
+    import re
+    t = msg.lower().strip().rstrip("?!. ")
+    t = re.sub(r"^(jarvis[, ]*)?(me )?(calcule|calcula|calculate|compute|quanto (é|e|vale|da|dá)|resultado de)\s*", "", t)
+    t = re.sub(r"(\d),(\d)", r"\1.\2", t)          # 2,5 -> 2.5
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*%\s*(de|do|da|sobre)\s*", r"(\1/100)*", t)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*%", r"(\1/100)", t)
+    for pal, sim in [("dividido por", "/"), ("multiplicado por", "*"), ("elevado a", "**"),
+                     ("ao quadrado", "**2"), ("vezes", "*"), ("mais", "+"), ("menos", "-"),
+                     ("x", "*"), ("×", "*"), ("÷", "/")]:
+        t = re.sub(rf"(?<=[\d)\s]){re.escape(pal)}(?=[\s\d(])" if pal.isalpha() else re.escape(pal), f" {sim} ", t)
+    t = t.strip()
+    if not t or not re.fullmatch(r"[\d\s.+\-*/()]+", t) or not re.search(r"\d", t):
+        return None
+    return t
+
+
+import re as _re_mod
+re_conta_pura = _re_mod.compile(r"[\d\s.,%+\-*/x×÷()]*\d[\d\s.,%+\-*/x×÷()]*(?:\s*(?:de|vezes|mais|menos|dividido por|ao quadrado|elevado a)\s*[\d\s.,%()]*)*")
+
+
 def _try_instant_agent(message: str) -> str | None:
     """Handle time/math/system/file queries instantly without LLM."""
     msg = message.lower()
@@ -67,30 +100,36 @@ def _try_instant_agent(message: str) -> str | None:
             return f"São {now.strftime('%H:%M')} de {now.strftime('%d/%m/%Y')}, Senhor."
         return f"It's {now.strftime('%I:%M %p')}, {now.strftime('%B %d, %Y')}, Sir."
 
-    math_kw = ["calcule", "calculate", "quanto é", "quanto vale", "compute", "resultado de"]
-    if any(k in msg for k in math_kw):
-        import re
-        from utils.math_eval import safe_eval_math
-        try:
-            expr = re.sub(r'[^0-9+\-*/().,% ]', '', message)
-            stripped = expr.strip()
-            if stripped:
-                result = safe_eval_math(stripped)
-                return f"The result is {result}, Sir."
-        except Exception:
-            pass
+    math_kw = ["calcule", "calcula", "calculate", "quanto é", "quanto e ", "quanto vale",
+               "quanto da", "quanto dá", "compute", "resultado de"]
+    # Conta "pura" tambem ("15% de 240", "12 x 7"): por voz o "quanto e" some.
+    if any(k in msg for k in math_kw) or re_conta_pura.fullmatch(msg.strip().rstrip("?!. ")):
+        expr = _expressao_matematica(msg)
+        if expr:
+            from utils.math_eval import safe_eval_math
+            try:
+                return f"O resultado é {_fmt_num(safe_eval_math(expr))}, senhor."
+            except Exception:
+                pass  # nao entendeu a conta: o modelo responde
 
-    sys_kw = ["cpu", "ram", "memória do sistema", "desempenho", "performance do sistema",
-              "uso de memória", "processos"]
-    # Palavra inteira: substring fazia "programação" casar com "ram".
+    # Status do PC so quando a pergunta e SOBRE o uso agora. Antes bastava a
+    # palavra "RAM": "qual a diferenca entre RAM e SSD?" respondia o uso de memoria.
     import re as _re
-    if any(_re.search(rf"\b{_re.escape(k)}\b", msg) for k in sys_kw):
+    sobre_uso = _re.search(
+        r"\b(uso|consumo|usando|consumindo|ocupad[ao]|livre|quanto[a-z]*|como (?:esta|está|anda)|status)\b"
+        # "sistema" so como o PC: "quantos planetas tem o sistema solar" respondia o uso de CPU
+        r".{0,25}\b(cpu|processador|ram|memória|memoria|sistema(?!\s+(?:solar|operacional|nervoso|imun\w*|digestivo|"
+        r"respirat\w*|circulat\w*|financeiro|pol[ií]tico|educacional|de\s))|pc|computador|disco)\b"
+        r"|\b(cpu|processador|ram|memória|memoria)\b.{0,15}\b(em uso|agora|livre|usad[ao])\b"
+        r"|\bdesempenho do (?:pc|sistema|computador)\b", msg)
+    conceitual = _re.search(r"\b(o que (?:é|e)|diferen[cç]a|explica|para que serve|pra que serve|como funciona)\b", msg)
+    if sobre_uso and not conceitual:
         try:
             import psutil
             cpu = psutil.cpu_percent(interval=0.5)
             ram = psutil.virtual_memory()
-            return (f"CPU at {cpu:.0f}%, RAM at {ram.percent:.0f}% "
-                    f"({ram.used // 1024 // 1024 // 1024:.1f}GB used), Sir.")
+            return (f"CPU em {cpu:.0f}% e memória em {ram.percent:.0f}%, "
+                    f"{ram.used / 1024**3:.1f} GB em uso, senhor.")
         except Exception:
             pass
 
@@ -127,7 +166,7 @@ def chat(request: ChatRequest):
             )
 
     # Instant agents: time/math/system/file — no LLM needed
-    instant = _try_instant_agent(request.message)
+    instant = try_command(request.message, request.session_id) or _try_instant_agent(request.message)
     if instant:
         return ChatResponse(response=instant, session_id=request.session_id)
 
@@ -203,6 +242,17 @@ def chat_stream(request: ChatRequest):
     enriched_message = _with_memory_context(request.message)
 
     def _generate():
+        # Comandos de PC (hora, musica, apps, volume) e respostas instantaneas:
+        # a interface usa esta rota, mas so a /chat consultava os atalhos, e
+        # "que horas sao" caia no modelo, que recusava.
+        try:
+            instant = try_command(request.message, request.session_id) or _try_instant_agent(request.message)
+        except Exception:
+            instant = None
+        if instant:
+            yield f"data: {json.dumps({'type': 'turbo', 'tier': 'instant', 'response': instant})}\n\n"
+            yield f"data: {json.dumps({'type': 'done', 'action': 'turbo', 'tier': 'instant'})}\n\n"
+            return
         try:
             classifier = get_intent_classifier()
             tier = classifier.classify(enriched_message)
@@ -213,8 +263,12 @@ def chat_stream(request: ChatRequest):
                 if simple_resp:
                     latency = (time.monotonic() * 1000 - t0)
                     record_llm_latency(latency, "turbo_stream", tier, cached=True)
-                    yield f'data: {json.dumps({{"type": "turbo", "tier": tier, "response": simple_resp}})}\n\n'
-                    yield f'data: {json.dumps({{"type": "done", "action": "turbo", "tier": tier}})}\n\n'
+                    # Montar o dict fora do f-string: {{...}} dentro do campo
+                    # vira um set contendo um dict -> "unhashable type: 'dict'".
+                    turbo_ev = {"type": "turbo", "tier": tier, "response": simple_resp}
+                    done_ev = {"type": "done", "action": "turbo", "tier": tier}
+                    yield f"data: {json.dumps(turbo_ev)}\n\n"
+                    yield f"data: {json.dumps(done_ev)}\n\n"
                     return
 
             # Full LLM stream for complex queries
@@ -288,10 +342,22 @@ def get_memory_route(session_id: str, limit: int = 20):
 def get_history(session_id: str = Query("default"), limit: int = Query(30)):
     """Return conversation history from persistent memory for a session."""
     try:
-        from memory.persistent_memory import PersistentMemory
-        pm = PersistentMemory()
-        messages = pm.get_recent(session_id, limit=limit)
-        messages.reverse()
+        # Fonte principal: o historico que o chat da interface grava
+        # (session_store/memory.db). Antes so lia o banco do orquestrador
+        # antigo, que nao tem as conversas da caixa de texto nem da voz.
+        from services.session_store import _get_conn
+        conn = _get_conn()
+        try:
+            rows = conn.execute(
+                "SELECT role, content, created_at FROM session_messages "
+                "WHERE session_id = ? ORDER BY id DESC LIMIT ?", (session_id, limit)).fetchall()
+        finally:
+            conn.close()
+        messages = [{"role": r[0], "content": r[1], "ts": r[2]} for r in rows]
+        if not messages:
+            from memory.persistent_memory import PersistentMemory
+            messages = PersistentMemory().get_recent(session_id, limit=limit)
+            messages.reverse()
         return {
             "session_id": session_id,
             "count": len(messages),
