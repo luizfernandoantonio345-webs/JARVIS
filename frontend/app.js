@@ -26,6 +26,34 @@ function _authHeaders(extra){
   if(tok)h['Authorization']='Bearer '+tok;
   return h;
 }
+// Só o Bearer, SEM Content-Type: para upload de áudio (FormData/multipart) o
+// navegador precisa definir o boundary sozinho. Sem isto, /voice/transcribe
+// dava 403 no celular (Guardian sem token) e a escuta por voz não funcionava.
+function _bearerHeaders(){
+  const tok=_jarvisToken();
+  return tok?{'Authorization':'Bearer '+tok}:{};
+}
+// PONTO ÚNICO de autenticação: injeta o Bearer em TODA chamada à nossa própria
+// API. Antes só o chat mandava o token; no celular (Guardian ativo) as demais
+// rotas — voz, métricas, status, rede — davam 403. Só mexe em requisição de
+// mesma origem (ou relativa) e quando há token; não duplica Authorization.
+(()=>{
+  const _orig=window.fetch.bind(window);
+  window.fetch=(input,init)=>{
+    init=init||{};
+    try{
+      const url=typeof input==='string'?input:(input&&input.url)||'';
+      const tok=_jarvisToken();
+      const nossa=url.startsWith(API_URL)||url.startsWith('/');
+      if(tok&&nossa){
+        const h=new Headers(init.headers||(typeof input!=='string'&&input.headers)||undefined);
+        if(!h.has('Authorization'))h.set('Authorization','Bearer '+tok);
+        init={...init,headers:h};
+      }
+    }catch(e){}
+    return _orig(input,init);
+  };
+})();
 // ──────────────────────────────────────────────────────────────────────────────
 
 function _wsUrl(){
@@ -703,7 +731,7 @@ async function _comandoPorWhisper(armado,chave,modo){
     try{
       const fd=new FormData();fd.append('audio',r.wav,'comando.wav');
       if(armado||r.estendida)fd.append('esperando','1');   // depois do bipe: fala esperada
-      const resp=await fetch(`${API_URL}/voice/transcribe`,{method:'POST',body:fd});
+      const resp=await fetch(`${API_URL}/voice/transcribe`,{method:'POST',body:fd,headers:_bearerHeaders()});
       if(resp.ok)j=await resp.json();
     }catch(e){}
     if(!j){
@@ -808,7 +836,7 @@ async function _escutaContinua(){
       if(r.segundos>12)continue;               // TV/conversa longa, nao e comando
       const fd=new FormData();fd.append('audio',r.wav,'escuta.wav');
       let j=null;
-      try{const resp=await fetch(`${API_URL}/voice/transcribe`,{method:'POST',body:fd});if(resp.ok)j=await resp.json();}catch(e){await espera(2000);}
+      try{const resp=await fetch(`${API_URL}/voice/transcribe`,{method:'POST',body:fd,headers:_bearerHeaders()});if(resp.ok)j=await resp.json();}catch(e){await espera(2000);}
       if(!j||!j.accepted||(j.confidence||0)<_ESCUTA_CONF_MIN||_vozOcupada)continue;
       const m=j.text.match(_WAKE_QQ);
       if(!m||m.index>12)continue;              // sem "JARVIS" no comeco: ignora
@@ -934,7 +962,9 @@ async function sendVoiceCommand(audioBlob){
 async function playVoiceResponse(audioPath){
   try{
     setSpeaking(true,5000);
-    const url=`${API_URL}${audioPath.startsWith('/')?'':'/'}${audioPath}`;
+    let url=`${API_URL}${audioPath.startsWith('/')?'':'/'}${audioPath}`;
+    // <audio> não passa pelo wrapper de fetch: manda o token na query p/ não dar 403 no celular.
+    const _tok=_jarvisToken();if(_tok)url+=(url.includes('?')?'&':'?')+'auth='+_tok;
     const audio=new Audio();
     audio.onended=()=>setSpeaking(false);
     audio.onerror=()=>{console.error('Erro tocando áudio');setSpeaking(false);};
