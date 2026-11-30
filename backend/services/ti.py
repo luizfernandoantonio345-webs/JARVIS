@@ -50,6 +50,10 @@ _RE_SITE = re.compile(r"\b(seguranca|certificado|ssl|https|cabecalhos)\b.*\b(do 
 _RE_SAUDE = re.compile(
     r"\b(saude|status|estado) do (sistema|pc|computador|linux)\b|\bcomo (esta|ta) o (sistema|pc|computador)\b|"
     r"\b(tem|ha) (algum )?(erro|problema|falha)s? no (sistema|pc|computador|linux)\b|\bservicos? (com falha|falhando|quebrados?)\b")
+_RE_SPECS = re.compile(
+    r"\b(especifica\w*|configuraca\w*|config|hardware|ficha tecnica)\b.*\b(pc|computador|maquina|notebook|sistema)\b|"
+    r"\b(qual|que|quais|marca|modelo|nome)\b.*\b(processador|cpu|disco\w*|ssd|hd|placa de video|gpu|memoria|ram)\b|"
+    r"\b(quanta|quanto) (memoria|ram)\b|\bo que (tem|roda) (nesse|neste|no) (pc|computador|notebook)\b")
 _RE_ALVO = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3}|localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)+)\b")
 
 
@@ -70,6 +74,8 @@ def entender(t: str, original: str = "") -> dict | None:
         alvo = _RE_ALVO.search(re.split(r"\b(?:site|pagina|dominio)\b", o, maxsplit=1)[-1])
         if alvo and "." in alvo.group(1):
             return {"intent": "ti_site", "alvo": alvo.group(1)}
+    if _RE_SPECS.search(t):
+        return {"intent": "ti_specs"}
     if _RE_AUDITORIA.search(t):
         return {"intent": "ti_auditoria"}
     if _RE_SAUDE.search(t):
@@ -315,8 +321,99 @@ def _nome(ip: str) -> str:
         return ""
 
 
+# ── Fabricante pelo MAC (OUI) ─────────────────────────────────────────────────
+# Bases locais (sem rede). nmap-mac-prefixes e mais limpa; oui.txt da IEEE e o
+# fallback. Atualiza com: sudo update-ieee-data  (baixa a tabela publica da
+# IEEE; nao envia nada do dono).
+_OUI_BASES = (str(Path(__file__).resolve().parent.parent / "data" / "oui.txt"),  # atual, no projeto
+              "/usr/share/nmap/nmap-mac-prefixes",
+              "/usr/share/ieee-data/oui.txt", "/var/lib/ieee-data/oui.txt")
+_oui_cache: dict[str, str] | None = None
+
+
+def _carregar_oui() -> dict[str, str]:
+    global _oui_cache
+    if _oui_cache is not None:
+        return _oui_cache
+    db: dict[str, str] = {}
+    for caminho in _OUI_BASES:
+        txt = _ler(caminho)
+        if not txt:
+            continue
+        for linha in txt.splitlines():
+            if linha.startswith("#") or "(base 16)" in linha:
+                continue
+            if "(hex)" in linha:                       # IEEE: "48-22-54   (hex)  Vendor"
+                pref = linha[:8].replace("-", "").upper()
+                nome = linha.split("(hex)", 1)[1].strip()
+            else:                                       # nmap: "482254 Vendor"
+                p, _, nome = linha.partition(" ")
+                pref, nome = p.upper(), nome.strip()
+            if len(pref) == 6 and pref.isalnum() and nome:
+                db.setdefault(pref, nome)
+    _oui_cache = db
+    return db
+
+
+def _fabricante(mac: str) -> str:
+    """Nome do fabricante pelo MAC, ou '' / 'MAC aleatório' / 'desconhecido'."""
+    if not mac or ":" not in mac:
+        return ""
+    try:
+        primeiro = int(mac[:2], 16)
+    except ValueError:
+        return ""
+    if primeiro & 0x02:                   # bit administrado localmente = MAC trocado por privacidade
+        return "MAC aleatório (privacidade)"
+    return _carregar_oui().get(mac.replace(":", "").upper()[:6], "fabricante desconhecido")
+
+
 def _conhecidos_arquivo() -> Path:
     return pasta_relatorios().parent / "rede_conhecidos.json"
+
+
+def _descobrir(net: ipaddress.IPv4Network) -> None:
+    """Força contato com todos os IPs para popular a tabela ARP.
+
+    nmap -sn (varredura de descoberta) pega quem bloqueia ping — todo aparelho
+    responde ao ARP na camada 2. Sem nmap, cai no ping (menos preciso).
+    """
+    if shutil.which("nmap"):
+        _rodar(["nmap", "-sn", "-n", "--host-timeout", "3s", str(net)], segundos=40)
+    else:
+        ips = [str(h) for h in net.hosts()]
+        with ThreadPoolExecutor(64) as ex:
+            list(ex.map(_ping, ips))
+
+
+def _arp_vizinhos(net: ipaddress.IPv4Network) -> dict[str, str]:
+    """IP -> MAC da tabela de vizinhos (ip neigh), ignorando entradas sem MAC."""
+    vizinhos: dict[str, str] = {}
+    for linha in _rodar(["ip", "neigh", "show"]).splitlines():
+        m = re.match(r"((?:\d+\.){3}\d+) .*lladdr ([0-9a-f:]{17}) (\w+)", linha)
+        if m and m.group(3) not in ("FAILED", "INCOMPLETE") and ipaddress.ip_address(m.group(1)) in net:
+            vizinhos[m.group(1)] = m.group(2)
+    return vizinhos
+
+
+def _tipo_aparelho(fabricante: str, nome: str, roteador: bool, este_pc: bool) -> str:
+    """Palpite do que é o aparelho, para o dono saber quem é quem."""
+    if este_pc:
+        return "este PC"
+    if roteador:
+        return "roteador"
+    f = (fabricante or "").lower()
+    if "aleat" in f:
+        return "celular/tablet (MAC privado)"
+    if any(x in f for x in ("altobeam", "icomm", "espressif", "tuya", "sonoff", "shenzhen")):
+        return "IoT (tomada/lâmpada/câmera)"
+    if any(x in f for x in ("apple",)):
+        return "Apple (iPhone/Mac)"
+    if any(x in f for x in ("samsung", "xiaomi", "motorola", "oneplus", "huawei")):
+        return "celular/TV"
+    if any(x in f for x in ("intel", "realtek", "dell", "lenovo", "asus", "hp ")):
+        return "computador"
+    return "desconhecido"
 
 
 def aparelhos_da_rede() -> tuple[list[dict], dict]:
@@ -324,15 +421,9 @@ def aparelhos_da_rede() -> tuple[list[dict], dict]:
     if not rede:
         return [], {"erro": "sem rede"}
     meu, net = rede
-    ips = [str(h) for h in net.hosts()]
-    with ThreadPoolExecutor(64) as ex:
-        vivos = {ip for ip, ok in zip(ips, ex.map(_ping, ips)) if ok}
-    vizinhos = {}
-    for linha in _rodar(["ip", "neigh", "show"]).splitlines():
-        m = re.match(r"((?:\d+\.){3}\d+) .*lladdr ([0-9a-f:]{17}) (\w+)", linha)
-        if m and m.group(3) != "FAILED" and ipaddress.ip_address(m.group(1)) in net:
-            vizinhos[m.group(1)] = m.group(2)
-    todos = sorted(vivos | set(vizinhos) | {meu}, key=lambda x: int(x.rsplit(".", 1)[1]))
+    _descobrir(net)                      # nmap/ping para popular o ARP
+    vizinhos = _arp_vizinhos(net)
+    todos = sorted(set(vizinhos) | {meu}, key=lambda x: int(x.rsplit(".", 1)[1]))
     with ThreadPoolExecutor(32) as ex:
         nomes = dict(zip(todos, ex.map(_nome, todos)))
     gateway = m.group(1) if (m := re.search(r"default via ((?:\d+\.){3}\d+)", _rodar(["ip", "-4", "route"]))) else ""
@@ -343,14 +434,19 @@ def aparelhos_da_rede() -> tuple[list[dict], dict]:
     primeira = not conhecidos
     aparelhos = []
     for ip in todos:
-        mac = vizinhos.get(ip, "este PC" if ip == meu else "")
+        este_pc, roteador = ip == meu, ip == gateway
+        mac = vizinhos.get(ip, "este PC" if este_pc else "")
+        fabricante = "" if este_pc else _fabricante(vizinhos.get(ip, ""))
         chave = mac if ":" in mac else ip
         novo = not primeira and chave not in conhecidos
-        aparelhos.append({"ip": ip, "mac": mac, "nome": nomes.get(ip) or ("roteador" if ip == gateway else ""),
-                          "novo": novo, "este_pc": ip == meu, "roteador": ip == gateway})
+        aparelhos.append({"ip": ip, "mac": mac,
+                          "nome": nomes.get(ip) or ("roteador" if roteador else ""),
+                          "fabricante": fabricante,
+                          "tipo": _tipo_aparelho(fabricante, nomes.get(ip, ""), roteador, este_pc),
+                          "novo": novo, "este_pc": este_pc, "roteador": roteador})
         conhecidos.setdefault(chave, {"ip": ip, "nome": nomes.get(ip, ""), "visto": time.strftime("%Y-%m-%d")})
     _conhecidos_arquivo().write_text(json.dumps(conhecidos, ensure_ascii=False, indent=1))
-    return aparelhos, {"rede": str(net), "primeira_vez": primeira}
+    return aparelhos, {"rede": str(net), "primeira_vez": primeira, "total": len(aparelhos)}
 
 
 # ── Portas ────────────────────────────────────────────────────────────────────
@@ -515,12 +611,35 @@ def executar(i: dict) -> str:
             if f:
                 _abrir(f)
             return _falar("Verifiquei o sistema", achados, f)
+        if it == "ti_specs":
+            from services.hardware import especificacoes, resumo_falado
+            specs = especificacoes()
+            achados = []
+            for d in specs.get("discos", []):
+                t = f", {d['temperatura_c']:.0f}°C" if d.get("temperatura_c") else ""
+                achados.append(_achado(OK, f"Disco {d['tipo']} {d['modelo']}", f"{d['tamanho_gb']:.0f} GB, {d['conexao']}{t}"))
+            c = specs.get("cpu", {})
+            if c.get("modelo"):
+                achados.append(_achado(OK, f"Processador {c['modelo']}", f"{c.get('nucleos','?')} núcleos, {c.get('threads','?')} threads"))
+            for g in specs.get("gpu", []):
+                vram = f"{g['vram_total_mb']/1024:.0f} GB VRAM" if g.get("vram_total_mb") else ""
+                achados.append(_achado(OK, f"Vídeo {g['nome']}", vram))
+            m = specs.get("memoria", {})
+            if m.get("total_gb"):
+                achados.append(_achado(OK, f"Memória {m['total_gb']:.0f} GB", f"{m.get('percent','?')}% em uso"))
+            f = _relatorio("specs", "Especificações do PC", achados)
+            _abrir(f)
+            return resumo_falado(specs)
         if it == "ti_rede":
             aparelhos, info = aparelhos_da_rede()
             if not aparelhos:
                 return "Não encontrei a rede de casa, senhor. O PC está conectado ao Wi-Fi?"
             novos = [a for a in aparelhos if a["novo"]]
-            linhas = [f"- {a['ip']}  {a['mac'] or '?':17}  {a['nome'] or '(sem nome)'}"
+            def _quem(a: dict) -> str:
+                base = a["nome"] or a.get("fabricante") or "(não identificado)"
+                tipo = a.get("tipo", "")
+                return f"{base}  [{tipo}]" if tipo and tipo not in ("este PC", "roteador") else base
+            linhas = [f"- {a['ip']}  {a['mac'] or '?':17}  {_quem(a)}"
                       + ("  ← este PC" if a["este_pc"] else "") + ("  ← roteador" if a["roteador"] else "")
                       + ("  ← NOVO" if a["novo"] else "") for a in aparelhos]
             achados = [_achado(MEDIO if novos else OK, f"{len(aparelhos)} aparelhos na rede {info['rede']}", "\n".join(linhas))]

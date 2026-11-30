@@ -86,3 +86,81 @@ def test_auditoria_acha_firewall_desligado_e_relatorio_traz_a_correcao(monkeypat
     relatorio = next(tmp_path.glob("*auditoria.md")).read_text()
     assert "sudo ufw allow in on tailscale0" in relatorio          # nao corta o acesso do iPhone
     assert "porta 5900 (x11vnc)" in relatorio
+
+
+def test_fabricante_por_mac(monkeypatch):
+    monkeypatch.setattr(ti, "_oui_cache", None)
+    monkeypatch.setattr(ti, "_OUI_BASES", (),)
+    # base de teste em memoria, sem depender de arquivos do sistema
+    monkeypatch.setattr(ti, "_carregar_oui", lambda: {"001451": "Apple", "482254": "TP-Link"})
+    assert ti._fabricante("00:14:51:aa:bb:cc") == "Apple"
+    assert ti._fabricante("48:22:54:59:a0:87") == "TP-Link"
+    assert ti._fabricante("3e:8f:ca:12:f5:63") == "MAC aleatório (privacidade)"   # bit local
+    assert ti._fabricante("aa:bb:cc:dd:ee:ff") == "MAC aleatório (privacidade)"   # 0xAA tem bit local
+    assert ti._fabricante("f0:de:f1:00:00:00") == "fabricante desconhecido"        # universal, fora da base
+    assert ti._fabricante("") == "" and ti._fabricante("sem-mac") == ""
+
+
+def test_carregar_oui_le_formatos_nmap_e_ieee(monkeypatch, tmp_path):
+    nmap = tmp_path / "nmap"; nmap.write_text("# cabecalho\n001451 Apple\n482254 TP-Link\n")
+    ieee = tmp_path / "ieee"; ieee.write_text("00-21-9B   (hex)\t\tDell Inc.\n")
+    monkeypatch.setattr(ti, "_oui_cache", None)
+    monkeypatch.setattr(ti, "_OUI_BASES", (str(nmap), str(ieee)))
+    db = ti._carregar_oui()
+    assert db["001451"] == "Apple" and db["482254"] == "TP-Link" and db["00219B"] == "Dell Inc."
+
+
+def test_rede_mostra_fabricante_quando_sem_nome(monkeypatch, tmp_path):
+    monkeypatch.setenv("JARVIS_RELATORIOS", str(tmp_path))
+    aparelhos = [
+        {"ip": "192.168.0.110", "mac": "a4:b0:39:a5:8c:2a", "nome": "", "fabricante": "Shenzhen iComm",
+         "novo": False, "este_pc": False, "roteador": False},
+        {"ip": "192.168.0.108", "mac": "este PC", "nome": "luiz-pc", "fabricante": "",
+         "novo": False, "este_pc": True, "roteador": False},
+    ]
+    monkeypatch.setattr(ti, "aparelhos_da_rede", lambda: (aparelhos, {"rede": "192.168.0.0/24"}))
+    ti.executar({"intent": "ti_rede"})
+    rel = next(tmp_path.glob("*rede.md")).read_text()
+    assert "Shenzhen iComm" in rel                # aparelho sem nome mostra o fabricante
+    assert "(não identificado)" not in rel
+
+
+def test_tipo_aparelho():
+    assert ti._tipo_aparelho("", "", False, True) == "este PC"
+    assert ti._tipo_aparelho("", "", True, False) == "roteador"
+    assert ti._tipo_aparelho("MAC aleatório (privacidade)", "", False, False) == "celular/tablet (MAC privado)"
+    assert ti._tipo_aparelho("AltoBeam Inc.", "", False, False).startswith("IoT")
+    assert ti._tipo_aparelho("Apple", "", False, False).startswith("Apple")
+    assert ti._tipo_aparelho("Intel Corporate", "", False, False) == "computador"
+    assert ti._tipo_aparelho("Marca Nova XYZ", "", False, False) == "desconhecido"
+
+
+def test_arp_vizinhos_ignora_failed(monkeypatch):
+    import ipaddress
+    net = ipaddress.ip_network("192.168.0.0/24")
+    saida = ("192.168.0.1 dev wlan0 lladdr 48:22:54:59:a0:87 REACHABLE\n"
+             "192.168.0.50 dev wlan0 lladdr aa:bb:cc:dd:ee:ff STALE\n"
+             "192.168.0.60 dev wlan0  FAILED\n"
+             "192.168.0.70 dev wlan0 lladdr 11:22:33:44:55:66 INCOMPLETE\n"
+             "10.0.0.9 dev eth0 lladdr 99:99:99:99:99:99 REACHABLE\n")   # fora da rede
+    monkeypatch.setattr(ti, "_rodar", lambda cmd, segundos=20: saida)
+    v = ti._arp_vizinhos(net)
+    assert v == {"192.168.0.1": "48:22:54:59:a0:87", "192.168.0.50": "aa:bb:cc:dd:ee:ff"}
+
+
+def test_descobrir_usa_nmap_quando_existe(monkeypatch):
+    import ipaddress
+    chamadas = []
+    monkeypatch.setattr(ti.shutil, "which", lambda b: "/usr/bin/nmap" if b == "nmap" else None)
+    monkeypatch.setattr(ti, "_rodar", lambda cmd, segundos=20: chamadas.append(cmd) or "")
+    ti._descobrir(ipaddress.ip_network("192.168.0.0/24"))
+    assert chamadas and chamadas[0][0] == "nmap" and "-sn" in chamadas[0]
+
+
+def test_descobrir_cai_no_ping_sem_nmap(monkeypatch):
+    import ipaddress
+    monkeypatch.setattr(ti.shutil, "which", lambda b: None)
+    pingados = []
+    monkeypatch.setattr(ti, "_ping", lambda ip: pingados.append(ip) or False)
+    ti._descobrir(ipaddress.ip_network("192.168.0.0/30"))   # poucos IPs
+    assert pingados   # usou ping como fallback

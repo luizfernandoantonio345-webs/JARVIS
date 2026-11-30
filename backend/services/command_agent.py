@@ -552,7 +552,8 @@ def entender(message: str, sessao: str = "default", usar_llm: bool = True) -> di
     from services import lembretes
     original = re.sub(r"\s+", " ", f.o).strip()   # mesmas posicoes que t, com acento
     from services import ti
-    intent = (_r_ajuda(t) or _r_meu_nome(t) or ti.entender(t, original=message) or _r_desfazer(t) or _r_rotina(t) or _r_abrir_e_tocar(f) or lembretes.entender(t, original=original) or _r_hora(t) or _r_midia(t)
+    from services import pentest_voz
+    intent = (_r_ajuda(t) or _r_meu_nome(t) or pentest_voz.entender(t, original=message) or ti.entender(t, original=message) or _r_desfazer(t) or _r_rotina(t) or _r_abrir_e_tocar(f) or lembretes.entender(t, original=original) or _r_hora(t) or _r_midia(t)
               or _r_volume(t) or _r_tocar(f) or _r_abrir(f) or info.entender(t))
     if intent and intent["intent"] == "rotina" and intent["tipo"] == "manha":
         _PENDENTE[sessao] = {"intent": {"intent": "confirmar_musica",
@@ -950,6 +951,9 @@ def executar(i: dict) -> str | None:
             return "Não consegui acessar essa informação agora, senhor. Verifique a internet."
     if os.getenv("JARVIS_NO_DESKTOP") == "1":
         return None
+    if it == "pentest_voz":
+        from services import pentest_voz
+        return pentest_voz.executar(i)
     if it.startswith("ti_"):
         from services import ti
         return ti.executar(i)

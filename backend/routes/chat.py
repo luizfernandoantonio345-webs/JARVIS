@@ -87,6 +87,28 @@ import re as _re_mod
 re_conta_pura = _re_mod.compile(r"[\d\s.,%+\-*/x×÷()]*\d[\d\s.,%+\-*/x×÷()]*(?:\s*(?:de|vezes|mais|menos|dividido por|ao quadrado|elevado a)\s*[\d\s.,%()]*)*")
 
 
+def _modo_dono(message: str) -> str | None:
+    """Trata a senha de autorização e os pedidos do Modo Dono. Não loga a senha."""
+    try:
+        from security import owner
+    except Exception:
+        return None
+    txt = (message or "").strip()
+    low = txt.lower()
+    if low in ("sair do modo dono", "revogar acesso", "bloquear de novo", "sair modo dono"):
+        owner.revoke()
+        return "Modo Dono encerrado, senhor. Acessos protegidos de novo."
+    if low in ("modo dono", "status do modo dono", "estou elevado"):
+        if owner.is_elevated():
+            return f"Modo Dono ativo, senhor. Restam {owner.segundos_restantes()//60} minutos."
+        return owner.CHALLENGE if owner.is_configured() else "Modo Dono ainda não tem senha configurada, senhor."
+    # a mensagem é a senha?
+    if owner.is_configured() and owner.try_authorize(txt, "chat"):
+        return (f"Modo Dono liberado, senhor. Acesso total por {owner.segundos_restantes()//60} minutos. "
+                "É só pedir o que precisar.")
+    return None
+
+
 def _try_instant_agent(message: str) -> str | None:
     """Handle time/math/system/file queries instantly without LLM."""
     msg = message.lower()
@@ -165,6 +187,11 @@ def chat(request: ChatRequest):
                 session_id=request.session_id,
             )
 
+    # Modo Dono: senha de autorização — tratada antes de tudo (não loga, não vai ao LLM)
+    dono = _modo_dono(request.message)
+    if dono:
+        return ChatResponse(response=dono, session_id=request.session_id)
+
     # Instant agents: time/math/system/file — no LLM needed
     instant = try_command(request.message, request.session_id) or _try_instant_agent(request.message)
     if instant:
@@ -242,6 +269,12 @@ def chat_stream(request: ChatRequest):
     enriched_message = _with_memory_context(request.message)
 
     def _generate():
+        # Modo Dono: senha de autorização antes de tudo (não loga, não vai ao LLM)
+        dono = _modo_dono(request.message)
+        if dono:
+            yield f"data: {json.dumps({'type': 'turbo', 'tier': 'instant', 'response': dono})}\n\n"
+            yield f"data: {json.dumps({'type': 'done', 'action': 'turbo', 'tier': 'instant'})}\n\n"
+            return
         # Comandos de PC (hora, musica, apps, volume) e respostas instantaneas:
         # a interface usa esta rota, mas so a /chat consultava os atalhos, e
         # "que horas sao" caia no modelo, que recusava.

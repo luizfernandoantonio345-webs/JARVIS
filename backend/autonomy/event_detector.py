@@ -42,8 +42,8 @@ DEBOUNCE_SECS      = float(os.getenv("JARVIS_SENTINEL_DEBOUNCE", "2.0"))
 POLL_INTERVAL_SECS = float(os.getenv("JARVIS_SENTINEL_POLL_INTERVAL", "5.0"))
 WATCH_PATH         = Path(os.getenv("JARVIS_WATCH_PATH", str(Path(__file__).parent.parent)))
 
-_LOG_DIR = Path(__file__).parent.parent / "logs"
-_LOG_DIR.mkdir(exist_ok=True)
+_LOG_DIR = Path(os.getenv("JARVIS_LOG_DIR") or Path(__file__).parent.parent / "logs")
+_LOG_DIR.mkdir(parents=True, exist_ok=True)
 _LOG_FILE = _LOG_DIR / "sentinel.log"
 
 sentinel_log = logging.getLogger("javis.sentinel")

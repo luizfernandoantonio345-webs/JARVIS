@@ -258,6 +258,21 @@ async def network_info():
     }
 
 
+@router.get("/network/devices")
+async def network_devices():
+    """Aparelhos na rede de casa, com fabricante e tipo provável (nmap+ARP).
+
+    Pode levar alguns segundos (varredura). Usado pelo painel de rede do front.
+    """
+    try:
+        from services.ti import aparelhos_da_rede
+        import anyio
+        aparelhos, info = await anyio.to_thread.run_sync(aparelhos_da_rede)
+        return {"aparelhos": aparelhos, **info}
+    except Exception as e:
+        return {"error": str(e), "aparelhos": []}
+
+
 def os_env(key: str, default: str = "") -> str:
     import os
     return os.getenv(key, default)
@@ -404,15 +419,33 @@ async def disk_info():
                 })
             except Exception:
                 pass
+        try:
+            from services.hardware import discos_fisicos
+            fisicos = discos_fisicos()
+        except Exception:
+            fisicos = []
         return {
             "primary_total_gb": round(disk.total / 1024**3, 1),
             "primary_used_gb": round(disk.used / 1024**3, 1),
             "primary_free_gb": round(disk.free / 1024**3, 1),
             "primary_percent": disk.percent,
+            "discos_fisicos": fisicos,   # modelo/marca, SSD ou HDD, tamanho
             "partitions": partitions,
         }
     except ImportError:
         return {"error": "psutil não instalado"}
+
+
+@router.get("/system/specs")
+async def system_specs():
+    """Especificações completas: CPU, RAM, discos (modelo/marca), GPU, rede."""
+    try:
+        from services.hardware import especificacoes, resumo_falado
+        specs = especificacoes()
+        specs["resumo"] = resumo_falado(specs)
+        return specs
+    except Exception as e:
+        return {"error": str(e)}
 
 
 @router.get("/processes")

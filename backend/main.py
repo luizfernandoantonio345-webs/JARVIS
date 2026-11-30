@@ -13,7 +13,8 @@ BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-LOG_DIR = os.path.join(BACKEND_DIR, 'logs')
+# JARVIS_LOG_DIR: os testes apontam para uma pasta temporaria (conftest.py)
+LOG_DIR = os.getenv('JARVIS_LOG_DIR') or os.path.join(BACKEND_DIR, 'logs')
 os.makedirs(LOG_DIR, exist_ok=True)
 
 from logging.handlers import RotatingFileHandler as _RFH
@@ -382,6 +383,14 @@ async def startup():
             await manager.broadcast(payload)
         _guardian.register_alert_callback(_broadcast_security_alert)
         log.info('[SECURITY] Alertas de ameaça conectados ao WebSocket.')
+
+    # Bancada de pentest: porta propria (127.0.0.1:8077), so com JARVIS_PENTEST_KEY.
+    # Fica fora do WAF do chat de proposito — ver backend/pentest/server.py.
+    try:
+        from pentest.server import start_background as _pentest_start
+        app.state.pentest_task = await _pentest_start()
+    except Exception as _pe:
+        log.warning('[PENTEST] bancada nao subiu: %s', _pe)
 
     asyncio.create_task(_init_voice())
     asyncio.create_task(_aquecer_rag())

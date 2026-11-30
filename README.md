@@ -33,54 +33,79 @@ JARVIS is a fully local AI assistant inspired by Iron Man's J.A.R.V.I.S. It runs
 
 ## Requirements
 
-| Requirement | Minimum | Recommended |
-|-------------|---------|-------------|
-| OS | Windows 10 | Windows 10/11 |
-| Python | 3.11 | 3.11 |
-| RAM | 4 GB | 16+ GB |
-| Storage | 3 GB | 10 GB |
-| [Ollama](https://ollama.com) | Latest | Latest |
+| Requirement | Minimum | Tested on |
+|-------------|---------|-----------|
+| OS | Linux (Ubuntu 24.04+) or Windows 10/11 | Ubuntu 25.10 |
+| Python | 3.11 | 3.12 |
+| RAM | 8 GB | 32 GB |
+| GPU | optional | 6 GB VRAM (fits up to 8B models in Q4) |
+| Storage | 10 GB | — |
+| [Ollama](https://ollama.com) | latest | latest |
 
-**Ollama models by RAM:**
+**Models in use** (set in `.env`):
 
-| Available RAM | Model | Quality |
-|--------------|-------|---------|
-| 4–6 GB | `qwen2:0.5b` | Basic |
-| 6–12 GB | `qwen2:1.5b` | Good |
-| 12–28 GB | `llama3.2:3b` | Great |
-| 32 GB+ | `mistral:7b` | Best |
+| Purpose | Variable | Model |
+|---------|----------|-------|
+| Chat / commands | `JARVIS_MODEL` | `qwen2.5:7b` |
+| Fallback | `JARVIS_FALLBACK_MODEL` | `llama3.2` |
+| Local programmer | — | `qwen2.5-coder:7b` |
 
 ---
 
-## Quick Start
+## Quick Start (Linux)
 
-### 1. Install Ollama
-Download and install from [ollama.com](https://ollama.com), then pull a model:
 ```bash
-ollama pull qwen2:0.5b
+# 1. Ollama + models
+curl -fsSL https://ollama.com/install.sh | sh
+ollama pull qwen2.5:7b && ollama pull qwen2.5-coder:7b && ollama pull llama3.2
+
+# 2. Python environment
+git clone https://github.com/luizfernandoantonio345-webs/JARVIS.git && cd JARVIS
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r backend/requirements.txt
+
+# 3. Configure
+cp .env.example .env            # defaults work; set JARVIS_MODEL to a model from `ollama list`
+.venv/bin/python check_jarvis.py
+
+# 4. Run
+./start.sh                      # Ctrl+C stops it and unloads the model from the GPU
 ```
 
-### 2. Setup Python environment
-```bash
-git clone https://github.com/luizfernandoantonio345-webs/JARVIS.git
-cd JARVIS
+Interface: `http://localhost:8000` · API docs: `http://localhost:8000/docs`
 
-python -m venv venv311
-venv311\Scripts\pip install -r backend\requirements.txt
+### Run as a service (starts with the desktop session)
+
+```bash
+./scripts/instalar_servico.sh   # installs jarvis.service + daily backup timer (systemd --user)
+journalctl --user -u jarvis -f  # logs
 ```
 
-### 3. Configure (optional)
+### Phone access (Tailscale) and authentication
+
 ```bash
-copy .env.example .env
-# Edit .env if needed (default config works out of the box)
+./scripts/configurar_tailscale.sh      # HTTPS on https://<pc>.<tailnet>.ts.net, tailnet only
+.venv/bin/python scripts/seguranca.py  # creates JARVIS_SECRET_KEY, allows this PC, issues an iPhone token
+systemctl --user restart jarvis
 ```
 
-### 4. Start JARVIS
+With `JARVIS_SECRET_KEY` set, every device except the PC itself (127.0.0.1) needs a token.
+The access link is written to `~/.config/jarvis/tokens/<device>.txt`; open it once on the device
+and the token stays in the browser. `scripts/seguranca.py --listar` / `--revogar <device>` manage tokens.
+
+### Sandbox for generated code
+
 ```bash
-start.bat
+./scripts/isolamento_bwrap.sh   # AppArmor profile so bubblewrap can cut network access (needs sudo)
 ```
 
-JARVIS will auto-detect your RAM, pick the best model, start Ollama, and open the interface at `http://localhost:8000`.
+Without it, Ubuntu 24.04+ blocks the network namespace when JARVIS runs as a service, and tests
+of code written by the local programmer run with internet access.
+
+### Windows
+
+`start.bat` still works (`python -m venv venv311`, `venv311\Scripts\pip install -r backend\requirements.txt`),
+but Linux is the maintained platform.
 
 ---
 
@@ -126,13 +151,16 @@ JARVIS/
 │   │   └── wake_word.py      # "Hey JARVIS" detection
 │   ├── memory/               # Persistent + semantic memory
 │   ├── middleware/           # Security headers, rate limiting, audit
-│   └── tests/                # 516 passing tests
+│   └── tests/                # 1100+ passing tests (pytest)
 ├── frontend/
 │   ├── index.html            # SPA structure
 │   ├── app.js                # All JavaScript (~3000 lines)
 │   └── style.css             # All CSS (~670 lines)
 ├── .env.example              # Configuration template
-├── start.bat                 # One-click startup (Windows)
+├── start.sh                  # Startup (Linux)
+├── start.bat                 # Startup (Windows, legacy)
+├── scripts/                  # service, Tailscale, tokens, sandbox, backup
+├── deploy/linux/             # systemd units and desktop entries
 ├── stop_jarvis.bat           # Stop all JARVIS processes
 ├── check_jarvis.py           # Pre-flight diagnostics
 └── docker-compose.yml        # Docker deployment
@@ -146,14 +174,17 @@ Copy `.env.example` to `.env` and adjust as needed. All variables are optional �
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `JARVIS_MODEL` | `qwen2:0.5b` | Ollama model (auto-selected by start.bat) |
+| `JARVIS_MODEL` | *(required)* | Ollama model, must exist in `ollama list` |
 | `JARVIS_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama endpoint |
 | `JARVIS_VOICE_ENABLED` | `true` | Enable TTS voice output |
 | `JARVIS_TTS_VOICE` | `pt-BR-AntonioNeural` | Edge-TTS voice |
 | `JARVIS_LANG` | `pt-BR` | Interface language |
-| `JARVIS_SECRET_KEY` | *(empty)* | Token signing key (leave empty for local use) |
-| `JARVIS_API_KEY` | *(empty)* | Bearer auth (leave empty to disable) |
+| `JARVIS_SECRET_KEY` | *(empty)* | Enables the Guardian (device tokens). Set it before exposing JARVIS beyond the PC |
+| `JARVIS_API_KEY` | *(empty)* | Legacy single bearer key (superseded by the Guardian) |
 | `JARVIS_SAFE_MODE` | `true` | Restrict high-risk shell operations |
+| `JARVIS_SAFETY_LEVEL` | `trusted` | How much the agent loop may do without asking |
+| `JARVIS_ESCALATE` | `auto` | `off` keeps everything local; `auto`/`advice` need a cloud key |
+| `JARVIS_LOG_DIR` | `backend/logs` | Logs and audit trail (rotated) |
 
 ---
 
@@ -258,7 +289,7 @@ This verifies Python, dependencies, Ollama, SQLite, disk space, RAM, frontend fi
 
 | Layer | Technology |
 |-------|-----------|
-| Backend | Python 3.11 + FastAPI 0.115 + Uvicorn |
+| Backend | Python 3.11+ + FastAPI + Uvicorn |
 | LLM | Ollama (local, offline) |
 | Memory | SQLite (session history) + ChromaDB (semantic/RAG) |
 | TTS | edge-tts (pt-BR-AntonioNeural) + 4 fallback backends |

@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sys
+from logging.handlers import RotatingFileHandler
 import time
 from enum import Enum
 from pathlib import Path
@@ -58,9 +60,14 @@ def _build_logger() -> logging.Logger:
     logger.addHandler(ch)
 
     # File handler — JSON
-    log_path = Path(cfg.jarvis_log_file) if hasattr(cfg, "jarvis_log_file") else Path("jarvis.log")
+    # Antes: FileHandler em "jarvis.log" relativo ao diretorio atual, sem
+    # rotacao -- crescia sem limite na raiz do projeto.
+    log_dir = Path(os.getenv("JARVIS_LOG_DIR") or Path(__file__).resolve().parent.parent / "logs")
+    log_path = Path(getattr(cfg, "jarvis_log_file", "jarvis.jsonl"))
+    if not log_path.is_absolute():
+        log_path = log_dir / log_path
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    fh = logging.FileHandler(log_path, encoding="utf-8")
+    fh = RotatingFileHandler(log_path, maxBytes=10 * 1024 * 1024, backupCount=3, encoding="utf-8")
     fh.setLevel(logging.DEBUG)
     fh.setFormatter(_JsonFormatter())
     logger.addHandler(fh)

@@ -1968,6 +1968,41 @@ function initHeadsetSupport(){
   if(btn)btn.addEventListener('click',()=>{_startMediaKeepAlive();_onHeadsetPress();});
 }
 
+// ── HARDWARE: especificações do PC ───────────────────────────────────────────
+async function mostrarHardware(){
+  showToast('LENDO HARDWARE...','info',2000);
+  try{
+    const d=await fetch(`${API_URL}/system/specs`,{signal:AbortSignal.timeout(8000)}).then(r=>r.json());
+    if(d.error){showToast('Erro: '+d.error,'warn');return;}
+    const L=['### 🖥️ Hardware do PC',''];
+    if(d.cpu&&d.cpu.modelo)L.push(`**CPU** ${d.cpu.modelo} — ${d.cpu.nucleos||'?'} núcleos / ${d.cpu.threads||'?'} threads`);
+    if(d.memoria&&d.memoria.total_gb)L.push(`**RAM** ${d.memoria.total_gb} GB (${d.memoria.percent}% em uso)`);
+    (d.discos||[]).forEach(x=>L.push(`**Disco** ${x.tipo} ${x.modelo} — ${x.tamanho_gb} GB ${x.conexao}`+(x.temperatura_c?` · ${x.temperatura_c}°C`:'')));
+    (d.gpu||[]).forEach(g=>L.push(`**GPU** ${g.nome}`+(g.vram_total_mb?` — ${(g.vram_total_mb/1024).toFixed(0)} GB`:'')+(g.temperatura_c?` · ${g.temperatura_c}°C`:'')));
+    showResponse(L.join('\n'));
+    L.slice(2).forEach(x=>addEvent('ok',x.replace(/\*\*/g,'')));
+    showToast('HARDWARE','ok');
+  }catch(e){showToast('Falha ao ler hardware','warn');}
+}
+
+// ── REDE: aparelhos com fabricante e tipo ────────────────────────────────────
+async function escanearRede(){
+  showToast('ESCANEANDO REDE... (alguns segundos)','info',4000);
+  try{
+    const d=await fetch(`${API_URL}/network/devices`,{signal:AbortSignal.timeout(60000)}).then(r=>r.json());
+    if(d.error){showToast('Erro: '+d.error,'warn');return;}
+    const L=[`### 📡 Rede ${d.rede||''} — ${d.total||0} aparelhos`,''];
+    (d.aparelhos||[]).forEach(a=>{
+      const quem=a.nome||a.fabricante||'(não identificado)';
+      const flag=a.este_pc?' · este PC':a.roteador?' · roteador':a.novo?' · **NOVO**':'';
+      L.push(`\`${a.ip}\` — ${quem} _(${a.tipo})_${flag}`);
+      addEvent(a.novo?'warn':'ok',`${a.ip}  ${quem} — ${a.tipo}`);
+    });
+    showResponse(L.join('\n'));
+    showToast(`${d.total||0} aparelhos`,'ok');
+  }catch(e){showToast('Falha ao escanear a rede','warn');}
+}
+
 // ── REDE LOCAL — URL para o celular ──────────────────────────────────────────
 let _netInfo=null;
 async function fetchNetworkInfo(){

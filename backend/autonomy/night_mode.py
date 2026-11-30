@@ -5,6 +5,7 @@ Controla operações autônomas em background durante período inativo.
 from __future__ import annotations
 
 import json
+import os
 import logging
 import time
 from dataclasses import dataclass, field
@@ -15,7 +16,7 @@ from typing import Optional
 log = logging.getLogger("jarvis.night_mode")
 
 LOG_RETENTION_DAYS = 30
-_NIGHT_REPORTS_DIR = Path(__file__).parent.parent / "logs" / "night_reports"
+_NIGHT_REPORTS_DIR = Path(os.getenv("JARVIS_LOG_DIR") or Path(__file__).parent.parent / "logs") / "night_reports"
 _NIGHT_REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 _SINGLETON: Optional["NightModeController"] = None

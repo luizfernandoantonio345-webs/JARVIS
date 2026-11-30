@@ -52,6 +52,28 @@ class JarvisGuardian:
         """Registra callback para broadcast de alertas (chamado pelo WS)."""
         if cb not in self._alert_callbacks:
             self._alert_callbacks.append(cb)
+        try:  # guarda o loop do servidor: broadcast() pode vir de outra thread
+            self._loop = asyncio.get_running_loop()
+        except RuntimeError:
+            pass
+
+    def broadcast(self, payload: dict) -> None:
+        """Envia um aviso para a interface (WS). Seguro a partir de qualquer
+        thread — a bancada de pentest roda os scans fora do event loop."""
+        for cb in list(self._alert_callbacks):
+            try:
+                if asyncio.iscoroutinefunction(cb):
+                    try:
+                        asyncio.get_running_loop()
+                        asyncio.create_task(cb(payload))
+                    except RuntimeError:
+                        loop = getattr(self, "_loop", None)
+                        if loop and loop.is_running():
+                            asyncio.run_coroutine_threadsafe(cb(payload), loop)
+                else:
+                    cb(payload)
+            except Exception as e:
+                log.debug("[GUARDIAN] Callback WS falhou: %s", e)
 
     def unregister_alert_callback(self, cb: Callable) -> None:
         self._alert_callbacks = [c for c in self._alert_callbacks if c != cb]
@@ -219,14 +241,7 @@ class JarvisGuardian:
             "time": event.timestamp,
         }
         # Broadcast assíncrono para todos os clientes WS conectados
-        for cb in list(self._alert_callbacks):
-            try:
-                if asyncio.iscoroutinefunction(cb):
-                    asyncio.create_task(cb(payload))
-                else:
-                    cb(payload)
-            except Exception as e:
-                log.debug("[GUARDIAN] Callback WS falhou: %s", e)
+        self.broadcast(payload)
 
     # ── Dashboard ─────────────────────────────────────────────────────────────
 

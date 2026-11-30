@@ -97,7 +97,7 @@ class JarvisConfig(BaseSettings):
     memory_max_size_mb:    int  = Field(default=500)
     memory_retain_days:    int  = Field(default=30)
     jarvis_jobs_dir:       Path = Field(default=Path("jobs"))
-    jarvis_log_file:       Path = Field(default=Path("jarvis.log"))
+    jarvis_log_file:       Path = Field(default=Path("jarvis.jsonl"))  # relativo: dentro de JARVIS_LOG_DIR
     jarvis_reports_dir:    Path = Field(default=Path("reports"))
     jarvis_watch_dirs:     str  = Field(default="")
 

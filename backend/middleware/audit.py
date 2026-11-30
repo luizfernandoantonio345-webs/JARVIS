@@ -5,7 +5,9 @@ Detecta padrões suspeitos: muitos erros, IPs desconhecidos, horários estranhos
 """
 from __future__ import annotations
 
+import ipaddress
 import json
+import os
 import logging
 import time
 from collections import defaultdict, deque
@@ -20,8 +22,8 @@ from starlette.responses import Response
 log = logging.getLogger("jarvis.audit")
 
 # ── Ficheiro de audit log ─────────────────────────────────────────────────────
-_LOG_DIR = Path(__file__).parent.parent / "logs"
-_LOG_DIR.mkdir(exist_ok=True)
+_LOG_DIR = Path(os.getenv("JARVIS_LOG_DIR") or Path(__file__).parent.parent / "logs")
+_LOG_DIR.mkdir(parents=True, exist_ok=True)
 _AUDIT_FILE   = _LOG_DIR / "audit.jsonl"
 _MAX_BYTES    = 5 * 1024 * 1024   # 5 MB por arquivo
 _BACKUP_COUNT = 7                  # 7 backups → ~35 MB total de audit
@@ -44,9 +46,19 @@ def _rotate_if_needed() -> None:
 
 # ── Janela de deteção de anomalias ────────────────────────────────────────────
 _ip_errors:   dict[str, deque] = defaultdict(lambda: deque(maxlen=50))
-_ip_requests: dict[str, deque] = defaultdict(lambda: deque(maxlen=200))
+_ip_requests: dict[str, deque] = defaultdict(lambda: deque(maxlen=400))
 _ERROR_THRESHOLD   = 10   # erros em 60s → suspeito
 _REQUEST_THRESHOLD = 60   # requests em 60s → possível scan
+_REQUEST_THRESHOLD_TAILNET = 300  # aparelhos do proprio Tailscale (a interface do iPhone faz ~70/min)
+_TAILNET = ipaddress.ip_network("100.64.0.0/10")
+_flood_avisado: dict[str, float] = {}  # um aviso de FLOOD por IP por minuto, nao um por request
+
+
+def _limite_requests(ip: str) -> int:
+    try:
+        return _REQUEST_THRESHOLD_TAILNET if ipaddress.ip_address(ip) in _TAILNET else _REQUEST_THRESHOLD
+    except ValueError:
+        return _REQUEST_THRESHOLD
 
 
 def _write_audit(entry: dict) -> None:
@@ -68,8 +80,11 @@ def _detect_anomaly(ip: str, status: int, path: str) -> str | None:
     reqs_60s = sum(1 for t in _ip_requests[ip] if now - t < 60)
     # A propria interface (localhost) consulta status/metricas dezenas de vezes
     # por minuto: o alarme disparava sem parar e escondia os de verdade.
-    if reqs_60s > _REQUEST_THRESHOLD and ip not in ("127.0.0.1", "::1", "localhost"):
-        return f"FLOOD: {reqs_60s} requests/60s de {ip}"
+    if reqs_60s > _limite_requests(ip) and ip not in ("127.0.0.1", "::1", "localhost"):
+        if now - _flood_avisado.get(ip, 0.0) >= 60:
+            _flood_avisado[ip] = now
+            return f"FLOOD: {reqs_60s} requests/60s de {ip}"
+        return None
 
     # Regista erros (4xx/5xx)
     if status >= 400:

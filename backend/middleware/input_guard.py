@@ -4,6 +4,7 @@ Bloqueia tentativas de manipulação, jailbreak e injection antes de chegarem ao
 """
 from __future__ import annotations
 import logging
+import os
 import re
 from typing import Callable
 
@@ -57,6 +58,23 @@ def _scan_text(text: str) -> tuple[bool, str]:
     return False, ""
 
 
+def _dono_livre(request: Request) -> bool:
+    """O dono passa pelo WAF: acesso local (loopback) ou Modo Dono elevado.
+
+    Pode ser desligado com JARVIS_WAF_SEM_BYPASS=1 (então nem o loopback passa).
+    """
+    if os.environ.get("JARVIS_WAF_SEM_BYPASS") == "1":
+        return False
+    try:
+        from security import owner
+        if owner.is_elevated():
+            return True
+    except Exception:
+        pass
+    host = request.client.host if request.client else ""
+    return host in ("127.0.0.1", "::1", "localhost")
+
+
 class InputGuardMiddleware(BaseHTTPMiddleware):
     """
     Middleware de proteção de input:
@@ -93,7 +111,10 @@ class InputGuardMiddleware(BaseHTTPMiddleware):
                 )
 
         # ── 3. Verificar body em endpoints relevantes ─────────────────────────
-        if any(path.startswith(p) for p in _CHECK_BODY_PATHS):
+        # Bypass do dono: acesso local (loopback) ou sessão elevada (Modo Dono)
+        # passa livre — o dono é profissional de segurança e precisa digitar
+        # payloads (SQLi, XSS) no chat. A proteção continua para o resto.
+        if any(path.startswith(p) for p in _CHECK_BODY_PATHS) and not _dono_livre(request):
             try:
                 body_bytes = await request.body()
                 if len(body_bytes) > _MAX_BODY_BYTES:
