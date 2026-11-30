@@ -82,7 +82,9 @@ def test_auditoria_acha_firewall_desligado_e_relatorio_traz_a_correcao(monkeypat
     saidas = {"ss": SS, "apt": "Listing...\n", "systemctl": "inactive\n", "getent": "sudo:x:27:luiz\n"}
     monkeypatch.setattr(ti, "_rodar", lambda cmd, segundos=20: saidas.get(cmd[0], ""))
     r = ti.executar({"intent": "ti_auditoria"})
-    assert r.startswith("Verifiquei a segurança do PC: ") and "Alto: o firewall está desligado" in r
+    # Agora devolve {fala, card}: fala curta para a voz, card com o relatório completo na tela.
+    assert r["fala"].startswith("Verifiquei a segurança do PC: ") and "Alto: o firewall está desligado" in r["fala"]
+    assert "sudo ufw allow in on tailscale0" in r["card"]          # o card mostra como corrigir
     relatorio = next(tmp_path.glob("*auditoria.md")).read_text()
     assert "sudo ufw allow in on tailscale0" in relatorio          # nao corta o acesso do iPhone
     assert "porta 5900 (x11vnc)" in relatorio

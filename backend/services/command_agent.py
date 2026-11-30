@@ -895,7 +895,7 @@ def _x_desfazer() -> str:
     return "Não há nada para desfazer, senhor."
 
 
-def executar(i: dict) -> str | None:
+def executar(i: dict) -> str | dict | None:
     global _DESFAZER
     it = i["intent"]
     if it == "desfazer":
@@ -989,7 +989,7 @@ def executar(i: dict) -> str | None:
     return None
 
 
-def try_command(message: str, sessao: str = "default") -> str | None:
+def try_command(message: str, sessao: str = "default") -> str | dict | None:
     """Resposta pronta se a mensagem for um comando de PC; senao None."""
     desktop = os.getenv("JARVIS_NO_DESKTOP") != "1"
     i = entender(message, sessao, usar_llm=desktop)

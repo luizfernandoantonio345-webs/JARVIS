@@ -27,6 +27,18 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     response: str
     session_id: str
+    # Fala curta (TTS) separada do texto do card. None = fala o próprio 'response'.
+    fala: str | None = None
+
+
+def _instant_para_resposta(instant):
+    """Comando pode devolver str (card = fala) ou {'fala','card'}.
+    Retorna (card_markdown, fala_curta)."""
+    if isinstance(instant, dict):
+        card = instant.get("card") or instant.get("fala") or ""
+        fala = instant.get("fala") or instant.get("card") or ""
+        return card, fala
+    return instant, instant
 
 
 def _with_memory_context(message: str) -> str:
@@ -195,7 +207,9 @@ def chat(request: ChatRequest):
     # Instant agents: time/math/system/file — no LLM needed
     instant = try_command(request.message, request.session_id) or _try_instant_agent(request.message)
     if instant:
-        return ChatResponse(response=instant, session_id=request.session_id)
+        card, fala = _instant_para_resposta(instant)
+        return ChatResponse(response=card, session_id=request.session_id,
+                            fala=(fala if fala != card else None))
 
     enriched_message = _with_memory_context(request.message)
 
@@ -283,7 +297,11 @@ def chat_stream(request: ChatRequest):
         except Exception:
             instant = None
         if instant:
-            yield f"data: {json.dumps({'type': 'turbo', 'tier': 'instant', 'response': instant})}\n\n"
+            card, fala = _instant_para_resposta(instant)
+            ev = {'type': 'turbo', 'tier': 'instant', 'response': card}
+            if fala != card:
+                ev['fala'] = fala
+            yield f"data: {json.dumps(ev)}\n\n"
             yield f"data: {json.dumps({'type': 'done', 'action': 'turbo', 'tier': 'instant'})}\n\n"
             return
         try:

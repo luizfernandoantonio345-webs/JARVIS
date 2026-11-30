@@ -358,13 +358,15 @@ function sendMessage(msg){
             if(!gotFirst){removeThinking();gotFirst=true;}
             appendResponse(ev.content);_ttsStream.token(ev.content);
           }else if(ev.type==='turbo'){
+            // ev.response = card completo (mostrado na tela); ev.fala = resumo curto (voz).
+            // Relatorios (specs, rede, auditoria) mandam os dois: mostra tudo, fala o resumo.
+            const _fala=ev.fala||ev.response;
             removeThinking();showResponse(ev.response);setSpeaking(true,3500);
-            // resposta de comando (clima, noticias, musica) e feita para a voz: fala inteira
-            addConvEntry('jarvis',ev.response);_falarResposta(ev.response,ev.tier==='instant');spoke=true;
+            addConvEntry('jarvis',ev.response);_falarResposta(_fala,ev.tier==='instant');spoke=true;
             // Pergunta de volta ("Qual musica, senhor?"): ouve a resposta sem
             // precisar de "JARVIS" de novo, como a Alexa.
-            if(porVoz&&ev.tier==='instant'&&/\?\s*$/.test(ev.response))_ouvirResposta();
-            addEvent('ok',`RESP [${ev.tier||'turbo'}]: ${ev.response.substring(0,60)}…`);
+            if(porVoz&&ev.tier==='instant'&&/\?\s*$/.test(_fala))_ouvirResposta();
+            addEvent('ok',`RESP [${ev.tier||'turbo'}]: ${_fala.substring(0,60)}…`);
           }else if(ev.type==='done'){
             stopElapsed();setSpeaking(true,3500);currentStream=null;
             // turbo ja registrou e falou a resposta; o done que vem depois nao repete
@@ -942,8 +944,8 @@ async function playVoiceResponse(audioPath){
 }
 document.addEventListener('keydown',e=>{
   if(e.target===cmdText)return;
-  // Ctrl+K — foco no chat input
-  if(e.ctrlKey&&e.key==='k'){e.preventDefault();const ci=cmdText||document.querySelector('textarea,input[type=text]');if(ci){ci.focus();ci.scrollIntoView({behavior:'smooth'});}return}
+  // Ctrl+K — abre e foca o chat input
+  if(e.ctrlKey&&e.key==='k'){e.preventDefault();cmdInput.classList.add('show');if(cmdText){cmdText.focus();cmdText.scrollIntoView({behavior:'smooth'});}return}
   // Ctrl+/ — atalhos de ajuda
   if(e.ctrlKey&&e.key==='/'){e.preventDefault();showToast('ATALHOS: Espaço=voz 1-4=paineis Esc=fechar Ctrl+K=chat Ctrl+L=limpar Ctrl+R=reconectar WS','ok');return}
   // Ctrl+L — limpar chat
@@ -3314,7 +3316,7 @@ document.addEventListener('keydown',e=>{
     if(e.key==='t'||e.key==='T'){e.preventDefault();toggleTodo();return;}
     if(e.key==='f'||e.key==='F'){e.preventDefault();toggleFocusMode();return;}
     if(e.key==='s'||e.key==='S'){e.preventDefault();openStats();return;}
-    if(e.key==='k'||e.key==='K'){e.preventDefault();openKbModal();return;}
+    // Ctrl+K e so para focar o chat (ver handler acima). O modal de atalhos abre com F9.
     if(e.key==='i'||e.key==='I'){e.preventDefault();toggleIncognito();return;}
     if(e.key==='m'||e.key==='M'){e.preventDefault();toggleMute();return;}
   }
@@ -3540,3 +3542,42 @@ function _fecharConfirmacao(){
 document.addEventListener('keydown',(e)=>{
   if(e.key==='Escape'&&_confirmAtual)_responderConfirmacao(false);
 });
+
+// ── MODO DONO: abrir o chat sozinho quando o JARVIS pedir a senha ──
+// Quando a resposta contem o desafio ("PRECISO DA SENHA DE AUTORIZACAO"),
+// abre a caixa de chat, poe o cursor dentro e mascara o campo (modo senha).
+// Ao chegar qualquer resposta que NAO seja o desafio, volta ao normal.
+(function(){
+  const DESAFIO = /PRECISO DA SENHA DE AUTORIZA|SENHA DE AUTORIZA[ÇC][ÃA]O/i;
+  function _ci(){ return document.getElementById('cmdinput'); }
+  function _ct(){ return document.getElementById('cmdtext'); }
+
+  window.abrirSenhaDono = function(){
+    const ci=_ci(), ct=_ct();
+    if(!ci||!ct) return;
+    window._aguardandoSenhaDono = true;
+    ci.classList.add('show');
+    ct.value='';
+    ct.type='password';
+    ct.setAttribute('placeholder','🔒 DIGITE A SENHA DE AUTORIZAÇÃO E APERTE ENTER');
+    ci.classList.add('senha-dono');
+    try{ ct.focus(); ct.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){}
+    try{ showToast('Digite a senha de autorização aqui e aperte ENTER, senhor.','info',6000); }catch(e){}
+  };
+
+  window.fecharSenhaDono = function(){
+    const ci=_ci(), ct=_ct();
+    window._aguardandoSenhaDono = false;
+    if(ct){ ct.type='text'; ct.setAttribute('placeholder','FALE OU DIGITE... (SHIFT+ENTER = nova linha | ↑↓ = histórico)'); }
+    if(ci){ ci.classList.remove('senha-dono'); }
+  };
+
+  const _prevShow = window.showResponse;
+  window.showResponse = function(text){
+    if(_prevShow) _prevShow.apply(this, arguments);
+    try{
+      if(typeof text==='string' && DESAFIO.test(text)) window.abrirSenhaDono();
+      else if(window._aguardandoSenhaDono) window.fecharSenhaDono();
+    }catch(e){}
+  };
+})();

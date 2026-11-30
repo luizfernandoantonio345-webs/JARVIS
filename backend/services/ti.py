@@ -111,7 +111,8 @@ def pasta_relatorios() -> Path:
     return p
 
 
-def _relatorio(nome: str, titulo: str, achados: list[dict], extra: str = "") -> Path:
+def _montar_relatorio(titulo: str, achados: list[dict], extra: str = "") -> str:
+    """Monta o markdown do relatório (o mesmo que vai pro card da tela)."""
     linhas = [f"# {titulo}", "", f"_{datetime.now():%d/%m/%Y %H:%M}_", ""]
     for a in sorted(achados, key=lambda a: _PESO[a["nivel"]]):
         marca = {ALTO: "🔴", MEDIO: "🟠", BAIXO: "🟡", OK: "🟢"}[a["nivel"]]
@@ -123,9 +124,18 @@ def _relatorio(nome: str, titulo: str, achados: list[dict], extra: str = "") -> 
         linhas.append("")
     if extra:
         linhas += [extra, ""]
+    return "\n".join(linhas)
+
+
+def _relatorio(nome: str, titulo: str, achados: list[dict], extra: str = "") -> Path:
     f = pasta_relatorios() / f"{datetime.now():%Y%m%d-%H%M}-{nome}.md"
-    f.write_text("\n".join(linhas))
+    f.write_text(_montar_relatorio(titulo, achados, extra))
     return f
+
+
+def _resp(fala: str, card: str) -> dict:
+    """Resposta com duas faces: 'fala' (TTS, curta) e 'card' (markdown completo na tela)."""
+    return {"fala": fala, "card": card}
 
 
 def _abrir(f: Path) -> None:
@@ -138,8 +148,8 @@ def _abrir(f: Path) -> None:
         pass
 
 
-def _falar(abertura: str, achados: list[dict], relatorio: Path | None = None) -> str:
-    """Fala curta: quantos pontos e os 3 mais graves. O resto vai no relatorio."""
+def _falar(abertura: str, achados: list[dict], na_tela: bool = True) -> str:
+    """Fala curta: quantos pontos e os 3 mais graves. O relatório completo vai no card da tela."""
     graves = [a for a in sorted(achados, key=lambda a: _PESO[a["nivel"]]) if a["nivel"] != OK]
     if not graves:
         texto = f"{abertura}: tudo certo, senhor."
@@ -147,9 +157,9 @@ def _falar(abertura: str, achados: list[dict], relatorio: Path | None = None) ->
         n = len(graves)
         texto = f"{abertura}: {n} ponto{'s' if n > 1 else ''} de atenção. " + " ".join(
             f"{a['nivel'].capitalize()}: {a['titulo']}." for a in graves[:3])
-    if relatorio:
-        texto += (" Os detalhes e os comandos para corrigir estão no relatório que abri." if graves
-                  else " O relatório completo está aberto.")
+    if na_tela:
+        texto += (" Os detalhes e como corrigir estão no card na tela, senhor." if graves
+                  else " O relatório completo está no card na tela.")
     return texto
 
 
@@ -601,16 +611,16 @@ def executar(i: dict) -> str:
     try:
         if it == "ti_auditoria":
             achados, _ = auditoria()
-            f = _relatorio("auditoria", "Auditoria de segurança do PC", achados)
-            _abrir(f)
-            return _falar("Verifiquei a segurança do PC", achados, f)
+            card = _montar_relatorio("Auditoria de segurança do PC", achados)
+            _relatorio("auditoria", "Auditoria de segurança do PC", achados)
+            return _resp(_falar("Verifiquei a segurança do PC", achados), card)
         if it == "ti_saude":
             achados = saude()
             graves = [a for a in achados if a["nivel"] != OK]
-            f = _relatorio("saude", "Saúde do sistema", achados) if graves else None
-            if f:
-                _abrir(f)
-            return _falar("Verifiquei o sistema", achados, f)
+            card = _montar_relatorio("Saúde do sistema", achados)
+            if graves:
+                _relatorio("saude", "Saúde do sistema", achados)
+            return _resp(_falar("Verifiquei o sistema", achados), card)
         if it == "ti_specs":
             from services.hardware import especificacoes, resumo_falado
             specs = especificacoes()
@@ -627,9 +637,9 @@ def executar(i: dict) -> str:
             m = specs.get("memoria", {})
             if m.get("total_gb"):
                 achados.append(_achado(OK, f"Memória {m['total_gb']:.0f} GB", f"{m.get('percent','?')}% em uso"))
-            f = _relatorio("specs", "Especificações do PC", achados)
-            _abrir(f)
-            return resumo_falado(specs)
+            card = _montar_relatorio("Especificações do PC", achados)
+            _relatorio("specs", "Especificações do PC", achados)
+            return _resp(resumo_falado(specs) + " Os detalhes estão no card na tela, senhor.", card)
         if it == "ti_rede":
             aparelhos, info = aparelhos_da_rede()
             if not aparelhos:
@@ -643,17 +653,18 @@ def executar(i: dict) -> str:
                       + ("  ← este PC" if a["este_pc"] else "") + ("  ← roteador" if a["roteador"] else "")
                       + ("  ← NOVO" if a["novo"] else "") for a in aparelhos]
             achados = [_achado(MEDIO if novos else OK, f"{len(aparelhos)} aparelhos na rede {info['rede']}", "\n".join(linhas))]
-            f = _relatorio("rede", "Aparelhos na rede de casa", achados)
-            _abrir(f)
+            card = _montar_relatorio("Aparelhos na rede de casa", achados)
+            _relatorio("rede", "Aparelhos na rede de casa", achados)
             texto = f"Há {len(aparelhos)} aparelhos na rede de casa, senhor, contando este PC e o roteador."
             if info.get("primeira_vez"):
                 texto += " Guardei a lista; da próxima vez aviso se aparecer algum novo."
             elif novos:
                 texto += (f" Atenção: {len(novos)} aparelho{'s' if len(novos) > 1 else ''} novo{'s' if len(novos) > 1 else ''} "
-                          "desde a última verificação. Estão marcados no relatório.")
+                          "desde a última verificação. Estão marcados na tela.")
             else:
                 texto += " Nenhum aparelho novo desde a última verificação."
-            return texto
+            texto += " A lista completa está no card na tela, senhor."
+            return _resp(texto, card)
         if it == "ti_portas":
             abertas, info = varrer_portas(i.get("alvo") or "localhost")
             if info.get("erro") == "fora":
@@ -672,9 +683,9 @@ def executar(i: dict) -> str:
             return texto
         if it == "ti_site":
             achados = verificar_site(i["alvo"])
-            f = _relatorio("site", f"Segurança do site {i['alvo']}", achados)
-            _abrir(f)
-            return _falar(f"Verifiquei o site {i['alvo']}", achados, f)
+            card = _montar_relatorio(f"Segurança do site {i['alvo']}", achados)
+            _relatorio("site", f"Segurança do site {i['alvo']}", achados)
+            return _resp(_falar(f"Verifiquei o site {i['alvo']}", achados), card)
     except Exception as e:
         log.exception("[TI] %s falhou", it)
         return f"Tive um problema na verificação, senhor: {str(e)[:80]}."
