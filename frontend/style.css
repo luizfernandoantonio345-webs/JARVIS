@@ -25,7 +25,7 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:var
 .dsc{font-size:clamp(10px,0.81vw,11.5px);color:rgba(0,229,255,0.25);line-height:1.4;display:block;text-align:center;animation:dsf linear infinite}
 @keyframes dsf{0%{opacity:0;transform:translateY(-12px)}8%{opacity:1}92%{opacity:1}100%{opacity:0;transform:translateY(12px)}}
 #lbl{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;z-index:20;pointer-events:none;white-space:nowrap;}
-#jt{font-size:clamp(28px,6.2vw,54px);font-weight:900;letter-spacing:clamp(12px,2vw,22px);color:#fff;font-family:var(--f);line-height:1;text-shadow:0 0 8px rgba(0,229,255,1),0 0 25px rgba(0,229,255,0.85),0 0 60px rgba(0,229,255,0.45),0 0 120px rgba(0,229,255,0.2);animation:jtflicker 13s ease-in-out infinite;}
+#jt{--ls:clamp(12px,2vw,22px);font-size:clamp(28px,6.2vw,54px);font-weight:900;letter-spacing:var(--ls);padding-left:var(--ls);color:#fff;font-family:var(--f);line-height:1;text-shadow:0 0 8px rgba(0,229,255,1),0 0 25px rgba(0,229,255,0.85),0 0 60px rgba(0,229,255,0.45),0 0 120px rgba(0,229,255,0.2);animation:jtflicker 13s ease-in-out infinite;}
 @keyframes jtflicker{0%,88%,100%{opacity:1}89%{opacity:0.7;text-shadow:0 0 3px rgba(0,229,255,0.5)}89.5%{opacity:1}93%{opacity:0.85}93.5%{opacity:1}}
 #jsub{font-size:clamp(11px,1.12vw,12.5px);letter-spacing:clamp(4px,0.85vw,9px);color:rgba(0,229,255,0.38);margin-top:8px;text-transform:uppercase;transition:opacity 0.5s;}
 #jver{font-size:clamp(10px,0.85vw,11.5px);letter-spacing:3px;color:rgba(0,229,255,0.14);margin-top:3px}
@@ -132,7 +132,7 @@ body.alert #jt{text-shadow:0 0 8px rgba(255,42,74,0.9),0 0 25px rgba(255,42,74,0
   #respanel{width:92vw;max-height:28vh;bottom:clamp(130px,19vh,160px)}
   #stbar{font-size:clamp(10px,4.34vw,11px);letter-spacing:1px}
   #stbar .seg{padding:0 8px}
-  #jt{letter-spacing:clamp(6px,4vw,16px)}
+  #jt{--ls:clamp(6px,4vw,16px)}
   #pttBtn{width:44px;height:44px;font-size:20px;bottom:10px;right:10px}
   #settingsBtn{bottom:10px;left:10px}
   #quickBar{display:none}
