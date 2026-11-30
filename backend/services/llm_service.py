@@ -181,9 +181,10 @@ def _call_ollama(messages: list[dict], timeout: int | None = None) -> str:
     for attempt in range(max_attempts):
         try:
             client = get_ai_client()
+            from core.resposta_guard import sanitizar
             if timeout is not None and hasattr(client, "call"):
-                return client.call(messages, timeout=timeout)
-            return client.call(messages)
+                return sanitizar(client.call(messages, timeout=timeout))
+            return sanitizar(client.call(messages))
         except Exception as exc:
             err_str = str(exc).lower()
             # Do not retry on model-not-found or auth errors

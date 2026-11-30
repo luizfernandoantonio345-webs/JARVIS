@@ -213,7 +213,8 @@ def process_message_stream(
             yield {"type": "error", "detail": str(e)}
             return
 
-        response = "".join(full_response_parts)
+        from core.resposta_guard import sanitizar
+        response = sanitizar("".join(full_response_parts))
         _persist_response(session_id, message, response, action="chat_fast")
         yield {"type": "done", "action": "chat_fast", "task_id": None}
         return
