@@ -240,12 +240,15 @@ async def weather(timeout: float) -> list[dict]:
     return out
 
 
-async def weather_at(timeout: float, lat: float, lon: float) -> dict:
-    """Tempo atual + 3 dias num ponto (usado tambem pelo widget de clima)."""
-    data = await http.request("GET", "https://api.open-meteo.com/v1/forecast", timeout=timeout, params={
+async def weather_at(timeout: float, lat: float, lon: float, hourly: bool = False) -> dict:
+    """Tempo atual + 3 dias num ponto; hourly=True inclui as proximas 24 h (widget de clima)."""
+    params = {
         "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 3,
         "current": "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m,is_day",
-        "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code"})
+        "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code"}
+    if hourly:
+        params["hourly"] = "temperature_2m,precipitation_probability"
+    data = await http.request("GET", "https://api.open-meteo.com/v1/forecast", timeout=timeout, params=params)
     cur, daily = data.get("current") or {}, data.get("daily") or {}
     days = []
     for i, d in enumerate(daily.get("time") or []):
@@ -257,7 +260,18 @@ async def weather_at(timeout: float, lat: float, lon: float) -> dict:
     return {"temperatura_c": cur.get("temperature_2m"), "sensacao_c": cur.get("apparent_temperature"),
             "condicao": describe_code(cur.get("weather_code")), "codigo": cur.get("weather_code"),
             "dia": bool(cur.get("is_day", 1)), "vento_kmh": cur.get("wind_speed_10m"),
-            "umidade": cur.get("relative_humidity_2m"), "dias": days, "fuso": data.get("timezone")}
+            "umidade": cur.get("relative_humidity_2m"), "dias": days, "fuso": data.get("timezone"),
+            "horas": _next_hours(data.get("hourly") or {}, cur.get("time"))}
+
+
+def _next_hours(h: dict, now: str | None, n: int = 24) -> list[dict]:
+    times = h.get("time") or []
+    if not times:
+        return []
+    start = next((i for i, t in enumerate(times) if now and t >= now[:13]), 0)
+    temps, rain = h.get("temperature_2m") or [], h.get("precipitation_probability") or []
+    return [{"hora": times[i][11:16], "temp": temps[i] if i < len(temps) else None,
+             "chuva_pct": rain[i] if i < len(rain) else None} for i in range(start, min(start + n, len(times)))]
 
 
 # ── radios: Radio Browser ────────────────────────────────────────────────────
