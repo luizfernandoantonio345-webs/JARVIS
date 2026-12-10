@@ -328,6 +328,37 @@ def _compact(messages: list[dict], goal: str) -> list[dict]:
 
 # ── Laço principal ────────────────────────────────────────────────────────────
 
+def _com_barramento(on_event: Callable[[str, dict], None] | None,
+                    goal: str) -> Callable[[str, dict], None]:
+    """
+    Repassa cada evento do laço ao barramento (core.event_bus), além de chamar
+    o on_event de quem pediu. É assim que o escritório 3D da v6 vê o agente
+    trabalhando. O barramento nunca derruba a tarefa.
+    """
+    try:
+        from .event_bus import get_event_bus
+        bus = get_event_bus()
+    except Exception:
+        bus = None
+
+    def emit(tipo: str, dados: dict) -> None:
+        # "start" é só do barramento: quem chamou nunca recebeu esse tipo.
+        if on_event is not None and tipo != "start":
+            on_event(tipo, dados)
+        if bus is None:
+            return
+        try:
+            resumo = {k: (v[:300] if isinstance(v, str) else v)
+                      for k, v in (dados or {}).items()
+                      if isinstance(v, (str, int, float, bool)) or v is None}
+            bus.emit_threadsafe("agent.activity", {
+                "agent": "jarvis", "kind": tipo, "goal": goal[:200], "data": resumo})
+        except Exception:
+            pass
+
+    return emit
+
+
 def run_agent(
     goal: str,
     *,
@@ -375,7 +406,8 @@ def run_agent(
     messages.append({"role": "user", "content": goal})
 
     result = AgentResult(stopped_reason="completed")
-    emit = on_event or (lambda *_: None)
+    emit = _com_barramento(on_event, goal)
+    emit("start", {"goal": goal[:200]})
 
     detector = esc.DetectorDeImpasse()
     rastreador = vfy.RastreadorDeVerificacao()

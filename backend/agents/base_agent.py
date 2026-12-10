@@ -30,6 +30,16 @@ class AgentResult:
     metadata: dict = field(default_factory=dict)  # arbitrary extra info per agent
 
 
+def _avisar_barramento(agent: str, kind: str, task: str) -> None:
+    """Atividade do agente no barramento (escritorio 3D da v6). Nunca falha."""
+    try:
+        from core.event_bus import get_event_bus
+        get_event_bus().emit_threadsafe(
+            "agent.activity", {"agent": agent, "kind": kind, "goal": task[:200], "data": {}})
+    except Exception:
+        pass
+
+
 class BaseAgent:
     """
     Abstract base for all specialized agents.
@@ -71,11 +81,17 @@ class BaseAgent:
         messages = self._build_messages(message, history)
         self._log.info("[%s] run — %d chars", self.ROLE, len(message))
 
-        response = call_llm(
-            messages,
-            force_local=force_local,
-            force_api=force_api,
-        )
+        _avisar_barramento(self.ROLE, "start", message)
+        try:
+            response = call_llm(
+                messages,
+                force_local=force_local,
+                force_api=force_api,
+            )
+        except Exception:
+            _avisar_barramento(self.ROLE, "error", message)
+            raise
+        _avisar_barramento(self.ROLE, "done", message)
 
         return AgentResult(
             agent=self.ROLE,
