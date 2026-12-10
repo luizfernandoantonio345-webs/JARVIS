@@ -32,6 +32,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "style-src 'self' 'unsafe-inline'; "  # Allow inline CSS
             "img-src 'self' data:; "
             "font-src 'self'; "
+            # data:: audio silencioso que mantem a MediaSession (botao do headset)
+            "media-src 'self' data: blob:; "
             "connect-src 'self' ws: wss:; "  # Allow WebSocket
             "frame-ancestors 'none'; "
             "base-uri 'self'; "
