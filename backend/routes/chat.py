@@ -300,6 +300,14 @@ def chat_stream(request: ChatRequest):
             yield f"data: {json.dumps({'type': 'turbo', 'tier': 'instant', 'response': dono})}\n\n"
             yield f"data: {json.dumps({'type': 'done', 'action': 'turbo', 'tier': 'instant'})}\n\n"
             return
+        # v6: comando de frase exata (paginas, timers, globo...). Antes dos
+        # comandos de PC, que leriam "abrir o globo" como abrir um aplicativo.
+        # None (flags desligadas ou frase que nao e da v6) segue igual.
+        v6 = _comando_v6(request.message)
+        if v6 is not None:
+            yield f'data: {json.dumps({"type": "turbo", "tier": "v6", "response": v6})}\n\n'
+            yield f'data: {json.dumps({"type": "done", "action": "v6", "tier": "v6"})}\n\n'
+            return
         # Comandos de PC (hora, musica, apps, volume) e respostas instantaneas:
         # a interface usa esta rota, mas so a /chat consultava os atalhos, e
         # "que horas sao" caia no modelo, que recusava.
@@ -316,13 +324,6 @@ def chat_stream(request: ChatRequest):
             yield f"data: {json.dumps({'type': 'done', 'action': 'turbo', 'tier': 'instant'})}\n\n"
             return
         try:
-            # v6: comando de frase exata; None (flags desligadas) segue igual
-            v6 = _comando_v6(request.message)
-            if v6 is not None:
-                yield f'data: {json.dumps({"type": "turbo", "tier": "v6", "response": v6})}\n\n'
-                yield f'data: {json.dumps({"type": "done", "action": "v6", "tier": "v6"})}\n\n'
-                return
-
             classifier = get_intent_classifier()
             tier = classifier.classify(enriched_message)
             record_cache_hit(f"classifier_{tier}")

@@ -211,3 +211,30 @@ def test_ws_v6_exige_token_quando_ha_api_key(client, monkeypatch):
     with client.websocket_connect("/ws/v6?token=segredo") as ws:
         ws.send_text('{"op": "ping"}')
         assert ws.receive_json()["type"] == "pong"
+
+
+# ── ordem nos pontos de entrada (v6 antes dos comandos de PC) ────────────────
+
+def test_v6_vem_antes_do_command_agent(flags, monkeypatch):
+    """O command_agent lia 'abrir o globo' como abrir um aplicativo."""
+    import json as _json
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    import globe.voice  # noqa: F401  registra os comandos do globo
+    from routes import chat as rchat
+    flags("globe")
+    chamado = []
+    monkeypatch.setattr(rchat, "try_command", lambda *a, **k: chamado.append(a) or "abri o app")
+    app = FastAPI()
+    app.include_router(rchat.router, prefix="/chat")
+    r = TestClient(app).post("/chat/stream", json={"message": "abrir o globo", "session_id": "t"})
+    evs = [_json.loads(x[6:]) for x in r.text.split("\n\n") if x.startswith("data: ")]
+    assert evs[0]["tier"] == "v6" and chamado == []
+
+
+def test_lembretes_ficam_com_o_jarvis(flags):
+    """Os lembretes do command_agent mandam push e entram no bom dia."""
+    import productivity.voice  # noqa: F401
+    flags("productivity")
+    assert commands.interceptar("me lembra de pagar o boleto as 15h").comando == "lembrete_as"
+    assert commands.tentar("me lembra de pagar o boleto as 15h") is None

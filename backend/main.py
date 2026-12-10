@@ -506,7 +506,7 @@ async def _executar_comando_voz(cmd: str):
     from routes.jarvis_tts import sintetizar_wav
     if _STOP_FALA.match(cmd):
         return
-    resposta = await asyncio.to_thread(try_command, cmd, 'voz_local')
+    resposta = await _comando_v6(cmd) or await asyncio.to_thread(try_command, cmd, 'voz_local')
     if not resposta:
         from services.chat_service import process_message
         resposta = await asyncio.to_thread(process_message, cmd, 'voz_local')

@@ -206,14 +206,21 @@ def entregar(resposta: Resposta) -> None:
             log.debug("[V6-CMD] ui nao entregue: %s", exc)
 
 
+# Comandos que os pontos de entrada deixam para o entendedor do JARVIS
+# (services.command_agent): os lembretes de la mandam push para o celular e
+# entram na rotina de bom dia. Pela pagina de Lembretes a v6 continua igual.
+CEDIDOS = frozenset({"lembrete_em", "lembrete_as"})
+
+
 def tentar(texto: str) -> str | None:
     """
-    Atalho para os pontos de entrada da v5: intercepta, entrega a UI e
-    devolve o texto da resposta (ou None para seguir o fluxo normal).
-    Sincrono; em codigo assincrono, chame com asyncio.to_thread.
+    Atalho para os pontos de entrada: intercepta, entrega a UI e devolve o
+    texto da resposta (ou None para seguir o fluxo normal). Roda ANTES do
+    command_agent: as frases da v6 sao exatas, e la "abrir o globo" virava
+    "abrir aplicativo globo". Sincrono; em codigo assincrono use asyncio.to_thread.
     """
     r = interceptar(texto)
-    if r is None:
+    if r is None or r.comando in CEDIDOS:
         return None
     entregar(r)
     return r.texto
