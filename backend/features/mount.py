@@ -15,7 +15,8 @@ import importlib
 import logging
 from typing import Awaitable, Callable
 
-from fastapi import APIRouter, FastAPI, WebSocket
+from fastapi import APIRouter, FastAPI, HTTPException, WebSocket
+from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
@@ -63,6 +64,34 @@ async def ws_v6(ws: WebSocket) -> None:
         await ws.close(code=1008, reason=reason)
         return
     await hub.serve(ws)
+
+
+# Busca global e execucao de comandos: so existem com alguma flag ligada.
+shell_router = APIRouter(prefix="/api/commands", tags=["v6"])
+
+
+class _RunCommand(BaseModel):
+    texto: str = Field(..., min_length=1, max_length=300)
+
+
+@shell_router.get("")
+async def list_commands() -> dict:
+    from .commands import registrados
+    return {"comandos": [
+        {"nome": c.nome, "flag": c.flag, "exemplos": c.exemplos}
+        for c in registrados() if enabled(c.flag)
+    ]}
+
+
+@shell_router.post("/run")
+async def run_command(body: _RunCommand) -> dict:
+    """Roda uma frase como comando da v6 (botao da busca global)."""
+    from .commands import entregar, interceptar
+    r = await asyncio.to_thread(interceptar, body.texto)
+    if r is None:
+        raise HTTPException(404, "Nao e um comando da v6")
+    entregar(r)
+    return {"texto": r.texto, "comando": r.comando, "ui": r.ui}
 
 
 class _CspExtender(BaseHTTPMiddleware):
@@ -116,6 +145,7 @@ def mount(app: FastAPI) -> None:
         return
 
     app.add_middleware(_CspExtender)
+    app.include_router(shell_router)
     log.info("[V6] features ligadas: %s", ", ".join(active))
 
     mods = []
