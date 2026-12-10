@@ -315,6 +315,12 @@ class TestAutonomy:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestMemoryAPI:
+    def test_consolidate_is_explicitly_not_implemented(self, client):
+        # Antes respondia 500 com NameError (MemoryLifecycle nunca existiu).
+        r = client.post("/memory/consolidate")
+        assert r.status_code == 501
+        assert "nao implementada" in r.json().get("detail", r.text)
+
     def test_search_empty(self, client):
         r = client.get("/memory/search?q=")
         assert r.status_code in (200, 400, 422)

@@ -64,9 +64,14 @@ async def memory_stats():
     return await SemanticMemory().stats()
 
 
-@router.post("/consolidate")
+@router.post("/consolidate", status_code=501)
 async def consolidate_memory():
-    return await MemoryLifecycle().consolidate()
+    # A classe MemoryLifecycle que este endpoint chamava nunca existiu no
+    # projeto: a rota respondia 500 (NameError). Fica explicito ate existir.
+    raise HTTPException(
+        status_code=501,
+        detail="Consolidacao de memoria ainda nao implementada.",
+    )
 
 
 @router.get("/{session_id}")
