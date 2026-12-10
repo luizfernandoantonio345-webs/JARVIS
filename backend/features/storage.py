@@ -74,7 +74,9 @@ def execute(sql: str, params: tuple | dict = ()) -> int:
     """Executa e devolve lastrowid (INSERT) ou rowcount (UPDATE/DELETE)."""
     with connect() as c:
         cur = c.execute(sql, params)
-        return cur.lastrowid if sql.lstrip().upper().startswith("INSERT") else cur.rowcount
+        if sql.lstrip().upper().startswith("INSERT"):
+            return cur.lastrowid or 0
+        return cur.rowcount
 
 
 def reset_for_tests() -> None:

@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import logging
+from types import ModuleType
 from typing import Awaitable, Callable
 
 from fastapi import APIRouter, FastAPI, HTTPException, WebSocket
@@ -110,21 +111,21 @@ class _CspExtender(BaseHTTPMiddleware):
         if not extras:
             return response
         parts = [p.strip() for p in csp.split(";") if p.strip()]
-        for directive, sources in extras.items():
+        for directive, srcs in extras.items():
             for i, p in enumerate(parts):
                 if p.split()[0] == directive:
-                    parts[i] = f"{p} {' '.join(sources)}"
+                    parts[i] = f"{p} {' '.join(srcs)}"
                     break
             else:
-                parts.append(f"{directive} {' '.join(sources)}")
+                parts.append(f"{directive} {' '.join(srcs)}")
         response.headers["Content-Security-Policy"] = "; ".join(parts)
         return response
 
 
-_loaded: dict[str, object] = {}
+_loaded: dict[str, ModuleType] = {}
 
 
-def _import(name: str) -> object | None:
+def _import(name: str) -> ModuleType | None:
     if name in _loaded:
         return _loaded[name]
     try:
@@ -148,7 +149,7 @@ def mount(app: FastAPI) -> None:
     app.include_router(shell_router)
     log.info("[V6] features ligadas: %s", ", ".join(active))
 
-    mods = []
+    mods: list[ModuleType] = []
     for flag in active:
         for name in MODULES.get(flag, []):
             mod = _import(name)
