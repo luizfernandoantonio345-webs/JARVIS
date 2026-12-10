@@ -353,6 +353,14 @@ def _mount_routers():
 # Registrar todas as rotas imediatamente ao importar o módulo
 _mount_routers()
 
+# v6: recursos atrás de feature flags. Com todas desligadas só existem
+# GET /api/features e o WS /ws/v6 (vazio): o app se comporta como a v5.
+try:
+    from features.mount import mount as _mount_v6
+    _mount_v6(app)
+except Exception as _v6e:
+    log.error('[V6] recursos não montados: %s', _v6e)
+
 # ── Lifecycle ──────────────────────────────────────────────────────────────────
 @app.on_event('startup')
 async def startup():
@@ -590,6 +598,28 @@ async def _check_model_health():
 
 
 # ── WebSocket endpoint ─────────────────────────────────────────────────────────
+def _controle_ws(data: str) -> str | None:
+    """
+    'ping' ou 'pong' se a mensagem for heartbeat, None se for conteúdo.
+
+    O app.js manda o heartbeat como JSON ({"type":"ping"}) e responde ao ping
+    do servidor com {"type":"pong"}; só '__ping__' era reconhecido, então
+    cada heartbeat virava uma pergunta ao LLM, a cada 20-30 s.
+    """
+    t = data.strip()
+    if t == '__ping__':
+        return 'ping'
+    if t.startswith('{') and len(t) < 200:
+        try:
+            import json
+            tipo = json.loads(t).get('type')
+        except (ValueError, AttributeError):
+            return None
+        if tipo in ('ping', 'pong'):
+            return tipo
+    return None
+
+
 @app.websocket('/ws/jarvis')
 async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
     # ── WS Guard: validar IP e origem ─────────────────────────────────────────
@@ -646,8 +676,11 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
 
             if not data.strip():
                 continue
-            if data.strip() == '__ping__':
+            controle = _controle_ws(data)
+            if controle == 'ping':
                 await ws.send_json({'type': 'pong'})
+                continue
+            if controle == 'pong':
                 continue
             # O frontend manda heartbeat como JSON ({"type":"ping"} a cada 30s e
             # {"type":"pong"} em resposta ao nosso ping). Sem isto, cada um virava
@@ -687,6 +720,15 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
 
             log.info('[WS] Input (%s): %s', session_id, data[:60])
             await ws.send_json(thinking_msg('Processing...'))
+
+            # v6: comandos de frase exata (rotinas, timers, globo...). Com as
+            # flags desligadas devolve None e nada aqui muda.
+            v6 = await _comando_v6(data)
+            if v6 is not None:
+                await ws.send_json({'type': 'token', 'content': v6})
+                await ws.send_json({'type': 'done', 'action': 'v6', 'full_response': v6[:300]})
+                asyncio.create_task(_speak_bg(v6))
+                continue
 
             # Comandos de PC (musica, midia, volume, apps, hora) pelo mesmo
             # entendimento da caixa de texto: antes este caminho usava um agente
@@ -840,7 +882,7 @@ async def _rodar_agente(ws, objetivo: str, session_id: str, ponte_ativa: dict):
     async def _ouvir_durante_a_tarefa():
         while True:
             texto = await ws.receive_text()
-            if not texto.strip() or texto.strip() == '__ping__':
+            if not texto.strip() or _controle_ws(texto):
                 continue
             resposta = ler_resposta_confirmacao(texto)
             if resposta is not None:
@@ -885,6 +927,19 @@ async def _rodar_agente(ws, objetivo: str, session_id: str, ponte_ativa: dict):
     except Exception:
         pass
     return texto
+
+
+async def _comando_v6(texto: str):
+    """Resposta de um comando da v6 para a frase, ou None (fluxo da v5)."""
+    try:
+        from features import any_enabled
+        if not any_enabled():
+            return None
+        from features.commands import tentar
+        return await asyncio.to_thread(tentar, texto)
+    except Exception as exc:
+        log.debug('[V6] interceptador indisponivel: %s', exc)
+        return None
 
 
 async def _speak_bg(text: str):

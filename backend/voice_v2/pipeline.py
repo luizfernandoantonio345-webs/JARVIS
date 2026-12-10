@@ -1,4 +1,5 @@
 """Voice pipeline: audio bytes → STT → LLM → TTS."""
+import asyncio
 import logging
 import os
 import uuid
@@ -54,9 +55,19 @@ async def process_audio_pipeline(
 
     log.info("[PIPELINE] Transcrito: %s", transcript[:80])
 
-    # 2. Comando de PC (mesmo entendimento da interface) ou LLM via orchestrator
-    from services.command_agent import try_command
-    response_text = await asyncio.to_thread(try_command, transcript, session_id)
+    # 2. Comando de frase exata da v6 (se ligada), comando de PC (mesmo
+    #    entendimento da interface) ou LLM via orchestrator
+    response_text = None
+    try:
+        from features import any_enabled
+        if any_enabled():
+            from features.commands import tentar
+            response_text = await asyncio.to_thread(tentar, transcript)
+    except Exception:
+        response_text = None
+    if not response_text:
+        from services.command_agent import try_command
+        response_text = await asyncio.to_thread(try_command, transcript, session_id)
     try:
         if not response_text:
             from agents.master_orchestrator import get_orchestrator

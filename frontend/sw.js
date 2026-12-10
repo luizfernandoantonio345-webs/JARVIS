@@ -8,7 +8,7 @@
  * - WebSocket: ignorado pelo SW.
  */
 
-const CACHE_NAME = 'jarvis-v11';
+const CACHE_NAME = 'jarvis-v12';
 const OFFLINE_URL = '/';
 
 const PRECACHE_ASSETS = ['/', '/manifest.json'];
@@ -17,6 +17,7 @@ const API_PREFIXES = [
   '/health', '/status', '/chat', '/voice', '/agents', '/tts-iron',
   '/investigate', '/analyze', '/architect', '/generate',
   '/tasks', '/memory', '/metrics', '/network', '/security', '/ws', '/push',
+  '/api',  // v6 (tarefas, PC, globo, conexoes...): dado vivo, nunca do cache
 ];
 
 self.addEventListener('install', (event) => {

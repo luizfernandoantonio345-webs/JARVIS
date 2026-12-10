@@ -180,6 +180,13 @@ class MultiAgentOrchestrator:
         log.info("orchestrator", msg=msg)
         if self.on_event:
             self.on_event(msg)
+        try:  # atividade no barramento (escritorio 3D da v6); nunca falha
+            from core.event_bus import get_event_bus
+            get_event_bus().emit_threadsafe(
+                "agent.activity",
+                {"agent": "orchestrator", "kind": "progress", "goal": str(msg)[:200], "data": {}})
+        except Exception:
+            pass
 
     async def run(self, goal: str) -> FinalResult:
         """

@@ -67,6 +67,19 @@ TEST_DEVICE = "test_device"
 
 
 # ── Fixtures de banco de dados temporário ────────────────────────────────────
+@pytest.fixture(autouse=True)
+def _ws_throttle_limpo():
+    """O ws_guard limita 10 conexoes WS por minuto por IP, e todo TestClient
+    usa o mesmo IP: com testes de /ws/jarvis e /ws/v6 na mesma suite, os
+    ultimos eram recusados pelo throttle (passavam isolados, falhavam juntos)."""
+    try:
+        from middleware import ws_guard
+        ws_guard._ws_conn_times.clear()
+    except Exception:
+        pass
+    yield
+
+
 @pytest.fixture
 def tmp_db(tmp_path):
     """Banco SQLite temporário para testes de auth."""

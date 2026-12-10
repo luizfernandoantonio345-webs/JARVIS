@@ -32,7 +32,7 @@ except ImportError:
     from pydantic import BaseModel as BaseSettings  # type: ignore
     _USE_PYDANTIC = False
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 
 
 class JarvisConfig(BaseSettings):
@@ -135,6 +135,16 @@ class JarvisConfig(BaseSettings):
 
     # RAM override (auto-detected if not set)
     total_ram_gb: float = Field(default=0.0)           # 0 = auto-detect; set via JARVIS_TOTAL_RAM_GB
+
+    # ── v6: feature flags (todas desligadas = app identico a v5) ────────────
+    # Aceitam FEATURE_X (nome curto) ou JARVIS_FEATURE_X (padrao do projeto).
+    feature_orb:          bool = Field(default=False, validation_alias=AliasChoices("FEATURE_ORB", "JARVIS_FEATURE_ORB"))
+    feature_productivity: bool = Field(default=False, validation_alias=AliasChoices("FEATURE_PRODUCTIVITY", "JARVIS_FEATURE_PRODUCTIVITY"))
+    feature_pc_health:    bool = Field(default=False, validation_alias=AliasChoices("FEATURE_PC_HEALTH", "JARVIS_FEATURE_PC_HEALTH"))
+    feature_globe:        bool = Field(default=False, validation_alias=AliasChoices("FEATURE_GLOBE", "JARVIS_FEATURE_GLOBE"))
+    feature_office3d:     bool = Field(default=False, validation_alias=AliasChoices("FEATURE_OFFICE3D", "JARVIS_FEATURE_OFFICE3D"))
+    feature_connectors:   bool = Field(default=False, validation_alias=AliasChoices("FEATURE_CONNECTORS", "JARVIS_FEATURE_CONNECTORS"))
+    feature_actions:      bool = Field(default=False, validation_alias=AliasChoices("FEATURE_ACTIONS", "JARVIS_FEATURE_ACTIONS"))
 
 
 if _USE_PYDANTIC:

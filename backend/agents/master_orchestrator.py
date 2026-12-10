@@ -4,6 +4,7 @@ Cada agente agora chama o módulo de action correspondente em vez de código inl
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import webbrowser
@@ -233,7 +234,9 @@ class MasterOrchestrator:
         session_id: str,
         on_token: Callable = None,
     ) -> str:
-        agent = self.route(message)
+        # route() pode consultar o modelo local (até 20 s). Síncrono aqui, ele
+        # parava o event loop inteiro: arquivos, API e WebSocket congelavam.
+        agent = await asyncio.to_thread(self.route, message)
         log.info("[ORCH] %s → %s | %.60s", session_id, agent, message)
 
         handlers = {
