@@ -238,3 +238,15 @@ def test_lembretes_ficam_com_o_jarvis(flags):
     flags("productivity")
     assert commands.interceptar("me lembra de pagar o boleto as 15h").comando == "lembrete_as"
     assert commands.tentar("me lembra de pagar o boleto as 15h") is None
+
+
+def test_ws_v6_aceita_a_origem_da_propria_pagina(client):
+    """O navegador manda Origin = http://<host>: sem passar o Host ao guard
+    toda conexao era recusada (403) e nenhuma pagina abria por voz."""
+    with client.websocket_connect("/ws/v6", headers={"origin": "http://testserver"}) as ws:
+        ws.send_json({"op": "ping"})
+        assert ws.receive_json()["type"] == "pong"
+    from starlette.websockets import WebSocketDisconnect
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect("/ws/v6", headers={"origin": "http://site-malicioso.com"}) as ws:
+            ws.receive_json()

@@ -33,11 +33,13 @@ def ws_authorized(ws: WebSocket) -> tuple[bool, str]:
     ip = ws.client.host if ws.client else "unknown"
     try:
         from middleware.ws_guard import check_ws_allowed
-        ok, reason = check_ws_allowed(ip, ws.headers.get("origin"))
-        if not ok:
-            return False, reason
-    except Exception:
-        pass  # mesmo comportamento fail-open do /ws/jarvis
+        # o Host e obrigatorio: a origem da propria pagina e comparada com ele
+        # (sem ele toda conexao do navegador era recusada com 403)
+        ok, reason = check_ws_allowed(ip, ws.headers.get("origin"), ws.headers.get("host"))
+    except Exception as exc:
+        ok, reason = False, f"guard indisponivel: {exc}"  # fail-closed, como o /ws/jarvis
+    if not ok:
+        return False, reason
 
     token = ws.query_params.get("auth") or ws.query_params.get("token") or ""
 
