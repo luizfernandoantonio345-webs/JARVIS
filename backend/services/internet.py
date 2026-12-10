@@ -39,7 +39,10 @@ MAX_BYTES = 2_000_000
 CACHE_TTL_S = 600
 USER_AGENT = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
               "Chrome/131.0 Safari/537.36")
-PROVEDORES = ("bing", "yahoo")
+# Grupos do ddgs tentados em ordem ate juntar resultados. Os provedores
+# oscilam (medido em 10/12/2026: "bing" saiu da biblioteca; yahoo sozinho as
+# vezes vem vazio; brave sozinho devolve links relativos). Em grupo, ~1,3 s.
+PROVEDORES = ("yahoo,brave", "duckduckgo,startpage,mojeek", "yahoo")
 _cache: dict[str, tuple[float, object]] = {}
 _lock = threading.Lock()
 
@@ -167,7 +170,7 @@ def _via_ddgs(consulta: str, n: int, noticias: bool) -> list[Resultado]:
         except Exception as exc:
             log.info("[INTERNET] noticias falharam: %s", exc)
     for prov in PROVEDORES:
-        if len(out) >= n:
+        if len(out) >= min(n, 4):
             break
         try:
             res = DDGS(timeout=int(TIMEOUT_S)).text(consulta, region="br-pt", max_results=n, backend=prov)

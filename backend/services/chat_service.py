@@ -139,12 +139,33 @@ def _pesquisa_web(message: str):
     pergunta = _raw_query(message)
     yield {"type": "step", "id": "web", "estado": "ativo",
            "texto": f"Pesquisando na internet: {internet.consulta_de(pergunta)}"}
+    # a pesquisa roda numa thread; cada site que comeca a ser lido vira um
+    # passo na tela na hora (o gerador nao pode emitir de dentro do callback)
+    import queue
+    import threading
+    fila: "queue.Queue[str | None]" = queue.Queue()
     lendo: list[str] = []
-    try:
-        p = internet.pesquisar(pergunta, ao_ler=lendo.append)
-    except Exception as exc:
-        log.warning("[INTERNET] pesquisa falhou: %s", exc)
-        p = None
+    out: dict = {}
+
+    def _roda():
+        try:
+            out["p"] = internet.pesquisar(pergunta, ao_ler=fila.put)
+        except Exception as exc:
+            log.warning("[INTERNET] pesquisa falhou: %s", exc)
+        finally:
+            fila.put(None)
+    threading.Thread(target=_roda, name="pesquisa-web", daemon=True).start()
+    while True:
+        try:
+            site = fila.get(timeout=internet.TIMEOUT_S * 3)
+        except queue.Empty:
+            break
+        if site is None:
+            break
+        if site not in lendo:
+            lendo.append(site)
+            yield {"type": "step", "id": f"ler:{site}", "estado": "ativo", "texto": f"Lendo: {site}"}
+    p = out.get("p")
     if not p or not p.contexto:
         yield {"type": "step", "id": "web", "estado": "erro",
                "texto": "Não consegui pesquisar agora (sem resultado ou sem conexão)"}

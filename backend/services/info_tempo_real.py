@@ -168,8 +168,15 @@ def entender(t: str) -> dict | None:
     moedas = [m for m in _MOEDAS if re.search(rf"\b{m}\b", t)]
     if moedas or re.search(r"\bcotac", t):
         return {"intent": "cotacao", "moedas": moedas}
-    m = re.search(r"\b(noticias|noticia|manchetes|novidades|o que (?:esta|ta) acontecendo)\b(?:.*?\b(?:de|sobre|do|da)\s+(\w+))?", t)
+    m = re.search(r"\b(noticias|noticia|manchetes|novidades|o que (?:esta|ta) acontecendo)\b"
+                  r"(?:.*?\b(?:de|sobre|do|da|dos|das)\s+(?:(?:o|a|os|as)\s+)?(\w+))?", t)
     if m:
         tema = (m.group(2) or "").strip()
-        return {"intent": "noticias", "tema": tema if tema in _FEEDS else ""}
+        if tema in ("hoje", "agora", "hj", "ontem", "dia", "semana", "brasil"):
+            tema = ""
+        if tema and tema not in _FEEDS:
+            # assunto especifico ("noticias sobre carros eletricos"): o feed
+            # geral responderia outra coisa; segue para a pesquisa na internet
+            return None
+        return {"intent": "noticias", "tema": tema}
     return None
