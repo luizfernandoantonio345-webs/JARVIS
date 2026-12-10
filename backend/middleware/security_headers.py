@@ -29,7 +29,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             # Allow inline for dashboard + mermaid (diagramas), so o caminho dele no CDN
             "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/mermaid@10/; "
             "style-src 'self' 'unsafe-inline'; "  # Allow inline CSS
-            "img-src 'self' data:; "
+            # https: so para imagens das fontes pesquisadas (cards da resposta);
+            # script/connect continuam so locais
+            "img-src 'self' data: https:; "
             # Audio silencioso (keep-alive do MediaSession) e data: no app.js
             "media-src 'self' data: blob:; "
             "font-src 'self'; "

@@ -355,6 +355,7 @@ function sendMessage(msg){
   if(currentStream){currentStream.abort();currentStream=null;}
   if(window.JarvisTTS)window.JarvisTTS.calar();_ttsStream.reset();
   clearResponse();resPanel.classList.add('show');
+  window.JarvisDetalhes?.novo(msg);
   document.getElementById('stlive').textContent='STATUS: PROCESSANDO...';
   document.getElementById('sbar').classList.add('on');
   document.getElementById('lring').classList.add('on');
@@ -384,19 +385,32 @@ function sendMessage(msg){
           const ev=JSON.parse(line.slice(5).trim());
           if(ev.type==='token'){
             if(!gotFirst){removeThinking();gotFirst=true;}
-            appendResponse(ev.content);_ttsStream.token(ev.content);
+            appendResponse(ev.content);_ttsStream.token(ev.content);window.JarvisDetalhes?.texto(_fullResponseText);
           }else if(ev.type==='turbo'){
             // ev.response = card completo (mostrado na tela); ev.fala = resumo curto (voz).
             // Relatorios (specs, rede, auditoria) mandam os dois: mostra tudo, fala o resumo.
             const _fala=ev.fala||ev.response;
             removeThinking();showResponse(ev.response);setSpeaking(true,3500);
+            // card maior que a fala (relatorio, specs): abre o painel de detalhes
+            window.JarvisDetalhes?.fim(ev.response,{forcar:!!(ev.fala&&ev.fala!==ev.response)});
             addConvEntry('jarvis',ev.response);_falarResposta(_fala,ev.tier==='instant');spoke=true;
             // Pergunta de volta ("Qual musica, senhor?"): ouve a resposta sem
             // precisar de "JARVIS" de novo, como a Alexa.
             if(porVoz&&ev.tier==='instant'&&/\?\s*$/.test(_fala))_ouvirResposta();
             addEvent('ok',`RESP [${ev.tier||'turbo'}]: ${_fala.substring(0,60)}…`);
+          }else if(ev.type==='step'){
+            // passos ao vivo (pesquisando, lendo cada site, escrevendo)
+            window.JarvisDetalhes?.passo(ev);addEvent('info',ev.texto.substring(0,60));
+          }else if(ev.type==='sources'){
+            window.JarvisDetalhes?.fontes(ev);
+          }else if(ev.type==='reset'){
+            // o modelo recusou ("sem internet"), o sistema pesquisou: troca o texto
+            _fullResponseText='';resText.innerHTML='';
+            if(window.JarvisTTS)window.JarvisTTS.calar();_ttsStream.reset();
+            window.JarvisDetalhes?.reset();
           }else if(ev.type==='done'){
             stopElapsed();setSpeaking(true,3500);currentStream=null;
+            if(!spoke)window.JarvisDetalhes?.fim(_fullResponseText);
             // turbo ja registrou e falou a resposta; o done que vem depois nao repete
             if(_fullResponseText&&!spoke){addConvEntry('jarvis',_fullResponseText);_ttsStream.fim();}
             addEvent('ok',`CONCLUÍDO em ${((Date.now()-_reqStart)/1000).toFixed(1)}s`);
@@ -623,7 +637,7 @@ const _ttsStream={
     if(!(limpo&&/[\p{L}\p{N}]/u.test(limpo)&&window.JarvisTTS&&!_ttsMudo()))return;
     if(this.cortou)return;
     if(this.MAX_FRASES_AGORA<99&&(this.frases>=this.MAX_FRASES_AGORA||this.chars+limpo.length>this.MAX_CHARS*1.3)){
-      if(this.frases>0){this.cortou=true;window.JarvisTTS.enfileirar('Os detalhes estão na tela.');return;}
+      if(this.frases>0){this.cortou=true;window.JarvisDetalhes?.abrir();window.JarvisTTS.enfileirar('Os detalhes estão na tela.');return;}
     }
     this.frases++;this.chars+=limpo.length;
     window.JarvisTTS.enfileirar(limpo);
