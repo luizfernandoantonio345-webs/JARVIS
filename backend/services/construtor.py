@@ -494,8 +494,9 @@ def _voltar_para_conversa() -> None:
                 break
             time.sleep(0.5)
         # mesmo num_ctx do chat: outro valor faria o Ollama recarregar de novo
+        from ai.client import LLM_NUM_CTX
         httpx.post(f"{_ollama()}/api/generate", timeout=120, json={
-            "model": _modelo_conversa(), "keep_alive": -1, "options": {"num_ctx": 2048}})
+            "model": _modelo_conversa(), "keep_alive": -1, "options": {"num_ctx": LLM_NUM_CTX}})
     try:
         if os.getenv("JARVIS_NO_DESKTOP") == "1":
             carregar()

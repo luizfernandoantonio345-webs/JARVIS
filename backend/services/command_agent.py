@@ -461,14 +461,15 @@ def _nlu_llm(texto: str) -> dict | None:
         return None
     try:
         import httpx
-        from ai.client import LLM_KEEP_ALIVE
+        from ai.client import LLM_KEEP_ALIVE, LLM_NUM_CTX, _think_flag
         from config import get_config
         cfg = get_config()
         r = httpx.post(f"{cfg.ollama_url}/api/chat", json={
             "model": os.getenv("JARVIS_MODEL") or cfg.model,
             "messages": [{"role": "system", "content": _PROMPT_NLU}, {"role": "user", "content": texto}],
             "format": "json", "stream": False, "keep_alive": LLM_KEEP_ALIVE,
-            "options": {"temperature": 0, "num_predict": 80, "num_ctx": 2048},
+            "options": {"temperature": 0, "num_predict": 80, "num_ctx": LLM_NUM_CTX},
+            **_think_flag(os.getenv("JARVIS_MODEL") or cfg.model),
         }, timeout=8)
         d = json.loads(r.json()["message"]["content"])
     except Exception as e:
@@ -669,12 +670,13 @@ def _corrigir_nome_musica(busca: str) -> str | None:
         return None
     try:
         import httpx
-        from ai.client import LLM_KEEP_ALIVE
+        from ai.client import LLM_KEEP_ALIVE, LLM_NUM_CTX, _think_flag
         from config import get_config
         cfg = get_config()
         r = httpx.post(f"{cfg.ollama_url}/api/chat", json={
             "model": os.getenv("JARVIS_MODEL") or cfg.model, "format": "json", "stream": False,
-            "keep_alive": LLM_KEEP_ALIVE, "options": {"temperature": 0, "num_predict": 40, "num_ctx": 2048},
+            "keep_alive": LLM_KEEP_ALIVE, "options": {"temperature": 0, "num_predict": 40, "num_ctx": LLM_NUM_CTX},
+            **_think_flag(os.getenv("JARVIS_MODEL") or cfg.model),
             "messages": [
                 {"role": "system", "content": (
                     "O texto veio de reconhecimento de voz em português e é o nome de uma música ou artista, "

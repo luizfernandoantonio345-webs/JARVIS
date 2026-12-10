@@ -145,13 +145,13 @@ def _esperar_llm_na_gpu(limite_s: float = 120.0) -> None:
     try:
         import httpx
         from config import get_config
-        from ai.client import LLM_KEEP_ALIVE
+        from ai.client import LLM_KEEP_ALIVE, LLM_NUM_CTX
         cfg = get_config()
         modelo = os.getenv("JARVIS_MODEL") or cfg.model
         httpx.post(f"{cfg.ollama_url}/api/generate",
                    json={"model": modelo, "prompt": "", "keep_alive": LLM_KEEP_ALIVE,
                          # mesmo num_ctx do chat: outro valor faz o Ollama recarregar o modelo
-                         "options": {"num_ctx": 2048}}, timeout=limite_s)
+                         "options": {"num_ctx": LLM_NUM_CTX}}, timeout=limite_s)
         fim = time.time() + limite_s
         while time.time() < fim:
             ps = httpx.get(f"{cfg.ollama_url}/api/ps", timeout=5).json().get("models", [])

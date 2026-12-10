@@ -1,3 +1,4 @@
+import re
 import requests
 import time
 import logging
@@ -22,9 +23,11 @@ _LOCAL_SYSTEM_PROMPT = (
     "Responda em português, seja conciso e direto. "
     "Chame o usuário de 'Senhor'. Máximo 3 frases por resposta. "
     "Seja exato. Responda normalmente perguntas de conhecimento geral, "
-    "história, ciência e tecnologia. Você não tem internet: só para o que muda "
-    "com o tempo (cotação, clima, notícias, placares, preços) diga que não tem "
-    "essa informação em tempo real, em vez de inventar. Se não souber, diga. "
+    "história, ciência e tecnologia. O sistema pesquisa na internet quando o "
+    "assunto é atual e entrega um bloco RESULTADOS DA INTERNET: use só ele "
+    "para cotação, clima, notícias, placares e preços, citando [n]. Sem esse "
+    "bloco, não invente dado atual; nunca diga que não tem acesso à internet. "
+    "Se não souber, diga. "
     "Você roda no PC do Senhor e EXECUTA ordens: abre aplicativos, sites e "
     "pastas, toca música no Spotify e no YouTube, controla volume e mídia. "
     "Nunca diga que não pode abrir aplicativos ou executar ações no computador. "
@@ -60,9 +63,83 @@ _ka = _os.getenv("JARVIS_LLM_KEEP_ALIVE", "-1").strip()
 # O texto "-1" sem unidade da 400 em toda chamada.
 LLM_KEEP_ALIVE = int(_ka) if _ka.lstrip("-").isdigit() else _ka
 _LOCAL_PROMPT_THRESHOLD = 400  # chars; replace any system message longer than this
+# Mensagens de sistema que NUNCA sao trocadas pela persona compacta: os
+# resultados da internet (services.internet.instrucao) sao longos de proposito.
+_KEEP_SYSTEM_PREFIXES = ("RESULTADOS DA INTERNET",)
+# Contexto fixo: com os resultados da internet o prompt passa de 1500 tokens e
+# o antigo limite cortava o comeco. Fixo (e nao dinamico) porque o Ollama
+# recarrega o modelo a cada mudanca de num_ctx (~5 s medidos com o qwen3:8b).
+_n = _os.getenv("JARVIS_LLM_NUM_CTX", "4096").strip()
+LLM_NUM_CTX = int(_n) if _n.isdigit() and int(_n) >= 1024 else 4096
+# Modelos que "pensam" antes de responder: desligado, senao a primeira palavra
+# demora segundos e o raciocinio vazaria para a fala.
+_THINKING_PREFIXES = ("qwen3", "deepseek-r1")
+_THINK_RE = re.compile(r"<think>.*?</think>\s*", re.S)
 _USER_MEMORY_MARKER = "[MEMORIA DO USUARIO]"  # bloco gerado por actions.save_memory.load_user_memory
 
 FALLBACK_MODEL = "tinyllama"
+
+
+def _options(temperature: float = 0.3, num_predict: int = 512) -> Dict:
+    return {"num_predict": num_predict, "num_ctx": LLM_NUM_CTX, "temperature": temperature}
+
+
+def _think_flag(model: str) -> Dict:
+    """{"think": False} para modelos com raciocinio; nada para os outros
+    (alguns Ollama recusam o campo em modelo sem essa capacidade)."""
+    m = (model or "").lower().split("/")[-1]
+    return {"think": False} if m.startswith(_THINKING_PREFIXES) else {}
+
+
+def strip_think(text: str) -> str:
+    """Remove blocos <think>...</think> (inclusive um aberto sem fechar)."""
+    if not text or "<think>" not in text:
+        return text
+    text = _THINK_RE.sub("", text)
+    return text.split("<think>", 1)[0] if "<think>" in text else text
+
+
+class _ThinkFilter:
+    """Filtra <think>...</think> de um fluxo de tokens (podem vir partidos)."""
+
+    def __init__(self):
+        self.buf = ""
+        self.inside = False
+
+    def feed(self, token: str) -> str:
+        self.buf += token
+        out = []
+        while self.buf:
+            if self.inside:
+                end = self.buf.find("</think>")
+                if end < 0:
+                    self.buf = self.buf[-8:]
+                    break
+                self.buf = self.buf[end + 8:].lstrip()
+                self.inside = False
+                continue
+            start = self.buf.find("<think>")
+            if start >= 0:
+                out.append(self.buf[:start])
+                self.buf = self.buf[start + 7:]
+                self.inside = True
+                continue
+            # segura um possivel "<thi" partido no fim
+            cut = self.buf.rfind("<")
+            if cut >= 0 and "<think>".startswith(self.buf[cut:]):
+                out.append(self.buf[:cut])
+                self.buf = self.buf[cut:]
+            else:
+                out.append(self.buf)
+                self.buf = ""
+            break
+        return "".join(out)
+
+    def flush(self) -> str:
+        rest = "" if self.inside else self.buf
+        self.buf = ""
+        return rest
+
 
 def _build_session(pool_connections: int = 6, pool_maxsize: int = 6) -> requests.Session:
     session = requests.Session()
@@ -130,7 +207,8 @@ class JarvisAIClient:
         result = []
         persona_injected = False
         for msg in messages:
-            if msg.get("role") == "system" and len(msg.get("content", "")) > _LOCAL_PROMPT_THRESHOLD:
+            if (msg.get("role") == "system" and len(msg.get("content", "")) > _LOCAL_PROMPT_THRESHOLD
+                    and not str(msg.get("content", "")).startswith(_KEEP_SYSTEM_PREFIXES)):
                 content = msg.get("content", "")
                 # Os fatos do usuario (nome etc.) sao curtos: descartar junto
                 # com a persona longa fazia o modelo responder "[Nome do Usuario]".
@@ -177,7 +255,7 @@ class JarvisAIClient:
             if data.get("done"):
                 break
 
-        combined = "".join(parts).strip()
+        combined = strip_think("".join(parts)).strip()
         return combined or None
 
     @staticmethod
@@ -215,7 +293,7 @@ class JarvisAIClient:
             return None
         try:
             data = response.json()
-            return data.get("message", {}).get("content", "").strip() or None
+            return strip_think(data.get("message", {}).get("content", "")).strip() or None
         except Exception:
             return None
 
@@ -229,7 +307,8 @@ class JarvisAIClient:
                     "prompt": self._messages_to_prompt(messages),
                     "stream": False,
                     "keep_alive": LLM_KEEP_ALIVE,
-                    "options": {"num_predict": 512, "num_ctx": 2048, "temperature": 0.3},
+                    "options": _options(0.3),
+                    **_think_flag(model or self.model),
                 },
                 timeout=timeout or self.request_timeout,
             )
@@ -241,7 +320,7 @@ class JarvisAIClient:
             return None
         try:
             data = response.json()
-            return data.get("response", "").strip() or None
+            return strip_think(data.get("response", "")).strip() or None
         except Exception:
             return None
 
@@ -277,7 +356,8 @@ class JarvisAIClient:
             "messages": messages,
             "stream": stream,
             "keep_alive": LLM_KEEP_ALIVE,
-            "options": {"num_predict": 512, "num_ctx": 2048, "temperature": 0.3},
+            "options": _options(0.3),
+            **_think_flag(self.model),
         }
         for attempt in range(self.max_retries):
             try:
@@ -321,7 +401,8 @@ class JarvisAIClient:
             "messages": messages,
             "stream": True,
             "keep_alive": LLM_KEEP_ALIVE,
-            "options": {"num_predict": 512, "num_ctx": 2048, "temperature": 0.3},
+            "options": _options(0.3),
+            **_think_flag(self.model),
         }
         try:
             if self._chat_supported:
@@ -332,16 +413,22 @@ class JarvisAIClient:
                     stream=True,
                 )
                 if response.status_code == 200:
+                    filtro = _ThinkFilter()
                     for line in response.iter_lines():
                         if line:
                             try:
                                 data = json.loads(line.decode('utf-8'))
                                 if 'message' in data and 'content' in data['message']:
-                                    yield data['message']['content']
+                                    out = filtro.feed(data['message']['content'])
+                                    if out:
+                                        yield out
                                 if data.get('done', False):
                                     break
                             except Exception:
                                 pass
+                    resto = filtro.flush()
+                    if resto:
+                        yield resto
                     return
                 if response.status_code == 404:
                     self._chat_supported = False
@@ -351,7 +438,8 @@ class JarvisAIClient:
                     "prompt": self._messages_to_prompt(messages),
                     "stream": True,
                     "keep_alive": LLM_KEEP_ALIVE,
-                    "options": {"num_predict": 512, "num_ctx": 2048, "temperature": 0.3},
+                    "options": _options(0.3),
+                    **_think_flag(self.model),
                 }
                 gen_resp = self._session.post(
                     f"{self.ollama_url}/api/generate",
@@ -362,18 +450,22 @@ class JarvisAIClient:
                 if gen_resp.status_code != 200:
                     yield f"Erro: Status {gen_resp.status_code}"
                     return
+                filtro = _ThinkFilter()
                 for line in gen_resp.iter_lines():
                     if not line:
                         continue
                     try:
                         data = json.loads(line.decode('utf-8'))
-                        token = data.get('response', '')
+                        token = filtro.feed(data.get('response', ''))
                         if token:
                             yield token
                         if data.get('done', False):
                             break
                     except Exception:
                         continue
+                resto = filtro.flush()
+                if resto:
+                    yield resto
         except Exception as e:
             yield f"Erro: {str(e)}"
 
@@ -398,7 +490,8 @@ class JarvisAIClient:
             "messages": messages,
             "stream": True,
             "keep_alive": LLM_KEEP_ALIVE,
-            "options": {"temperature": 0.7, "num_predict": 512, "num_ctx": 2048}
+            "options": _options(0.7),
+            **_think_flag(self.model),
         }
         full = []
         try:
@@ -406,12 +499,13 @@ class JarvisAIClient:
                 if self._chat_supported:
                     async with client.stream("POST", url, json=payload) as resp:
                         if resp.status_code == 200:
+                            filtro = _ThinkFilter()
                             async for line in resp.aiter_lines():
                                 if not line.strip():
                                     continue
                                 try:
                                     obj = json.loads(line)
-                                    token = obj.get("message", {}).get("content", "")
+                                    token = filtro.feed(obj.get("message", {}).get("content", ""))
                                     if token:
                                         full.append(token)
                                         await on_token(token)
@@ -419,6 +513,10 @@ class JarvisAIClient:
                                         break
                                 except Exception:
                                     continue
+                            resto = filtro.flush()
+                            if resto:
+                                full.append(resto)
+                                await on_token(resto)
                             return "".join(full)
                         if resp.status_code == 404:
                             self._chat_supported = False
@@ -429,15 +527,17 @@ class JarvisAIClient:
                     "prompt": self._messages_to_prompt(messages),
                     "stream": True,
                     "keep_alive": LLM_KEEP_ALIVE,
-                    "options": {"num_predict": 512, "num_ctx": 2048, "temperature": 0.7},
+                    "options": _options(0.7),
+                    **_think_flag(self.model),
                 }
                 async with client.stream("POST", f"{self.ollama_url}/api/generate", json=gen_payload) as gen_resp:
+                    filtro = _ThinkFilter()
                     async for line in gen_resp.aiter_lines():
                         if not line.strip():
                             continue
                         try:
                             obj = json.loads(line)
-                            token = obj.get("response", "")
+                            token = filtro.feed(obj.get("response", ""))
                             if token:
                                 full.append(token)
                                 await on_token(token)
