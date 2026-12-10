@@ -83,3 +83,15 @@ def require_os_action(request: Request) -> None:
     if not auth_configured() and host not in _LOOPBACK:
         raise HTTPException(
             403, "acoes no sistema so a partir deste PC; defina JARVIS_API_KEY para liberar outros dispositivos")
+
+
+def require_trusted_client(request: Request) -> None:
+    """
+    Leitura de dado pessoal (e-mails, arquivos, notificacoes): sem
+    autenticacao configurada, so do proprio PC. Nao exige o cabecalho de
+    confirmacao (nao muda nada).
+    """
+    host = request.client.host if request.client else ""
+    if not auth_configured() and host not in _LOOPBACK:
+        raise HTTPException(
+            403, "dados pessoais so a partir deste PC; defina JARVIS_API_KEY para liberar outros dispositivos")
