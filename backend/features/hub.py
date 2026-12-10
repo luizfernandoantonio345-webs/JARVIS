@@ -90,6 +90,17 @@ class Hub:
     def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
         self._loop = loop
 
+    def run_sync(self, coro: Awaitable[Any], timeout: float = 7.0) -> Any:
+        """
+        Roda uma corrotina a partir de codigo sincrono (comando de voz,
+        ferramenta do agente): no loop do servidor, onde vivem os caches;
+        sem servidor (testes), num loop proprio.
+        """
+        loop = self._loop
+        if loop is not None and loop.is_running():
+            return asyncio.run_coroutine_threadsafe(coro, loop).result(timeout)  # type: ignore[arg-type]
+        return asyncio.run(coro)  # type: ignore[arg-type]
+
     # ── conexao ──────────────────────────────────────────────────────────────
     async def _drop(self, ws: WebSocket) -> None:
         topics = self._clients.pop(ws, set())

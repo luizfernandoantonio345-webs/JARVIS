@@ -4,7 +4,6 @@ um resumo falado. Sem a palavra "alerta" (o app.js da v5 a captura antes).
 """
 from __future__ import annotations
 
-import asyncio
 import re
 from typing import Any
 
@@ -18,12 +17,8 @@ _NUM = r"(\d+(?:[.,]\d+)?)"
 
 
 def _run(coro, timeout: float = 7.0) -> Any:
-    """Roda no loop do servidor (o cache vive la); em teste, num loop proprio."""
     from features.hub import hub
-    loop = getattr(hub, "_loop", None)
-    if loop is not None and loop.is_running():
-        return asyncio.run_coroutine_threadsafe(coro, loop).result(timeout)
-    return asyncio.run(coro)
+    return hub.run_sync(coro, timeout)
 
 
 def _ui(layer: str, params: dict | None = None, focus: dict | None = None) -> dict:
