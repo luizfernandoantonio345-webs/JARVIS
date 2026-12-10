@@ -421,6 +421,28 @@ async def _check_model_health():
 
 
 # ── WebSocket endpoint ─────────────────────────────────────────────────────────
+def _controle_ws(data: str) -> str | None:
+    """
+    'ping' ou 'pong' se a mensagem for heartbeat, None se for conteúdo.
+
+    O app.js manda o heartbeat como JSON ({"type":"ping"}) e responde ao ping
+    do servidor com {"type":"pong"}; só '__ping__' era reconhecido, então
+    cada heartbeat virava uma pergunta ao LLM, a cada 20-30 s.
+    """
+    t = data.strip()
+    if t == '__ping__':
+        return 'ping'
+    if t.startswith('{') and len(t) < 200:
+        try:
+            import json
+            tipo = json.loads(t).get('type')
+        except (ValueError, AttributeError):
+            return None
+        if tipo in ('ping', 'pong'):
+            return tipo
+    return None
+
+
 @app.websocket('/ws/jarvis')
 async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
     # ── WS Guard: validar IP e origem ─────────────────────────────────────────
@@ -466,8 +488,11 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
 
             if not data.strip():
                 continue
-            if data.strip() == '__ping__':
+            controle = _controle_ws(data)
+            if controle == 'ping':
                 await ws.send_json({'type': 'pong'})
+                continue
+            if controle == 'pong':
                 continue
 
             # Resposta de confirmação de ação irreversível: libera a thread do
@@ -626,7 +651,7 @@ async def _rodar_agente(ws, objetivo: str, session_id: str, ponte_ativa: dict):
     async def _ouvir_durante_a_tarefa():
         while True:
             texto = await ws.receive_text()
-            if not texto.strip() or texto.strip() == '__ping__':
+            if not texto.strip() or _controle_ws(texto):
                 continue
             resposta = ler_resposta_confirmacao(texto)
             if resposta is not None:
