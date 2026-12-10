@@ -8,7 +8,7 @@ B8-B10: Specialized endpoints
 QUICK_RESPONSES = {
     # Time queries
     "what time is it": lambda: __import__('datetime').datetime.now().strftime("It's %H:%M, Sir"),
-    "que horas são": lambda: __import__('datetime').datetime.now().strftime("São %H:%M, Senhor"),
+    "que horas sÃ£o": lambda: __import__('datetime').datetime.now().strftime("SÃ£o %H:%M, Senhor"),
     "what's the date": lambda: __import__('datetime').datetime.now().strftime("Today is %B %d, %Y, Sir"),
     
     # Status queries  
@@ -70,7 +70,7 @@ async def inject_memory_context(session_id: str) -> str:
 
 async def detect_language(text: str) -> str:
     """Auto-detect language (en or pt)"""
-    pt_words = ["como", "é", "você", "por", "que", "bem", "quer", "fazer", "pode", "já"]
+    pt_words = ["como", "Ã©", "vocÃª", "por", "que", "bem", "quer", "fazer", "pode", "jÃ¡"]
     en_words = ["how", "is", "you", "why", "what", "well", "want", "make", "can", "already"]
     
     text_lower = text.lower().split()
