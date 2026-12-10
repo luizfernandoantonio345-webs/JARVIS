@@ -18,13 +18,13 @@
   const ALVO_SR = 16000;
   const RING_S = 6;
   // 1 s: com 0,8 s uma pausa no meio da frase cortava o comando ("como os...").
-  const SILENCIO_FIM_MS = 1000;  // pausa que encerra o comando
+  const SILENCIO_FIM_MS = 1400;  // pausa que encerra o comando (1 s cortava na respiracao)
   const SURDO_APOS_BIPE_MS = 450; // o proprio bipe nao conta como fala
   const FALA_MIN_BLOCOS = 3;      // ~130 ms seguidos acima do ruido = fala (estalo nao conta)
   let _surdoAte = 0;
   const PAUSA_WAKE_MS = 450;     // pausa depois de so "JARVIS": hora do bipe
   const ESPERA_POS_WAKE_MS = 7000; // depois do bipe, tempo para comecar a falar
-  const MAX_MS = 15000;          // comando mais longo que isto e cortado
+  const MAX_MS = 20000;          // comando mais longo que isto e cortado
   const ESPERA_FALA_MS = 6000;   // armado, sem ninguem falar: desiste
 
   let ctx = null, proc = null, stream = null, pronto = null;

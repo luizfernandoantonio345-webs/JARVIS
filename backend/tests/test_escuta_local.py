@@ -1,6 +1,8 @@
 """Escuta local da palavra JARVIS (sem Chrome/Google)."""
 from __future__ import annotations
 
+import asyncio
+
 import numpy as np
 import pytest
 
@@ -39,7 +41,7 @@ def _cortar(x):
 
 def test_segmenta_uma_fala_no_meio_do_silencio():
     trechos = _cortar(_fala_simulada(1.0))
-    assert len(trechos) == 1 and 1.0 <= trechos[0] <= 2.3   # fala + pre-roll + pausa final
+    assert len(trechos) == 1 and 1.0 <= trechos[0] <= 1.0 + el.PRE_ROLL_S + el.PAUSA_FIM_S + 0.3  # fala + pre-roll + pausa
 
 
 def test_so_ruido_nao_gera_trecho():
@@ -75,3 +77,50 @@ def test_comando_falado_no_pc_nao_vai_para_o_iphone(client):
         assert r.json() == {"janelas": 1}
         assert pc.receive_json() == {"type": "ouvir"}
     assert main.manager.janelas_locais() == []
+
+
+@pytest.mark.parametrize("texto,parou", [
+    ("me fala sobre o", True), ("pesquisa o preço do dólar e", True), ("abre o spotify", False),
+    ("qual a previsão para", True), ("toca música,", True), ("quanto está o dólar hoje?", False),
+])
+def test_frase_incompleta(texto, parou):
+    assert el.incompleta(texto) is parou
+
+
+def _rodar_com(monkeypatch, falas, espera=0.6):
+    """Roda o laço com transcricoes falsas; devolve os comandos executados."""
+    import numpy as np
+    monkeypatch.setattr(el, "CONTINUA_S", 0.3)
+    monkeypatch.setattr(el.EscutaLocal, "_captura", lambda self: None)
+    fila = iter(falas)
+    monkeypatch.setattr("voice_v2.stt_precise.transcrever",
+                        lambda *a, **k: {"accepted": True, "text": next(fila), "confidence": 0.9})
+    feitos = []
+
+    async def entregar(cmd):
+        feitos.append(cmd)
+
+    async def cenario():
+        e = el.EscutaLocal(asyncio.get_running_loop(), entregar)
+        tarefa = asyncio.create_task(e.rodar())
+        for _ in falas:
+            e.fila.put_nowait(np.zeros(1600, dtype="float32"))
+            await asyncio.sleep(0.05)
+        await asyncio.sleep(espera)
+        e.parar()
+        tarefa.cancel()
+    asyncio.run(cenario())
+    return feitos
+
+
+def test_frase_completa_executa_na_hora(monkeypatch):
+    assert _rodar_com(monkeypatch, ["JARVIS, abre o spotify"]) == ["abre o spotify"]
+
+
+def test_continuacao_junta_sem_repetir_o_nome(monkeypatch):
+    feitos = _rodar_com(monkeypatch, ["JARVIS, pesquisa pra mim o preço do", "dólar hoje"])
+    assert feitos == ["pesquisa pra mim o preço do dólar hoje"]
+
+
+def test_sem_continuacao_executa_o_que_ouviu(monkeypatch):
+    assert _rodar_com(monkeypatch, ["JARVIS, me fala sobre o"]) == ["me fala sobre o"]

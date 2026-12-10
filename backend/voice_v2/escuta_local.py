@@ -33,9 +33,22 @@ log = logging.getLogger("jarvis.escuta")
 
 SR = 16000
 BLOCO = 480                 # 30 ms
-PAUSA_FIM_S = 0.7
+
+
+def _env_s(nome: str, padrao: float) -> float:
+    try:
+        return max(0.3, float(os.getenv(nome, "").replace(",", ".") or padrao))
+    except ValueError:
+        return padrao
+
+
+# 0,7 s cortava a frase na primeira respiracao ("pesquisa pra mim o ..." ia
+# sem o resto). 1,1 s ainda responde rapido em comando curto.
+PAUSA_FIM_S = _env_s("JARVIS_PAUSA_FIM_S", 1.1)
 FALA_MIN_S = 0.3
-MAX_S = 12.0
+MAX_S = 20.0
+# Frase que termina em "e", "que", "para"... nao acabou: espera a continuacao.
+CONTINUA_S = _env_s("JARVIS_CONTINUA_S", 2.5)
 JANELA_COMANDO_S = 7.0      # depois de so "JARVIS"
 PRE_ROLL_S = 0.4
 # Microfone aberto o tempo todo ouve TV/conversa: abaixo disso o Whisper
@@ -44,6 +57,17 @@ CONF_MIN = 0.5
 
 _WAKE = re.compile(r"^\W*(?:(?:ei|hey|oi|ok)\W+)?(jarvis|jarves|jarvas|jervis|javis|djarvis|jarvi|jarbis|"
                    r"charvis|garvis|harvis|javascript|jax)\b\W*", re.I)
+
+
+_INCOMPLETA = re.compile(
+    r"(?:\b(?:e|mas|que|de|do|da|dos|das|para|pra|pro|com|o|a|os|as|um|uma|porque|por|então|entao|ou|se|"
+    r"quando|como|no|na|nos|nas|em|sobre|qual|quais|quem|onde|tipo|tambem|também|até|ate|sem|ao|à)|,|\.\.\.|…)"
+    r"\W*$", re.I)
+
+
+def incompleta(texto: str) -> bool:
+    """A frase parou no meio ("me fala sobre o")?"""
+    return bool(_INCOMPLETA.search((texto or "").strip()))
 
 
 def tem_chamado(texto: str) -> tuple[bool, str]:
@@ -163,12 +187,29 @@ class EscutaLocal:
             while self.ativo:
                 time.sleep(0.2)
 
+    async def _executar(self, cmd: str) -> None:
+        log.info("[ESCUTA] comando: %s", cmd)
+        try:
+            await self.entregar(cmd)
+        except Exception as e:
+            log.warning("[ESCUTA] falha ao executar %r: %s", cmd, e)
+
     async def rodar(self):
         from voice_v2.stt_precise import transcrever
         self.ativo = True
         threading.Thread(target=self._captura, name="escuta-local", daemon=True).start()
+        pendente, pendente_ate = "", 0.0
         while self.ativo:
-            trecho = await self.fila.get()
+            if pendente:
+                try:
+                    trecho = await asyncio.wait_for(self.fila.get(), max(0.05, pendente_ate - time.time()))
+                except asyncio.TimeoutError:
+                    # nao veio continuacao: executa o que foi dito
+                    cmd, pendente = pendente, ""
+                    await self._executar(cmd)
+                    continue
+            else:
+                trecho = await self.fila.get()
             if time.time() < self.pausado_ate:
                 continue
             armado = time.time() < self.armado_ate
@@ -180,6 +221,15 @@ class EscutaLocal:
             if (res.get("confidence") or 0) < CONF_MIN:
                 log.info("[ESCUTA] fala de %.1fs com confianca baixa (%.0f%%), ignorada",
                          len(trecho) / SR, 100 * (res.get("confidence") or 0))
+                continue
+            if pendente:
+                # continuacao da frase anterior: nao precisa dizer "JARVIS" de novo
+                cmd = f"{pendente} {texto.strip(' ,.!?')}".strip()
+                if incompleta(cmd) and len(cmd) < 400:
+                    pendente, pendente_ate = cmd, time.time() + CONTINUA_S
+                    continue
+                pendente = ""
+                await self._executar(cmd)
                 continue
             chamado, cmd = tem_chamado(texto)
             if not chamado and not armado:
@@ -193,11 +243,12 @@ class EscutaLocal:
                 continue
             self.armado_ate = 0.0
             cmd = cmd or texto.strip(" ,.!?")
-            log.info("[ESCUTA] comando (%.0f%%): %s", 100 * (res.get("confidence") or 0), cmd)
-            try:
-                await self.entregar(cmd)
-            except Exception as e:
-                log.warning("[ESCUTA] falha ao executar %r: %s", cmd, e)
+            if incompleta(texto):
+                log.info("[ESCUTA] frase parou no meio, aguardando a continuacao")
+                pendente, pendente_ate = cmd, time.time() + CONTINUA_S
+                continue
+            log.info("[ESCUTA] confianca %.0f%%", 100 * (res.get("confidence") or 0))
+            await self._executar(cmd)
 
     def parar(self):
         self.ativo = False
