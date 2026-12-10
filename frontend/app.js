@@ -196,8 +196,12 @@ const snips=[
 ];
 let ci=0;
 const cEl=document.getElementById('codeEl');
+// O painel de codigo saiu do index.html no refactor 2e12639; sem esta guarda o
+// TypeError aqui abortava o resto do app.js (WebSocket, atalhos, orb, polling).
+if(cEl){
 cEl.innerHTML=snips[0];cEl.style.transition='opacity 0.32s';
-setInterval(()=>{ci=(ci+1)%snips.length;cEl.style.opacity='0';setTimeout(()=>{cEl.innerHTML=snips[ci];cEl.style.opacity='1';document.getElementById('clinf').textContent=`SL#${17+ci*12} / 060`;},340);},5000);
+setInterval(()=>{ci=(ci+1)%snips.length;cEl.style.opacity='0';setTimeout(()=>{cEl.innerHTML=snips[ci];cEl.style.opacity='1';const inf=document.getElementById('clinf');if(inf)inf.textContent=`SL#${17+ci*12} / 060`;},340);},5000);
+}
 const DSC='01アイウエオカキABCDEFX¥§∑∂√∞≠≈ΩΨΦ';
 function buildStreams(){
   ['ds-l','ds-r'].forEach(id=>{const el=document.getElementById(id);el.innerHTML='';const rows=Math.floor(H/11)+5;for(let i=0;i<rows;i++){const d=document.createElement('div');d.className='dsc';d.textContent=DSC[Math.floor(Math.random()*DSC.length)];d.style.animationDuration=(2+Math.random()*4.5)+'s';d.style.animationDelay=(Math.random()*5)+'s';el.appendChild(d);}});
