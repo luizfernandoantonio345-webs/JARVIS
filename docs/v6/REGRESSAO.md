@@ -45,6 +45,19 @@ Estado em 2026-12-10, branch `features-v6` (`2d977b0`). Legenda da coluna **Como
 | 31 | Gravação de tela com `ffmpeg` instalado | **você** | ⬜ sem ffmpeg aqui; o aviso de ausência foi conferido |
 | 32 | Conexões com contas reais (Evolution API, Gmail, GitHub, Notion) | **você** | ⬜ coberto por testes com os serviços simulados |
 
+## 3. v6-linux (v6 sobre a setup-linux): tela, internet, voz e modelo
+
+| # | O que | Como | Resultado |
+|---|---|---|---|
+| 33 | Pergunta atual pesquisa na web: passos ao vivo, cards das fontes, citações [n] clicáveis | navegador + auto | ver relatório da entrega |
+| 34 | Modelo diz "não tenho internet" → pesquisa e responde de novo (evento `reset`) | auto | ✅ `test_internet.py` |
+| 35 | Leitura de página nunca abre rede local (127.0.0.1, 192.168.x, 169.254.x) | auto | ✅ |
+| 36 | Resposta longa / fala cortada abre o painel de detalhes; Esc e ✕ fecham | navegador | ver relatório |
+| 37 | Frases da v6 ("abrir o globo") abrem a página em vez de "abrir aplicativo" | navegador + auto | ✅ `test_v6_base.py` |
+| 38 | Lembretes por voz continuam no JARVIS da setup-linux (push no celular) | auto | ✅ |
+| 39 | Escuta espera a frase terminar (pausa 1,1 s + continuação após conectivo) | auto + **você** | ✅ simulado; ⬜ microfone real |
+| 40 | qwen3:8b sem modo "pensando", contexto único de 4096 (sem recarregar) | auto | ✅ |
+
 ## Como repetir
 
 ```bash
