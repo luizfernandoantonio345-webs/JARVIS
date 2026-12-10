@@ -1,7 +1,7 @@
 """Agenda lembretes persistentes via Windows Task Scheduler"""
-import subprocess
 import platform
-import os
+import shlex
+import subprocess
 from datetime import datetime
 from pathlib import Path
 
@@ -27,23 +27,27 @@ def reminder(parameters: dict, response=None, player=None) -> str:
         system = platform.system()
 
         if system == "Windows":
-            # Cria script VBS para exibir popup
+            # Cria script VBS para exibir popup. Em string VBS a aspa e escapada
+            # dobrando; sem isso o texto do lembrete virava codigo VBS.
             vbs_path = Path.home() / f"jarvis_reminder_{dt.strftime('%Y%m%d_%H%M')}.vbs"
+            vbs_message = _vbs_string(message)
             vbs_content = f'''
 Set oShell = CreateObject("WScript.Shell")
-oShell.Popup "{message}", 30, "JARVIS - Lembrete", 64
+oShell.Popup {vbs_message}, 30, "JARVIS - Lembrete", 64
 '''
             vbs_path.write_text(vbs_content)
 
-            # Registra no Task Scheduler
+            # Registra no Task Scheduler (lista de argumentos, sem shell)
             task_name = f"JARVIS_Reminder_{dt.strftime('%Y%m%d_%H%M')}"
-            cmd = (
-                f'schtasks /create /tn "{task_name}" '
-                f'/tr "wscript.exe \\"{vbs_path}\\"" '
-                f'/sc once /sd {dt.strftime("%m/%d/%Y")} '
-                f'/st {formatted_time} /f'
+            result = subprocess.run(
+                [
+                    "schtasks", "/create", "/tn", task_name,
+                    "/tr", f'wscript.exe "{vbs_path}"',
+                    "/sc", "once", "/sd", dt.strftime("%m/%d/%Y"),
+                    "/st", formatted_time, "/f",
+                ],
+                capture_output=True, text=True,
             )
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
 
             if result.returncode == 0:
                 if player:
@@ -52,20 +56,34 @@ oShell.Popup "{message}", 30, "JARVIS - Lembrete", 64
             else:
                 return f"Erro ao criar lembrete: {result.stderr}"
 
-        elif system == "Darwin":
-            # macOS: usa launchd ou at
-            cmd = f'echo "osascript -e \'display notification \\"{message}\\" with title \\"JARVIS\\\"' \
-                  f'" | at {formatted_time} {formatted_date}'
-            subprocess.run(cmd, shell=True)
-            return f"Lembrete agendado para {formatted_date} às {formatted_time}: {message}"
-
+        # macOS e Linux: o `at` le o script pela entrada padrao. A mensagem vai
+        # entre aspas de shell (shlex.quote), nunca concatenada num comando.
+        if system == "Darwin":
+            apple_script = f"display notification {_applescript_string(message)} with title \"JARVIS\""
+            job = f"osascript -e {shlex.quote(apple_script)}\n"
         else:
-            # Linux: usa at
-            cmd = f'echo "notify-send JARVIS \\"{message}\\"" | at {formatted_time} {formatted_date}'
-            subprocess.run(cmd, shell=True)
-            return f"Lembrete agendado: {message}"
+            job = f"notify-send JARVIS {shlex.quote(message)}\n"
+        result = subprocess.run(
+            ["at", formatted_time, dt.strftime("%Y-%m-%d")],
+            input=job, capture_output=True, text=True,
+        )
+        if result.returncode != 0:
+            return f"Erro ao criar lembrete: {result.stderr.strip()}"
+        return f"Lembrete agendado para {formatted_date} às {formatted_time}: {message}"
 
     except ValueError:
         return "Formato de data/hora inválido. Use YYYY-MM-DD e HH:MM"
     except Exception as e:
         return f"Erro ao agendar lembrete: {e}"
+
+
+def _vbs_string(text: str) -> str:
+    """Literal de string VBScript: aspas dobradas, sem quebra de linha."""
+    clean = " ".join(str(text).splitlines())
+    return '"' + clean.replace('"', '""') + '"'
+
+
+def _applescript_string(text: str) -> str:
+    """Literal de string AppleScript com barra e aspas escapadas."""
+    clean = " ".join(str(text).splitlines())
+    return '"' + clean.replace("\\", "\\\\").replace('"', '\\"') + '"'
