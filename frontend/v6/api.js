@@ -3,8 +3,11 @@
 
 const token = () => localStorage.getItem('jarvis_token') || '';
 
-export async function api(path, { method = 'GET', body, timeout = 15000 } = {}) {
+// confirm: true marca uma acao no SO ja confirmada pelo usuario na tela
+// (o backend exige o cabecalho, que outro site nao consegue enviar).
+export async function api(path, { method = 'GET', body, timeout = 15000, confirm = false } = {}) {
   const headers = { 'Content-Type': 'application/json' };
+  if (confirm) headers['X-Jarvis-Confirm'] = '1';
   const t = token();
   if (t) headers.Authorization = 'Bearer ' + t;
   const resp = await fetch(path, {

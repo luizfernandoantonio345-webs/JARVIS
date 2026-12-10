@@ -117,7 +117,9 @@ async function openPage(id) {
     const mod = await import(p.module);
     if (state.current !== id) return; // usuario ja mudou de pagina
     body.innerHTML = '';
-    state.page = (await mod.mount(body, { tab: id, flags: state.flags, navigate })) || mod;
+    const pending = state.pendingNav && state.pendingNav.page === id ? state.pendingNav : null;
+    state.pendingNav = null;
+    state.page = (await mod.mount(body, { tab: id, flags: state.flags, navigate, pending })) || mod;
   } catch (e) {
     console.error('[v6] pagina', id, e);
     body.innerHTML = `<p class="v6-error">Não foi possível abrir ${esc(p.label)}: ${esc(e.message)}</p>`;
@@ -229,7 +231,8 @@ function bindKeys() {
       e.stopImmediatePropagation();
       if (palette && palette.classList.contains('show')) closePalette(); else openPalette();
     } else if (e.key === 'Escape' && document.getElementById('v6-page')?.classList.contains('show')
-               && !(palette && palette.classList.contains('show'))) {
+               && !(palette && palette.classList.contains('show'))
+               && !document.querySelector('.v6-dialog-back')) { // Esc num dialogo fecha so o dialogo
       location.hash = '#/home';
     }
   }, true);
@@ -239,7 +242,11 @@ function bindKeys() {
 function bindUiEvents() {
   events.on('ui', (msg) => {
     const d = msg.data || {};
-    if (msg.type === 'navigate' && d.page) navigate(d.page);
+    if (msg.type === 'navigate' && d.page) {
+      state.pendingNav = d;
+      if (state.current === d.page) openPage(d.page); // ja aberta: recarrega com os dados novos
+      else navigate(d.page);
+    }
     if (d.toast) window.showToast && window.showToast(d.toast, d.level || 'info');
     if (d.notify && 'Notification' in window && Notification.permission === 'granted') {
       try { new Notification('JARVIS', { body: d.notify }); } catch { /* sem notificacao nativa */ }

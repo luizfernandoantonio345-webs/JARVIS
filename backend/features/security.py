@@ -14,7 +14,7 @@ import hmac
 import logging
 import os
 
-from fastapi import WebSocket
+from fastapi import HTTPException, Request, WebSocket
 
 log = logging.getLogger("jarvis.features.security")
 
@@ -59,3 +59,27 @@ def bearer_matches(header_value: str, expected: str) -> bool:
     if not expected or not header_value.startswith("Bearer "):
         return False
     return hmac.compare_digest(header_value[7:].strip(), expected)
+
+
+# ── acoes no sistema operacional (apagar, encerrar, desativar) ──────────────
+CONFIRM_HEADER = "x-jarvis-confirm"
+_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+def auth_configured() -> bool:
+    return bool(os.getenv("JARVIS_SECRET_KEY", "").strip() or os.getenv("JARVIS_API_KEY", "").strip())
+
+
+def require_os_action(request: Request) -> None:
+    """
+    Dependencia das rotas que mexem no SO. Alem do dry-run + confirmacao:
+    - cabecalho X-Jarvis-Confirm: 1 (forca preflight de CORS: outro site
+      aberto no navegador nao consegue disparar a acao);
+    - sem autenticacao configurada (modo aberto da v5), so do proprio PC.
+    """
+    if request.headers.get(CONFIRM_HEADER) != "1":
+        raise HTTPException(403, "confirmacao ausente (cabecalho X-Jarvis-Confirm)")
+    host = request.client.host if request.client else ""
+    if not auth_configured() and host not in _LOOPBACK:
+        raise HTTPException(
+            403, "acoes no sistema so a partir deste PC; defina JARVIS_API_KEY para liberar outros dispositivos")

@@ -294,6 +294,7 @@ export function mount(el, ctx) {
     const close = () => back.remove();
     form.querySelector('#cancel').addEventListener('click', close);
     back.addEventListener('click', (e) => { if (e.target === back) close(); });
+    back.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     form.querySelector('#add').addEventListener('click', () => steps.insertAdjacentHTML('beforeend', stepToRow({ type: 'notify' }, types)));
     steps.addEventListener('click', (e) => {
       const row = e.target.closest('[data-step]');
