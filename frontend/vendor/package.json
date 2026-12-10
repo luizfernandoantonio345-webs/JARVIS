@@ -1,0 +1,12 @@
+{
+  "name": "jarvis-vendor",
+  "private": true,
+  "description": "Bibliotecas 3D do frontend do JARVIS, empacotadas em ES modules locais (a CSP nao permite CDN). Regerar com ./build-vendor.sh",
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "globe.gl": "2.46.2",
+    "satellite.js": "7.2.0",
+    "three": "0.187.0"
+  }
+}
