@@ -1,4 +1,5 @@
 """Voice pipeline: audio bytes → STT → LLM → TTS."""
+import asyncio
 import logging
 import os
 import uuid
@@ -50,10 +51,21 @@ async def process_audio_pipeline(
 
     log.info("[PIPELINE] Transcrito: %s", transcript[:80])
 
-    # 2. LLM via orchestrator
+    # 2. LLM via orchestrator (antes, comando de frase exata da v6, se ligado)
+    v6 = None
     try:
-        from agents.master_orchestrator import get_orchestrator
-        response_text = await get_orchestrator().execute(transcript, session_id)
+        from features import any_enabled
+        if any_enabled():
+            from features.commands import tentar
+            v6 = await asyncio.to_thread(tentar, transcript)
+    except Exception:
+        v6 = None
+    try:
+        if v6 is not None:
+            response_text = v6
+        else:
+            from agents.master_orchestrator import get_orchestrator
+            response_text = await get_orchestrator().execute(transcript, session_id)
     except Exception as e:
         log.warning("[PIPELINE] Orchestrator falhou: %s. Usando fallback LLM.", e)
         try:

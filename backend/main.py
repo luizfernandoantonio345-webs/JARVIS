@@ -287,6 +287,14 @@ def _mount_routers():
 # Registrar todas as rotas imediatamente ao importar o módulo
 _mount_routers()
 
+# v6: recursos atrás de feature flags. Com todas desligadas só existem
+# GET /api/features e o WS /ws/v6 (vazio): o app se comporta como a v5.
+try:
+    from features.mount import mount as _mount_v6
+    _mount_v6(app)
+except Exception as _v6e:
+    log.error('[V6] recursos não montados: %s', _v6e)
+
 # ── Lifecycle ──────────────────────────────────────────────────────────────────
 @app.on_event('startup')
 async def startup():
@@ -482,6 +490,15 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
             log.info('[WS] Input (%s): %s', session_id, data[:60])
             await ws.send_json(thinking_msg('Processing...'))
 
+            # v6: comandos de frase exata (rotinas, timers, globo...). Com as
+            # flags desligadas devolve None e nada aqui muda.
+            v6 = await _comando_v6(data)
+            if v6 is not None:
+                await ws.send_json({'type': 'token', 'content': v6})
+                await ws.send_json({'type': 'done', 'action': 'v6', 'full_response': v6[:300]})
+                asyncio.create_task(_speak_bg(v6))
+                continue
+
             # Pedido de trabalho vai para o laço com ferramentas; conversa segue
             # pelo caminho de sempre. Modelo pequeno com 9 schemas na frente de
             # um "bom dia" se perde, e cada iteração é uma ida ao LLM.
@@ -654,6 +671,19 @@ async def _rodar_agente(ws, objetivo: str, session_id: str, ponte_ativa: dict):
     except Exception:
         pass
     return texto
+
+
+async def _comando_v6(texto: str):
+    """Resposta de um comando da v6 para a frase, ou None (fluxo da v5)."""
+    try:
+        from features import any_enabled
+        if not any_enabled():
+            return None
+        from features.commands import tentar
+        return await asyncio.to_thread(tentar, texto)
+    except Exception as exc:
+        log.debug('[V6] interceptador indisponivel: %s', exc)
+        return None
 
 
 async def _speak_bg(text: str):
