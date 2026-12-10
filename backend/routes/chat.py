@@ -357,6 +357,10 @@ def chat_stream(request: ChatRequest):
         headers={
             "Cache-Control":               "no-cache",
             "X-Accel-Buffering":           "no",
+            # o GZipMiddleware segurava os pedacos pequenos ate juntar volume:
+            # no navegador os tokens e os passos chegavam em lotes atrasados.
+            # Com encoding declarado ele deixa passar sem comprimir.
+            "Content-Encoding":            "identity",
             "Access-Control-Allow-Origin": "*",
         },
     )

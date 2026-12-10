@@ -225,3 +225,19 @@ def test_mesmo_num_ctx_em_todo_lugar():
     raiz = Path(__file__).resolve().parent.parent
     for arq in ("ai/client.py", "services/command_agent.py", "voice_v2/stt_precise.py"):
         assert '"num_ctx": 2048' not in (raiz / arq).read_text(encoding="utf-8"), arq
+
+
+def test_sse_nao_e_comprimido(monkeypatch):
+    """gzip no text/event-stream fazia os eventos chegarem em lotes."""
+    from fastapi import FastAPI
+    from fastapi.middleware.gzip import GZipMiddleware
+    from fastapi.testclient import TestClient
+    from routes import chat as rchat
+    monkeypatch.setattr(rchat, "_comando_v6", lambda t: "x" * 3000)
+    app = FastAPI()
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
+    app.include_router(rchat.router, prefix="/chat")
+    r = TestClient(app).post("/chat/stream", json={"message": "abrir o globo", "session_id": "t"},
+                             headers={"Accept-Encoding": "gzip"})
+    assert r.headers.get("content-encoding") != "gzip"
+    assert '"tier": "v6"' in r.text
