@@ -18,4 +18,8 @@ npx esbuild src/three.js src/globe.js \
 cp node_modules/three/LICENSE modules/LICENSE-three.txt
 cp node_modules/globe.gl/LICENSE modules/LICENSE-globe.gl.txt
 cp node_modules/satellite.js/LICENSE.md modules/LICENSE-satellite.js.txt
+# textura escura da Terra (imagem da NASA, dominio publico, distribuida pelo
+# three-globe): o globo nao depende de CDN em tempo de execucao
+cp node_modules/three-globe/example/img/earth-dark.jpg modules/earth-dark.jpg
+cp node_modules/three-globe/LICENSE modules/LICENSE-three-globe.txt
 ls -la modules

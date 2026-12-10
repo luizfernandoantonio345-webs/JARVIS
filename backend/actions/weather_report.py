@@ -6,6 +6,18 @@ import json
 
 from backend.utils.env import env_flag
 
+# Codigos WMO do Open-Meteo (tambem usados pelo globo e pelo widget da v6)
+WEATHER_CODES = {
+    0: "céu limpo", 1: "predominantemente limpo",
+    2: "parcialmente nublado", 3: "nublado",
+    45: "neblina", 48: "neblina com gelo",
+    51: "garoa leve", 61: "chuva leve",
+    63: "chuva moderada", 65: "chuva forte",
+    71: "neve leve", 80: "pancadas de chuva",
+    95: "trovoada", 99: "trovoada com granizo"
+}
+
+
 def weather_action(parameters: dict, player=None) -> str:
     city = parameters.get("city", "")
     if not city:
@@ -56,16 +68,7 @@ def weather_action(parameters: dict, player=None) -> str:
         code = current.get("weather_code", 0)
 
         # Traduz código para descrição
-        weather_codes = {
-            0: "céu limpo", 1: "predominantemente limpo",
-            2: "parcialmente nublado", 3: "nublado",
-            45: "neblina", 48: "neblina com gelo",
-            51: "garoa leve", 61: "chuva leve",
-            63: "chuva moderada", 65: "chuva forte",
-            71: "neve leve", 80: "pancadas de chuva",
-            95: "trovoada", 99: "trovoada com granizo"
-        }
-        condition = weather_codes.get(code, f"código {code}")
+        condition = WEATHER_CODES.get(code, f"código {code}")
 
         max_t = daily.get("temperature_2m_max", [None])[0] or "?"
         min_t = daily.get("temperature_2m_min", [None])[0] or "?"
