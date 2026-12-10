@@ -27,7 +27,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         # Content Security Policy (restrictive)
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline'; "  # Allow inline for dashboard
+            # cdn.jsdelivr.net: so o mermaid que o index.html carrega
+            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
             "style-src 'self' 'unsafe-inline'; "  # Allow inline CSS
             "img-src 'self' data:; "
             "font-src 'self'; "
@@ -47,7 +48,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "geolocation=(), "
             "gyroscope=(), "
             "magnetometer=(), "
-            "microphone=(), "
+            # (self): a propria pagina usa o microfone (voz, orb); terceiros nao
+            "microphone=(self), "
             "payment=(), "
             "usb=()"
         )
