@@ -8,6 +8,9 @@ uvicorn[standard]==0.32.0
 pydantic==2.8.2
 pydantic-settings==2.4.0
 python-dotenv>=1.0.0
+# exigido por UploadFile/Form em routes/voice.py; sem ele o router /voice
+# inteiro deixa de montar (o push-to-talk recebe 404)
+python-multipart==0.0.20
 # starlette e resolvido pelo fastapi (0.115.0 exige >=0.37.2,<0.39.0)
 # nao fixar aqui: um pin >=0.40 torna a resolucao impossivel
 
