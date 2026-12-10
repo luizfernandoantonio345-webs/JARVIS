@@ -1,5 +1,8 @@
 const _h = window.location.hostname || 'localhost';
-const API_URL = `http://${_h}:8000`;
+// Usa a origem de quem serviu a pagina (porta 8000 local, Tailscale, HTTPS).
+// Aberto direto do disco (file://) cai no backend local padrao.
+const _servedByHttp = window.location.protocol.startsWith('http');
+const API_URL = _servedByHttp ? window.location.origin : `http://${_h}:8000`;
 // session_id persiste entre recarregamentos via localStorage
 let _sessionId = localStorage.getItem('jarvis_session') || '';
 
@@ -30,7 +33,8 @@ function _wsUrl(){
   const params=[];
   if(_sessionId)params.push('session_id='+_sessionId);
   if(tok)params.push('auth='+tok);
-  return`ws://${_h}:8000/ws/jarvis${params.length?'?'+params.join('&'):''}`;
+  const base=_servedByHttp?`${window.location.protocol==='https:'?'wss':'ws'}://${window.location.host}`:`ws://${_h}:8000`;
+  return`${base}/ws/jarvis${params.length?'?'+params.join('&'):''}`;
 }
 const WS_URL = _wsUrl(); // mantido para compatibilidade
 const cvStars=document.getElementById('c-stars'),cxS=cvStars.getContext('2d');
