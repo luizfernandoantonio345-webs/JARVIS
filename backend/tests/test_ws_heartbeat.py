@@ -44,3 +44,31 @@ def test_heartbeat_nao_chega_ao_orquestrador(client, monkeypatch):
         ws.send_text("__ping__")
         assert ws.receive_json() == {"type": "pong"}
     assert chamadas == []
+
+
+def test_roteamento_nao_roda_no_event_loop(monkeypatch):
+    """route() pode esperar o LLM ate 20 s: tem que sair do event loop."""
+    import asyncio
+    import threading
+
+    from agents.master_orchestrator import MasterOrchestrator
+
+    orch = MasterOrchestrator()
+    onde = {}
+
+    def route(message):
+        onde["thread"] = threading.current_thread()
+        return "time_agent"
+
+    async def time_agent(message, session_id, on_token):
+        return "ok"
+
+    monkeypatch.setattr(orch, "route", route)
+    monkeypatch.setattr(orch, "_time_agent", time_agent)
+
+    async def run():
+        onde["loop_thread"] = threading.current_thread()
+        return await orch.execute("que horas sao", "s1")
+
+    assert asyncio.run(run()) == "ok"
+    assert onde["thread"] is not onde["loop_thread"]
