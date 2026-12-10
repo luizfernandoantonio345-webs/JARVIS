@@ -20,6 +20,8 @@ httpx>=0.27.0
 pywebpush>=2.0.0             # notificacoes no iPhone (Web Push)
 aiohttp>=3.9.0
 websockets>=12.0
+ddgs==9.16.1                 # busca na internet sem chave (Bing/Yahoo/DuckDuckGo)
+trafilatura==2.4.0           # extrai o texto principal das paginas pesquisadas
 
 # ── Local LLM ─────────────────────────────────────────────────────────────────
 ollama>=0.2.0

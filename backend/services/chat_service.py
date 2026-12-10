@@ -131,6 +131,69 @@ def _persist_response(session_id: str, message: str, response: str, action: str)
     set_cached(session_id, message, response)
 
 
+
+# ── Internet: pesquisa antes de responder (ou depois, se o modelo recusar) ───
+def _pesquisa_web(message: str):
+    """Gerador: emite os passos para a tela e devolve a Pesquisa (ou None)."""
+    from services import internet
+    pergunta = _raw_query(message)
+    yield {"type": "step", "id": "web", "estado": "ativo",
+           "texto": f"Pesquisando na internet: {internet.consulta_de(pergunta)}"}
+    lendo: list[str] = []
+    try:
+        p = internet.pesquisar(pergunta, ao_ler=lendo.append)
+    except Exception as exc:
+        log.warning("[INTERNET] pesquisa falhou: %s", exc)
+        p = None
+    if not p or not p.contexto:
+        yield {"type": "step", "id": "web", "estado": "erro",
+               "texto": "Não consegui pesquisar agora (sem resultado ou sem conexão)"}
+        return None
+    for site in lendo:
+        yield {"type": "step", "id": f"ler:{site}", "estado": "ok" if site in p.lidas else "erro",
+               "texto": f"{'Li' if site in p.lidas else 'Não abriu'}: {site}"}
+    yield {"type": "step", "id": "web", "estado": "ok",
+           "texto": f"{len(p.resultados)} resultados para: {p.consulta}"}
+    yield {"type": "sources", "consulta": p.consulta, "items": p.fontes()}
+    return p
+
+
+def _mensagens_com_web(message: str, session_id: str, pesquisa) -> list[dict]:
+    from services import internet
+    msgs = _build_direct_chat_messages(message, session_id)
+    msgs.insert(len(msgs) - 1, {"role": "system", "content": internet.instrucao(pesquisa)})
+    return msgs
+
+
+def _responder_com_web(message: str, session_id: str, pesquisa):
+    """Gerador de tokens da resposta baseada na pesquisa; devolve o texto."""
+    from core.resposta_guard import sanitizar
+    yield {"type": "step", "id": "resposta", "estado": "ativo", "texto": "Escrevendo a resposta com as fontes"}
+    partes: list[str] = []
+    for token in call_llm_stream(_mensagens_com_web(message, session_id, pesquisa)):
+        partes.append(token)
+        yield {"type": "token", "content": token}
+    yield {"type": "step", "id": "resposta", "estado": "ok", "texto": "Resposta pronta"}
+    return sanitizar("".join(partes))
+
+
+def _corrigir_recusa(message: str, session_id: str, response: str, action: str):
+    """
+    O modelo disse que não tem internet: pesquisa e responde de novo.
+    Devolve (texto_final, pesquisou). Emite 'reset' para a tela trocar o texto.
+    """
+    from services import internet
+    if not internet.recusou_internet(response):
+        return response, False
+    log.info("[INTERNET] modelo recusou ('sem internet'); pesquisando e respondendo de novo")
+    pesquisa = yield from _pesquisa_web(message)
+    if pesquisa is None:
+        return response, False
+    yield {"type": "reset"}
+    novo = yield from _responder_com_web(message, session_id, pesquisa)
+    return novo, True
+
+
 def process_message(message: str, session_id: str) -> str:
     # ── Cache hit ────────────────────────────────────────────────────────────
     cached = get_cached(session_id, message)
@@ -138,8 +201,25 @@ def process_message(message: str, session_id: str) -> str:
         log.debug("[session=%s] cache hit", session_id)
         return cached
 
+    # ── Internet: pergunta que pede dado atual ───────────────────────────────
+    from services import internet
+    if internet.precisa_internet(_raw_query(message)):
+        try:
+            pesquisa = internet.pesquisar(_raw_query(message))
+        except Exception as exc:
+            log.warning("[INTERNET] pesquisa falhou: %s", exc)
+            pesquisa = None
+        if pesquisa and pesquisa.contexto:
+            response = call_llm(_mensagens_com_web(message, session_id, pesquisa), force_local=True)
+            _persist_response(session_id, message, response, action="web")
+            return response
+
     if _should_fast_path_chat(message):
         response = call_llm(_build_direct_chat_messages(message, session_id), force_local=True)
+        if internet.recusou_internet(response):
+            pesquisa = internet.pesquisar(_raw_query(message))
+            if pesquisa.contexto:
+                response = call_llm(_mensagens_com_web(message, session_id, pesquisa), force_local=True)
         _persist_response(session_id, message, response, action="chat_fast")
         return response
 
@@ -202,7 +282,24 @@ def process_message_stream(
       {"type": "token", "content": "..."}
       {"type": "done",  "action": "...", "task_id": None}
       {"type": "error", "detail": "..."}
+      {"type": "step",  "id": "...", "estado": "ativo|ok|erro", "texto": "..."}  passos (tela)
+      {"type": "sources", "consulta": "...", "items": [...]}                    fontes da web
+      {"type": "reset"}                                    a tela descarta o texto ja recebido
     """
+    # ── Internet: pergunta que pede dado atual ───────────────────────────────
+    from services import internet
+    if internet.precisa_internet(_raw_query(message)):
+        pesquisa = yield from _pesquisa_web(message)
+        if pesquisa is not None:
+            try:
+                response = yield from _responder_com_web(message, session_id, pesquisa)
+            except Exception as e:
+                yield {"type": "error", "detail": str(e)}
+                return
+            _persist_response(session_id, message, response, action="web")
+            yield {"type": "done", "action": "web", "task_id": None}
+            return
+
     if _should_fast_path_chat(message):
         full_response_parts: list[str] = []
         try:
@@ -215,6 +312,10 @@ def process_message_stream(
 
         from core.resposta_guard import sanitizar
         response = sanitizar("".join(full_response_parts))
+        try:
+            response, _ = yield from _corrigir_recusa(message, session_id, response, "chat_fast")
+        except Exception as e:
+            log.warning("[INTERNET] correcao da recusa falhou: %s", e)
         _persist_response(session_id, message, response, action="chat_fast")
         yield {"type": "done", "action": "chat_fast", "task_id": None}
         return
@@ -328,6 +429,10 @@ def process_message_stream(
 
     response       = "".join(full_response_parts)
     primary_action = first_step.action
+    try:
+        response, _ = yield from _corrigir_recusa(message, session_id, response, primary_action)
+    except Exception as e:
+        log.warning("[INTERNET] correcao da recusa falhou: %s", e)
 
     _persist_response(session_id, message, response, action=primary_action)
     save_intent(session_id, message, intent_model, response)

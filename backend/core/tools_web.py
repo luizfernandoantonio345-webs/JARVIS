@@ -18,32 +18,14 @@ from __future__ import annotations
 
 import logging
 import os
-import re
-import urllib.parse
 
-import httpx
+from services.internet import _strip_html  # noqa: F401  (texto de HTML: um so lugar)
 
 from .tool_registry import tool, truncate
 
 log = logging.getLogger("jarvis.tools.web")
 
 HTTP_TIMEOUT = 20
-USER_AGENT = "Mozilla/5.0 (compatible; JARVIS/1.0)"
-
-
-def _strip_html(html: str) -> str:
-    """Extrai texto legível de HTML sem depender de biblioteca externa."""
-    html = re.sub(r"(?is)<(script|style|noscript|svg|head)[^>]*>.*?</\1>", " ", html)
-    html = re.sub(r"(?is)<br\s*/?>", "\n", html)
-    html = re.sub(r"(?is)</(p|div|li|h[1-6]|tr)>", "\n", html)
-    text = re.sub(r"(?s)<[^>]+>", " ", html)
-    text = (
-        text.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
-        .replace("&gt;", ">").replace("&quot;", '"').replace("&#39;", "'")
-    )
-    text = re.sub(r"[ \t]+", " ", text)
-    text = re.sub(r"\n\s*\n\s*\n+", "\n\n", text)
-    return text.strip()
 
 
 @tool(
@@ -66,50 +48,17 @@ def _strip_html(html: str) -> str:
     read_only=True,
 )
 def web_search(query: str, max_results: int = 5) -> str:
-    encoded = urllib.parse.quote(query)
-    results: list[str] = []
-
-    # 1) Resposta direta do DuckDuckGo, quando existir.
-    try:
-        with httpx.Client(timeout=HTTP_TIMEOUT, headers={"User-Agent": USER_AGENT}) as c:
-            data = c.get(
-                f"https://api.duckduckgo.com/?q={encoded}&format=json"
-                f"&no_redirect=1&no_html=1"
-            ).json()
-        if data.get("AbstractText"):
-            src = data.get("AbstractURL", "")
-            results.append(f"[resumo] {data['AbstractText']}\n  fonte: {src}")
-        if data.get("Answer"):
-            results.append(f"[resposta direta] {data['Answer']}")
-    except Exception as exc:  # degrada sem derrubar o agente
-        log.debug("[WEB] instant answer falhou: %s", exc)
-
-    # 2) Resultados orgânicos pelo HTML leve do DuckDuckGo.
-    try:
-        with httpx.Client(timeout=HTTP_TIMEOUT, headers={"User-Agent": USER_AGENT},
-                          follow_redirects=True) as c:
-            html = c.get(f"https://html.duckduckgo.com/html/?q={encoded}").text
-        blocks = re.findall(
-            r'(?is)<a[^>]+class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>'
-            r'.*?(?:class="result__snippet"[^>]*>(.*?)</a>)?',
-            html,
-        )
-        for href, title, snippet in blocks[:max_results]:
-            t = _strip_html(title)
-            s = _strip_html(snippet or "")
-            # O DDG embrulha o destino real em uma URL de redirecionamento.
-            m = re.search(r"uddg=([^&]+)", href)
-            url = urllib.parse.unquote(m.group(1)) if m else href
-            results.append(f"- {t}\n  {url}\n  {s}".rstrip())
-    except Exception as exc:
-        log.warning("[WEB] busca falhou: %s", exc)
-
-    if not results:
+    # Busca unica do JARVIS (services/internet): ddgs (Bing/Yahoo) com reserva
+    # no HTML do DuckDuckGo; devolve titulo, link e trecho de cada resultado.
+    from services.internet import buscar
+    res = buscar(query, n=max(1, min(10, int(max_results or 5))))
+    if not res:
         return (
             f"Nenhum resultado para: {query}. "
             "Tente reformular com outros termos, ou use fetch_url se souber o endereço."
         )
-    return truncate("\n\n".join(results), 10_000)
+    return truncate("\n\n".join(
+        f"- {r.titulo}\n  {r.url}" + (f"\n  {r.trecho}" if r.trecho else "") for r in res), 10_000)
 
 
 @tool(
@@ -130,21 +79,15 @@ def web_search(query: str, max_results: int = 5) -> str:
     read_only=True,
 )
 def fetch_url(url: str) -> str:
+    from services.internet import endereco_publico, ler_pagina
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
-    try:
-        with httpx.Client(timeout=HTTP_TIMEOUT, headers={"User-Agent": USER_AGENT},
-                          follow_redirects=True) as c:
-            resp = c.get(url)
-        if resp.status_code >= 400:
-            return f"ERRO: {url} respondeu HTTP {resp.status_code}."
-        ctype = resp.headers.get("content-type", "")
-        body = resp.text if "html" in ctype or "text" in ctype or "json" in ctype else ""
-        if not body:
-            return f"ERRO: conteúdo não textual ({ctype})."
-        return truncate(_strip_html(body) if "html" in ctype else body, 15_000)
-    except Exception as exc:
-        return f"ERRO ao abrir {url}: {exc}"
+    if not endereco_publico(url):
+        return f"ERRO: {url} aponta para a rede local; só endereços públicos da internet."
+    pag = ler_pagina(url, limite=15_000, timeout=HTTP_TIMEOUT)
+    if pag is None or not pag.texto:
+        return f"ERRO: não consegui ler {url} (fora do ar, não é HTML ou recusou)."
+    return truncate((f"{pag.titulo}\n\n" if pag.titulo else "") + pag.texto, 15_000)
 
 
 @tool(
