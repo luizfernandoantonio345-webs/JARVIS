@@ -157,6 +157,43 @@ Copy `.env.example` to `.env` and adjust as needed. All variables are optional �
 
 ---
 
+## JARVIS v6 (feature flags)
+
+Tudo da v6 vem **desligado**: sem nenhuma flag, o app é a v5. Ligue no `.env` só o que quiser (`FEATURE_X=true` ou `JARVIS_FEATURE_X=true`) e reinicie. Detalhes em [docs/v6/CHANGELOG.md](docs/v6/CHANGELOG.md) e checklist em [docs/v6/REGRESSAO.md](docs/v6/REGRESSAO.md).
+
+| Flag | O que liga | |
+|------|-----------|---|
+| `FEATURE_ORB` | Orb 3D de partículas no Início, reage ao estado e à voz | ![orb](docs/v6/img/orb.jpg) |
+| `FEATURE_PRODUCTIVITY` | Tarefas, lembretes, hábitos, timers/pomodoro, copiados, rotinas por voz, gravação de tela | ![produtividade](docs/v6/img/produtividade.jpg) |
+| `FEATURE_PC_HEALTH` | Meu PC: nota de saúde, métricas ao vivo, processos, limpeza de temporários, inicialização (sempre com simulação + confirmação) | ![meu pc](docs/v6/img/meu-pc.jpg) |
+| `FEATURE_GLOBE` | Globo com dados públicos: terremotos, incêndios, desastres, voos, satélites, clima, rádios, lugares, CEP | ![globo](docs/v6/img/globo.jpg) |
+| `FEATURE_OFFICE3D` | Escritório 3D: o que cada agente está fazendo agora | ![escritório](docs/v6/img/escritorio.jpg) |
+| `FEATURE_CONNECTORS` | WhatsApp (Evolution API), e-mail, GitHub, Notion, pasta do PC, Context7, MCP; credenciais cifradas | ![conexões](docs/v6/img/conexoes.jpg) |
+| `FEATURE_ACTIONS` | `POST /api/actions/{nome}` (Stream Deck, hotkey, celular) + widget de clima no Início | ![clima](docs/v6/img/clima.jpg) |
+
+| Variável | Padrão | Para quê |
+|----------|--------|----------|
+| `JARVIS_V6_DB` | `backend/data/v6.db` | Banco SQLite da v6 |
+| `JARVIS_ENCRYPTION_KEY` | *(vazio = `data/v6-secret.key`)* | Chave Fernet do cofre das conexões. Recomendado definir |
+| `JARVIS_ACTIONS_TOKEN` | *(vazio = só deste PC)* | Token Bearer que só dispara atalhos (para o celular) |
+| `JARVIS_RECORDINGS_DIR` | `~/Videos/JARVIS` | Pasta das gravações de tela |
+| `JARVIS_FFMPEG` | `ffmpeg` do PATH | Binário do ffmpeg |
+| `FIRMS_MAP_KEY` | *(vazio)* | Camada de incêndios (NASA FIRMS, grátis) |
+| `MAPILLARY_TOKEN` | *(vazio)* | Fotos de rua (Mapillary, grátis) |
+| `WINDY_WEBCAMS_KEY` | *(vazio)* | Webcams (Windy, grátis) |
+| `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` | *(vazio)* | Voos com limite maior (opcional) |
+
+Atalho físico, deste PC (sem token):
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/actions/comando -H "X-Jarvis-Confirm: 1" \
+     -H "Content-Type: application/json" -d '{"texto": "iniciar pomodoro"}'
+```
+
+Do celular, com `JARVIS_ACTIONS_TOKEN` definido: `Authorization: Bearer <token>`. `GET /api/actions` lista as ações (rotinas, `comando`, `falar`, `clima`).
+
+---
+
 ## API Endpoints
 
 | Method | Route | Description |
