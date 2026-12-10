@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -65,13 +66,65 @@ _REGISTRO: list[Comando] = []
 _DINAMICOS: list[tuple[str, Callable[[str], Resposta | None]]] = []
 
 
+def _sem_acento(c: str) -> str:
+    b = "".join(x for x in unicodedata.normalize("NFKD", c) if not unicodedata.combining(x))
+    return b if len(b) == 1 else c  # mantem 1 caractere por caractere
+
+
+def _sub2(pattern: str, repl: str, a: str, b: str) -> tuple[str, str]:
+    """re.sub em a (sem acento) aplicando os mesmos cortes em b (original)."""
+    oa, ob, last = [], [], 0
+    for m in re.finditer(pattern, a):
+        oa += [a[last:m.start()], repl]
+        ob += [b[last:m.start()], repl]
+        last = m.end()
+    oa.append(a[last:])
+    ob.append(b[last:])
+    return "".join(oa), "".join(ob)
+
+
+def _lower1(c: str) -> str:
+    low = c.lower()
+    return low if len(low) == 1 else c
+
+
+def normalizar_par(texto: str) -> tuple[str, str]:
+    """
+    (frase normalizada, mesma frase como o usuario escreveu: acentos e
+    maiusculas). As duas tem o mesmo tamanho, entao um trecho casado na
+    primeira (m.span) recorta o original na segunda.
+    """
+    orig = (texto or "").strip()
+    t = "".join(_sem_acento(_lower1(c)) for c in orig)
+    t, orig = _sub2(r"^(?:hey|ei|oi|ok)?\s*jarvis[\s,:!.-]*", "", t, orig)
+    t, orig = _sub2(r"[\s.!?;,]+$", "", t, orig)
+    t, orig = _sub2(r"[,;!?]\s+", " ", t, orig)  # "bom dia, jarvis" (mas "1,5 minutos" fica)
+    t, orig = _sub2(r"\s+", " ", t, orig)
+    return t, orig
+
+
 def normalizar(texto: str) -> str:
     """minusculas, sem acento, sem 'jarvis,' no inicio, sem pontuacao final."""
-    t = unicodedata.normalize("NFKD", texto or "")
-    t = "".join(c for c in t if not unicodedata.combining(c)).lower().strip()
-    t = re.sub(r"^(?:hey|ei|oi|ok)?\s*jarvis[\s,:!.-]*", "", t)
-    t = re.sub(r"[\s.!?;,]+$", "", t)
-    return re.sub(r"\s+", " ", t)
+    return normalizar_par(texto)[0]
+
+
+def chave(texto: str) -> str:
+    """Para comparar nomes sem ligar para acento e maiusculas."""
+    return "".join(_sem_acento(c) for c in (texto or "").casefold()).strip()
+
+
+_original: ContextVar[str] = ContextVar("frase_original", default="")
+
+
+def original(m: re.Match, grupo: int = 1) -> str:
+    """Trecho do grupo como o usuario falou/digitou (acentos e maiusculas)."""
+    acc = _original.get()
+    ini, fim = m.span(grupo)
+    if ini < 0:
+        return ""
+    if len(acc) == len(m.string):
+        return acc[ini:fim]
+    return m.group(grupo)
 
 
 def colide_com_v5(frase: str) -> str | None:
@@ -110,9 +163,10 @@ def interceptar(texto: str) -> Resposta | None:
     """Resposta da v6 para a frase, ou None para seguir o fluxo da v5."""
     if not texto or len(texto) > 300:
         return None
-    frase = normalizar(texto)
+    frase, acentuada = normalizar_par(texto)
     if not frase:
         return None
+    _original.set(acentuada)
 
     for flag, fn in _DINAMICOS:          # rotinas primeiro: o usuario escolheu
         if not enabled(flag):

@@ -244,6 +244,9 @@ function bindUiEvents() {
     if (d.notify && 'Notification' in window && Notification.permission === 'granted') {
       try { new Notification('JARVIS', { body: d.notify }); } catch { /* sem notificacao nativa */ }
     }
+    if (d.speak && window.JarvisTTS) {
+      try { window.JarvisTTS.falar(d.speak); } catch { /* TTS indisponivel */ }
+    }
     window.dispatchEvent(new CustomEvent('v6:ui', { detail: msg }));
   });
 }
