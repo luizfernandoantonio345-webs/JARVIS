@@ -35,8 +35,6 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             # Audio silencioso (keep-alive do MediaSession) e data: no app.js
             "media-src 'self' data: blob:; "
             "font-src 'self'; "
-            # data:: audio silencioso que mantem a MediaSession (botao do headset)
-            "media-src 'self' data: blob:; "
             "connect-src 'self' ws: wss:; "  # Allow WebSocket
             "frame-ancestors 'none'; "
             "base-uri 'self'; "
