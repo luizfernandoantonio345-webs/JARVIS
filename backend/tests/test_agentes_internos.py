@@ -176,3 +176,39 @@ def test_agentes_recebem_so_o_pedido_sem_memoria_e_rag(monkeypatch):
     assert cs.process_message(enriquecida, "t") == "feito"
     assert vistos == {"rota": "escreva um código que soma dois números",
                       "agentes": "escreva um código que soma dois números"}
+
+
+# ── atalho turbo: adaptar resposta parecida ──────────────────────────────────
+
+def test_turbo_adapta_sem_gravar_o_prompt_na_memoria(monkeypatch):
+    """Gravado, o prompt 'Adapt this previous...' virava a lembranca mais parecida
+    da proxima pergunta e se aninhava (40 camadas na memoria de uma instancia)."""
+    import core.intent_classifier as ic
+    c = ic.IntentClassifier()
+    monkeypatch.setattr(c, "classify", lambda q: "simple")
+    monkeypatch.setattr(ic, "fast_path_intent", lambda q: None)
+    monkeypatch.setattr(ic, "cache_get", lambda q: None)
+    parecida = types.SimpleNamespace(distance=0.1, text="User: como passar cafe\nAssistant: Use filtro.")
+    monkeypatch.setattr(c.memory, "query_similar", lambda q, top_k=1: [parecida])
+    chamadas = []
+    monkeypatch.setattr(llm_service, "call_llm", lambda msgs, **k: (chamadas.append(k), "Use filtro de papel.")[1])
+    assert c.get_simple_response("como passo um cafe coado?") == "Use filtro de papel."
+    assert chamadas == [{"interno": True}]
+
+
+def test_rota_manda_so_a_pergunta_para_o_atalho_turbo(client, monkeypatch):
+    from routes import chat as chat_mod
+    monkeypatch.setattr(chat_mod, "_with_memory_context", lambda m: "[MEMORIA DO USUARIO]\n- identity/name: X\n\n" + m)
+    vistas = []
+
+    class Cls:
+        def classify(self, msg):
+            return "simple"
+
+        def get_simple_response(self, msg, sid):
+            vistas.append(msg)
+            return "ok"
+    monkeypatch.setattr(chat_mod, "get_intent_classifier", lambda: Cls())
+    r = client.post("/chat/stream", json={"message": "como passo um cafe coado?", "session_id": "t"})
+    assert r.status_code == 200
+    assert vistas == ["como passo um cafe coado?"]

@@ -248,7 +248,9 @@ def chat(request: ChatRequest):
     record_cache_hit(f"classifier_{tier}")
 
     if tier != "complex":
-        simple_resp = classifier.get_simple_response(enriched_message, request.session_id)
+        # so a pergunta: com o bloco de memoria na frente a busca por resposta
+        # parecida casava com o bloco, nao com o assunto
+        simple_resp = classifier.get_simple_response(request.message, request.session_id)
         if simple_resp:
             latency = (time.monotonic() * 1000 - t0)
             record_llm_latency(latency, "turbo_sync", tier, cached=True)
@@ -329,7 +331,9 @@ def chat_stream(request: ChatRequest):
             record_cache_hit(f"classifier_{tier}")
 
             if tier != "complex":
-                simple_resp = classifier.get_simple_response(enriched_message, request.session_id)
+                # so a pergunta: com o bloco de memoria na frente a busca por resposta
+                # parecida casava com o bloco, nao com o assunto
+                simple_resp = classifier.get_simple_response(request.message, request.session_id)
                 if simple_resp:
                     latency = (time.monotonic() * 1000 - t0)
                     record_llm_latency(latency, "turbo_stream", tier, cached=True)

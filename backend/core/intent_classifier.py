@@ -193,10 +193,12 @@ Previous: {similar[0].text[:200]}
 
 New query: {query}
 
-Keep response concise (<100 words)."""
+Keep response concise (<100 words). Reply in Brazilian Portuguese."""
                 try:
                     msgs = [{"role": "user", "content": prompt}]
-                    response = call_llm(msgs)
+                    # interno: este prompt nao vai para a memoria. Gravado, virava a
+                    # "resposta parecida" da proxima vez e se aninhava sem fim.
+                    response = call_llm(msgs, interno=True)
                     if response:
                         return response
                 except Exception:
