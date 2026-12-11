@@ -459,6 +459,13 @@ async def _aquecer_rag():
         return
     await asyncio.sleep(3)
     try:
+        # o modelo de embeddings (memoria, cache e RAG): ~9 s de carga que
+        # cairiam na primeira pergunta
+        from memory.embedding_service import modelo
+        await asyncio.to_thread(modelo)
+    except Exception as e:
+        log.debug('[EMBED] aquecimento: %s', e)
+    try:
         from services.rag_service import _is_available, _get_collection
         if _is_available():
             await asyncio.to_thread(_get_collection)

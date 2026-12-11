@@ -1,18 +1,43 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import math
-from functools import lru_cache
+import threading
 from typing import List
+
+log = logging.getLogger("jarvis.embedding")
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 FALLBACK_DIM = 384
 
 
-@lru_cache(maxsize=1)
-def _load_model():
-    from sentence_transformers import SentenceTransformer
-    return SentenceTransformer(MODEL_NAME, device="cpu")  # VRAM fica toda para o LLM
+_modelo = None
+_trava = threading.Lock()
+
+
+def modelo():
+    """O modelo de embeddings, uma instancia so para memoria, cache e RAG.
+
+    Usa primeiro a copia ja baixada: sem isso a biblioteca consulta o
+    HuggingFace a cada carga e, com HTTP 429, fica tentando de novo e trava a
+    primeira resposta por dezenas de segundos. So baixa se nao houver copia.
+    CPU: a VRAM fica toda para o LLM.
+    """
+    global _modelo
+    if _modelo is None:
+        with _trava:
+            if _modelo is None:
+                from sentence_transformers import SentenceTransformer
+                try:
+                    _modelo = SentenceTransformer(MODEL_NAME, device="cpu", local_files_only=True)
+                except Exception as exc:
+                    log.info("[EMBED] sem copia local (%s): baixando %s", type(exc).__name__, MODEL_NAME)
+                    _modelo = SentenceTransformer(MODEL_NAME, device="cpu")
+    return _modelo
+
+
+_load_model = modelo  # nome antigo
 
 
 def _fallback_embedding(text: str) -> List[float]:

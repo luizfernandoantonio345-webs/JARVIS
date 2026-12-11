@@ -85,9 +85,8 @@ def _get_collection():
 def _get_embedder():
     global _embedder
     if _embedder is None:
-        from sentence_transformers import SentenceTransformer
-        # Modelo pequeno (~22MB) para velocidade
-        _embedder = SentenceTransformer("all-MiniLM-L6-v2", device="cpu")  # VRAM fica para o LLM
+        from memory.embedding_service import modelo
+        _embedder = modelo()  # o mesmo da memoria (all-MiniLM-L6-v2, CPU)
         log.info("[RAG] Embedder carregado: all-MiniLM-L6-v2")
     return _embedder
 

@@ -290,3 +290,38 @@ def test_anuncio_do_buscador_nao_vira_fonte(monkeypatch):
     monkeypatch.setitem(sys.modules, "ddgs", SimpleNamespace(DDGS=D))
     res = internet._via_ddgs("preço do iphone 17", 6, False)
     assert [r.site for r in res] == ["kabum.com.br"]
+
+
+# ── modelo de embeddings ─────────────────────────────────────────────────────
+
+def test_embeddings_usa_copia_local_e_uma_instancia(monkeypatch):
+    """Sem local_files_only, cada carga consultava o HuggingFace (HTTP 429 travava ~30 s)."""
+    import sys
+    from types import SimpleNamespace
+    from memory import embedding_service as es
+    chamadas = []
+
+    def st(nome, device=None, local_files_only=False):
+        chamadas.append(local_files_only)
+        return SimpleNamespace(nome=nome)
+    monkeypatch.setitem(sys.modules, "sentence_transformers", SimpleNamespace(SentenceTransformer=st))
+    monkeypatch.setattr(es, "_modelo", None)
+    assert es.modelo() is es.modelo()
+    assert chamadas == [True]
+
+
+def test_embeddings_baixa_se_nao_houver_copia(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from memory import embedding_service as es
+    chamadas = []
+
+    def st(nome, device=None, local_files_only=False):
+        chamadas.append(local_files_only)
+        if local_files_only:
+            raise OSError("sem copia")
+        return SimpleNamespace(nome=nome)
+    monkeypatch.setitem(sys.modules, "sentence_transformers", SimpleNamespace(SentenceTransformer=st))
+    monkeypatch.setattr(es, "_modelo", None)
+    es.modelo()
+    assert chamadas == [True, False]
