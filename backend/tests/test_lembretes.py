@@ -231,3 +231,10 @@ def test_banco_antigo_ganha_a_coluna_dias(tmp_path, monkeypatch):
     c.close()
     monkeypatch.setattr(lb, "DB", db)
     assert [t for _, t, _ in lb.vencidos(10)] == ["velho"]
+
+
+@pytest.mark.parametrize("dias,fala", [("0123456", "todo dia"), ("01234", "de segunda a sexta"),
+                                       ("56", "nos fins de semana"), ("5", "todo sábado"), ("6", "todo domingo"),
+                                       ("13", "toda terça e quinta"), ("024", "toda segunda, quarta e sexta")])
+def test_fala_dos_dias(dias, fala):
+    assert lb._falar_dias(dias) == fala

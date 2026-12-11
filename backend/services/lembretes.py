@@ -154,7 +154,8 @@ def _falar_dias(dias: str) -> str:
     if dias == "56":
         return "nos fins de semana"
     nomes = [_NOMES[int(d)] for d in dias]
-    return "toda " + (nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1])
+    todo = "todo " if dias[0] in "56" else "toda "   # o sabado, o domingo
+    return todo + (nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1])
 
 
 def _proxima(quando: float, dias: str, depois_de: float) -> float:
