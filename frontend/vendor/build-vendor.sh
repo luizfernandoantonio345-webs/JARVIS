@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 npm ci --no-audit --no-fund
 rm -rf modules
-npx esbuild src/three.js src/globe.js \
+npx esbuild src/three.js src/globe.js src/rosto.js \
   --bundle --splitting --format=esm --minify --target=es2020 \
   --legal-comments=linked --chunk-names=chunk-[hash] \
   --outdir=modules

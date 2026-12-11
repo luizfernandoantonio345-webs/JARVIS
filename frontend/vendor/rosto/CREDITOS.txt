@@ -1,0 +1,20 @@
+facecap.glb — malha facial com 52 blendshapes ARKit
+
+Modelo "Face Cap", de Bannaflak (https://www.bannaflak.com/face-cap/), cedido
+ao projeto three.js e distribuido nos exemplos dele:
+  https://github.com/mrdoob/three.js/blob/r187/examples/models/gltf/facecap.glb
+  (adicionado no PR mrdoob/three.js#22514, exemplo webgl_morphtargets_face)
+
+O arquivo original nao declara licenca propria; o three.js o distribui junto
+do repositorio (licenca MIT, ver ../modules/LICENSE-three.txt) com o credito
+"model by Face Cap". Mantenha este credito.
+
+Alteracao feita aqui (converte.mjs, com @gltf-transform 4 e meshoptimizer):
+descomprimido (sem EXT_meshopt_compression) e sem a textura KTX2, para o
+navegador nao precisar de WebAssembly nem de workers blob: (a CSP do JARVIS
+bloqueia os dois). A geometria e os 52 blendshapes estao intactos.
+
+Regerar:
+  npm i @gltf-transform/core@4 @gltf-transform/extensions@4 \
+        @gltf-transform/functions@4 meshoptimizer@0.22
+  node converte.mjs facecap-original.glb facecap.glb
