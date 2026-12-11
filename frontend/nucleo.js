@@ -72,7 +72,9 @@
       cvGL.style.width = W + 'px'; cvGL.style.height = H + 'px';
     }
     cx = W / 2; cy = H * 0.47;
-    S = Math.min(W * 0.42, H * 0.8) * 0.3;
+    // celular (retrato): pela largura; na formula do desktop o rosto ficava
+    // com ~100 px no meio de uma tela vazia
+    S = W < 700 ? Math.min(W * 0.27, H * 0.14) : Math.min(W * 0.42, H * 0.8) * 0.3;
     legenda.style.top = Math.round(cy + S * 1.5) + 'px';
   }
   medir();

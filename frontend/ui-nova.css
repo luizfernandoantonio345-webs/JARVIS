@@ -470,8 +470,48 @@ html.ui-nova.nv-so-rosto #restext ol, html.ui-nova.nv-so-rosto #restext li { dis
   html.ui-nova.nv-so-rosto #restext { font-size: 15.5px; }
 }
 
+/* bordas do canvas do rosto se dissolvem no fundo (sem retângulo do bloom) */
+html.ui-nova #nv-rosto {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 84%, transparent 100%),
+                      linear-gradient(to right, transparent 0, #000 12%, #000 88%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 84%, transparent 100%),
+              linear-gradient(to right, transparent 0, #000 12%, #000 88%, transparent 100%);
+  mask-composite: intersect;
+}
+html.ui-nova #nv-colunas { display: contents; }
 html.ui-nova.nv-so-rosto #pttBtn {
   background: rgba(0, 32, 46, .72) !important; border: 1px solid var(--nv-line-2) !important;
   box-shadow: 0 0 22px rgba(0, 229, 255, .22), inset 0 0 12px rgba(0, 229, 255, .08) !important;
   color: var(--nv-text) !important; opacity: 1 !important; filter: none !important;
+}
+
+/* ── celular e telas estreitas ──────────────────────────────────────────── */
+@media (max-width: 999px) {
+  /* sugestões cobriam a resposta; o rodapé ficava sob o menu da v6 */
+  html.ui-nova #suggChips, html.ui-nova #stbar, html.ui-nova #focusBtn { display: none !important; }
+  html.ui-nova #respanel { font-family: var(--nv-font); }
+  html.ui-nova #restext { font: 14.5px/1.6 var(--nv-font); letter-spacing: 0; color: var(--nv-text); white-space: normal; }
+
+  /* painéis pedidos: uma folha rolável com os cards empilhados */
+  html.ui-nova:not(.nv-so-rosto) #nv-colunas {
+    display: block; position: fixed; z-index: 30;
+    top: calc(12px + env(safe-area-inset-top, 0px)); left: 10px; right: 10px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding-bottom: 8px;
+  }
+  html.ui-nova:not(.nv-so-rosto) #nv-colunas .nv-col { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+  html.ui-nova:not(.nv-so-rosto) #nv-colunas .w.show,
+  html.ui-nova:not(.nv-so-rosto) #nv-colunas #v6-weather {
+    display: flex !important; flex-direction: column; position: relative !important; inset: auto !important;
+    width: auto !important; height: auto !important; max-height: none !important; transform: none !important;
+    opacity: 1; pointer-events: auto;
+    background: rgba(5, 14, 22, .88); border: 1px solid var(--nv-line); border-radius: var(--nv-r);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  html.ui-nova:not(.nv-so-rosto) #nv-colunas .w:not(.show) { display: none !important; }
+  html.ui-nova:not(.nv-so-rosto) #nv-colunas #w0 .wb, html.ui-nova:not(.nv-so-rosto) #nv-colunas #w1 .wb { max-height: 38vh; overflow-y: auto; }
+  /* com a folha aberta, a resposta está no card Conversa */
+  html.ui-nova:not(.nv-so-rosto) #respanel { display: none !important; }
 }

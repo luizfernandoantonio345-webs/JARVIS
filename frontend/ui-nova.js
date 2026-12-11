@@ -80,7 +80,11 @@
     });
     mover(esq, ['w2', 'w3']);
     mover(dir, ['w0', 'w1']);
-    cena.append(esq, dir);
+    // contêiner transparente no desktop; no celular vira a folha rolável
+    // dos painéis (ui-nova.css, modo-rosto.js)
+    const colunas = div('nv-colunas');
+    colunas.append(esq, dir);
+    cena.appendChild(colunas);
 
     // o widget de clima da v6 entra depois (import dinamico): vai para a
     // esquerda, entre Sistema e Agentes, quando aparecer
