@@ -130,7 +130,9 @@ async function iniciar() {
     host.remove();
     return;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  // tela larga: 1 pixel por pixel CSS (no monitor o 1,1 do zoom so custava
+  // 20% a mais de GPU); no celular a tela densa pede ate 1,5
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth >= 1000 ? 1 : 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setClearColor(0x000000, 0);
   host.appendChild(renderer.domElement);
@@ -211,7 +213,7 @@ async function iniciar() {
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     composer.setSize(w, h);
-    bloom.setSize(w, h);
+    bloom.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); // o brilho e borrado: meia resolucao basta
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -375,8 +377,16 @@ async function iniciar() {
     wireMat.opacity = st === 'thinking' ? 0.12 : 0.07;
   }
 
+  // 30 quadros por segundo: a 60 o rosto (cena + brilho) e as animacoes da
+  // tela deixavam GPU e renderizador em 100% e a janela travava.
+  // localStorage rosto_fps = 60 volta ao antigo.
+  let fpsMax = 30;
+  try { fpsMax = Math.min(60, Math.max(15, Number(localStorage.getItem('rosto_fps')) || 30)); } catch (_) { /* padrao */ }
+  const intervalo = 1000 / fpsMax;
+
   function quadro(agora) {
     if (desmontado || !visivel) return;
+    if (agora - antes < intervalo - 4) { raf = requestAnimationFrame(quadro); return; }
     // o carimbo do rAF pode ser anterior ao performance.now() lido antes dele:
     // dt negativo faria a suavizacao divergir (cabeca torta, clarao no bloom)
     const dt = Math.min(0.05, Math.max(0, (agora - antes) / 1000));

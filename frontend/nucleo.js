@@ -682,6 +682,18 @@ void main(){
     };
     window.drawRings = function () {};
     window.drawFx = function () {};
+    // estrelas de fundo (app.js): 350 circulos na tela inteira a 60 quadros
+    // por segundo. O brilho e lento; 15 quadros por segundo bastam.
+    const estrelas = window.drawStars;
+    let ultimaEstrela = 0;
+    if (typeof estrelas === 'function') {
+      window.drawStars = function () {
+        const agora = performance.now();
+        if (agora - ultimaEstrela < 66) return;
+        ultimaEstrela = agora;
+        estrelas();
+      };
+    }
     try { cxO.clearRect(0, 0, cxO.canvas.width, cxO.canvas.height); } catch (_) { /* ainda nao existe */ }
     return true;
   }
