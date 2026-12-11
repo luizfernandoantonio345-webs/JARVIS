@@ -279,6 +279,48 @@ def _comando_v6(texto: str) -> str | None:
         return None
 
 
+_CAMINHO_TURBO = {"instant": ("comando", "regra"), "v6": ("v6", "regra")}
+
+
+def _com_caderno(eventos, request, registrar, t0):
+    """Repassa os eventos e, no fim, anota a conversa no caderno (services/caderno.py)."""
+    from services import caderno
+    if not caderno.ligado():
+        yield from eventos
+        return
+    from services import llm_service
+    llm_service._origem("")
+    partes: list[str] = []
+    caminho = origem = ""
+    for linha in eventos:
+        yield linha
+        try:
+            ev = json.loads(linha[6:])
+        except Exception:
+            continue
+        tipo = ev.get("type")
+        if tipo == "token":
+            partes.append(ev.get("content") or "")
+        elif tipo == "reset":
+            partes.clear()
+        elif tipo == "turbo":
+            partes = [ev.get("fala") or ev.get("response") or ""]
+            caminho, origem = _CAMINHO_TURBO.get(ev.get("tier"), ("cache", "cache"))
+        elif tipo == "error":
+            caminho = "erro"
+            partes.append(ev.get("detail") or "")
+        elif tipo == "done" and not caminho:
+            acao = ev.get("action") or ""
+            caminho = "web" if acao == "web" else "modelo"
+    if not registrar[0]:
+        return
+    origem = llm_service.ultima_origem() or origem
+    ms = int(time.monotonic() * 1000 - t0)
+    # depois do ultimo evento: a tela ja recebeu tudo, o insert nao atrasa a resposta
+    caderno.registrar(request.session_id, request.message, "".join(partes),
+                      caminho or "modelo", origem, ms)
+
+
 @router.post("/stream")
 def chat_stream(request: ChatRequest):
     """
@@ -295,6 +337,8 @@ def chat_stream(request: ChatRequest):
     t0 = time.monotonic() * 1000
     enriched_message = _with_memory_context(request.message)
 
+    registrar = [False]  # o caderno so entra depois da senha do Modo Dono
+
     def _generate():
         # Modo Dono: senha de autorização antes de tudo (não loga, não vai ao LLM)
         dono = _modo_dono(request.message)
@@ -302,6 +346,14 @@ def chat_stream(request: ChatRequest):
             yield f"data: {json.dumps({'type': 'turbo', 'tier': 'instant', 'response': dono})}\n\n"
             yield f"data: {json.dumps({'type': 'done', 'action': 'turbo', 'tier': 'instant'})}\n\n"
             return
+        # "isso esta errado" / "boa resposta": marca a resposta anterior no caderno
+        from services import caderno
+        nota = caderno.retorno(request.message, request.session_id)
+        if nota:
+            yield f"data: {json.dumps({'type': 'turbo', 'tier': 'instant', 'response': nota})}\n\n"
+            yield f"data: {json.dumps({'type': 'done', 'action': 'turbo', 'tier': 'instant'})}\n\n"
+            return
+        registrar[0] = True
         # v6: comando de frase exata (paginas, timers, globo...). Antes dos
         # comandos de PC, que leriam "abrir o globo" como abrir um aplicativo.
         # None (flags desligadas ou frase que nao e da v6) segue igual.
@@ -356,7 +408,7 @@ def chat_stream(request: ChatRequest):
             yield f"data: {json.dumps({'type': 'error', 'detail': str(exc)})}\n\n"
 
     return StreamingResponse(
-        _generate(),
+        _com_caderno(_generate(), request, registrar, t0),
         media_type="text/event-stream",
         headers={
             "Cache-Control":               "no-cache",
@@ -368,6 +420,15 @@ def chat_stream(request: ChatRequest):
             "Access-Control-Allow-Origin": "*",
         },
     )
+
+
+@router.get("/caderno")
+def caderno_resumo(dias: float = Query(7, ge=0.01, le=3650), falhas: int = Query(30, ge=1, le=500)):
+    """O que o caderno de experiencias viu: caminhos, origens, resultados e falhas."""
+    from services import caderno
+    if not caderno.ligado():
+        return {"ligado": False}
+    return {"ligado": True, **caderno.resumo(dias, falhas)}
 
 
 @router.get("/model-info")

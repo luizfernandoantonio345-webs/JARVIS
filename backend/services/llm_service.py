@@ -56,6 +56,21 @@ USE_FINE_TUNED_MODEL = os.getenv("JARVIS_USE_FINE_TUNED_MODEL", "0").lower() in 
 OPENAI_API_URL    = os.getenv("OPENAI_API_URL",    "https://api.openai.com/v1/chat/completions")
 ANTHROPIC_API_URL = os.getenv("ANTHROPIC_API_URL", "https://api.anthropic.com/v1/messages")
 
+# Quem respondeu a ultima chamada ("ollama:qwen2.5:7b", "claude:...", ...).
+# O caderno (services/caderno.py) guarda isso: respostas do Claude ficam fora
+# do treino do modelo proprio (termos de uso). Um usuario so, uma conversa por
+# vez: um valor global basta.
+_ultima_origem = ""
+
+
+def _origem(valor: str) -> None:
+    global _ultima_origem
+    _ultima_origem = valor
+
+
+def ultima_origem() -> str:
+    return _ultima_origem
+
 
 # ── Response cache (local-only, deterministic calls) ──────────────────────────
 
@@ -326,6 +341,7 @@ def call_llm(
             prompt = "\n".join(f"{m.get('role')}: {m.get('content')}" for m in messages)
             tuned = get_fine_tuned_model_manager().generate(prompt)
             if tuned:
+                _origem("proprio:lora")
                 _guardar(tuned)
                 return tuned
         except Exception:
@@ -359,6 +375,7 @@ def _rotear(messages: list[dict], force_local: bool, force_api: bool,
 
     if force_local:
         result = _call_ollama(messages, timeout=timeout, compactar=not interno)
+        _origem("ollama:" + LOCAL_MODEL)
         guardar(result)
         return result
 
@@ -377,6 +394,7 @@ def _rotear(messages: list[dict], force_local: bool, force_api: bool,
         if _ANTHROPIC_KEY:
             try:
                 result = _call_claude(messages)
+                _origem("claude:" + CLAUDE_MODEL)
                 log.debug("LLM: served by Claude (%s)", CLAUDE_MODEL)
                 guardar(result)
                 return result
@@ -386,6 +404,7 @@ def _rotear(messages: list[dict], force_local: bool, force_api: bool,
         if _OPENAI_KEY:
             try:
                 result = _call_openai(messages)
+                _origem("openai:" + OPENAI_MODEL)
                 guardar(result)
                 return result
             except Exception as exc:
@@ -395,6 +414,7 @@ def _rotear(messages: list[dict], force_local: bool, force_api: bool,
             log.debug("No API keys configured — using local model")
 
     result = _call_ollama(messages, timeout=timeout, compactar=not interno)
+    _origem("ollama:" + LOCAL_MODEL)
     guardar(result)
     return result
 
@@ -525,6 +545,7 @@ def call_llm_stream(
     messages = inject_system_persona(messages)
 
     if force_local:
+        _origem("ollama:" + LOCAL_MODEL)
         yield from _stream_ollama(messages)
         return
 
@@ -534,6 +555,7 @@ def call_llm_stream(
     if use_api:
         if _ANTHROPIC_KEY:
             try:
+                _origem("claude:" + CLAUDE_MODEL)
                 yield from _stream_claude(messages)
                 return
             except Exception as exc:
@@ -541,9 +563,11 @@ def call_llm_stream(
 
         if _OPENAI_KEY:
             try:
+                _origem("openai:" + OPENAI_MODEL)
                 yield from _stream_openai(messages)
                 return
             except Exception as exc:
                 log.warning("OpenAI stream failed: %s — falling back to local", exc)
 
+    _origem("ollama:" + LOCAL_MODEL)
     yield from _stream_ollama(messages)
