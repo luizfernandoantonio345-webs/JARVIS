@@ -241,3 +241,36 @@ def test_sse_nao_e_comprimido(monkeypatch):
                              headers={"Accept-Encoding": "gzip"})
     assert r.headers.get("content-encoding") != "gzip"
     assert '"tier": "v6"' in r.text
+
+
+# ── atalho turbo (classificador) ─────────────────────────────────────────────
+
+class _Mem:
+    def __init__(self, dist):
+        self.dist = dist
+
+    def query_similar(self, q, top_k=1):
+        from types import SimpleNamespace
+        return [SimpleNamespace(distance=self.dist, text="resposta antiga sobre outra coisa")]
+
+
+def _classificador(dist):
+    from core.intent_classifier import IntentClassifier
+    c = IntentClassifier.__new__(IntentClassifier)
+    c.memory = _Mem(dist)
+    c.simple_patterns = []
+    return c
+
+
+def test_assunto_atual_nunca_vai_para_o_atalho():
+    """'jogo' casava com a intencao 'games' e a resposta vinha de memoria velha."""
+    c = _classificador(0.01)
+    assert c.classify("quem ganhou o jogo do flamengo ontem?") == "complex"
+    assert c.get_simple_response("quem ganhou o jogo do flamengo ontem?") is None
+
+
+def test_memoria_distante_nao_e_adaptada(monkeypatch):
+    from services import llm_service
+    monkeypatch.setattr(llm_service, "call_llm", lambda m: pytest.fail("nao deveria chamar o modelo"))
+    c = _classificador(1.22)
+    assert c.get_simple_response("pesquisa receitas de bolo de cenoura") is None

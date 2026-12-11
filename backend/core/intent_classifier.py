@@ -27,6 +27,20 @@ from memory.vector_store import get_vector_store
 
 SimpleTier = Literal["simple", "cached", "complex"]
 
+# distancia maxima para reaproveitar uma resposta antiga (classify e
+# get_simple_response usam o mesmo limite)
+SIMILAR_MAX = 0.25
+
+
+def _assunto_atual(query: str) -> bool:
+    """Pergunta sobre algo atual (cotacao, placar, noticia): vai para a
+    pesquisa na internet do fluxo completo, nunca para o atalho com memoria."""
+    try:
+        from services.internet import precisa_internet
+        return precisa_internet(query)
+    except Exception:
+        return False
+
 COMPUTER_INTENTS = {
     "open_app": ["abre", "abrir", "lanca", "inicia", "open", "launch"],
     "browser": ["chrome", "firefox", "edge", "navegador", "browser", "site", "pesquisa"],
@@ -65,6 +79,10 @@ class IntentClassifier:
         """
         t0 = time.monotonic()
 
+        if _assunto_atual(query):
+            record_llm_latency((time.monotonic() - t0) * 1000, "classifier", "complex")
+            return "complex"
+
         # Tier 1: Fast path rules or trivial
         if fast_path_intent(query) or self._is_simple_query(query):
             latency = (time.monotonic() - t0) * 1000
@@ -89,7 +107,7 @@ class IntentClassifier:
 
         # Tier 3: Semantic cache via memory (fallback to complex)
         similar = self.memory.query_similar(query, top_k=3)
-        if similar and similar[0].distance < 0.25:  # threshold tunable
+        if similar and similar[0].distance < SIMILAR_MAX:
             latency = (time.monotonic() - t0) * 1000
             record_llm_latency(latency, "classifier", "semantic", cached=True)
             record_cache_hit("semantic")
@@ -161,7 +179,9 @@ class IntentClassifier:
             return f"Pronto. {intent.goal[:50]}."
 
         # Semantic similar: adapt top similar memory
-        similar = self.memory.query_similar(query, top_k=1)
+        # so com memoria realmente parecida; sem ela, o fluxo completo responde
+        similar = [s for s in self.memory.query_similar(query, top_k=1)
+                   if s.distance < SIMILAR_MAX]
         if similar:
             try:
                 # Tentar usar call_llm se disponível, senão fallback simples
