@@ -254,19 +254,24 @@ def process_message(message: str, session_id: str) -> str:
         return response
 
     # ── Standard single/multi-step path ─────────────────────────────────────
-    intent, content, intent_model = route_with_intent(message, session_id)
+    # intencao e agentes trabalham so com o pedido: o RAG e a memoria que a rota
+    # prefixa viravam 'a tarefa' (um documento de FastAPI ia parar na revisao)
+    pedido = _raw_query(message)
+    intent, content, intent_model = route_with_intent(pedido, session_id)
+    if content == pedido:
+        content = message   # a conversa comum segue com memoria/RAG
 
     # FASE 3: Full AutoDev pipeline for complex multi-file projects
     if needs_full_autodev(intent_model):
         log.info("[session=%s] FASE 3: AutoDev bridge | domain=%s subgoals=%d",
                  session_id, intent_model.domain, len(intent_model.subgoals))
-        response = run_autodev_from_intent(intent_model, message, session_id)
+        response = run_autodev_from_intent(intent_model, pedido, session_id)
         _persist_response(session_id, message, response, action=f"autodev_{intent_model.domain}")
-        save_intent(session_id, message, intent_model, response)
+        save_intent(session_id, pedido, intent_model, response)
         return response
 
     # FASE 2: Try domain-aware agent-chain orchestration first
-    orch_result = get_intent_orchestrator().orchestrate(intent_model, message, session_id)
+    orch_result = get_intent_orchestrator().orchestrate(intent_model, pedido, session_id)
     if orch_result:
         response = orch_result.output
         _persist_response(session_id, message, response, action=f"orchestrated_{intent_model.domain}")
@@ -288,7 +293,7 @@ def process_message(message: str, session_id: str) -> str:
     primary_action = exec_result.primary_action
 
     _persist_response(session_id, message, response, action=primary_action)
-    save_intent(session_id, message, intent_model, response)
+    save_intent(session_id, pedido, intent_model, response)
 
     return response
 
@@ -366,22 +371,27 @@ def process_message_stream(
         return
 
     # ── Standard streaming path ──────────────────────────────────────────────
-    intent, content, intent_model = route_with_intent(message, session_id)
+    # intencao e agentes trabalham so com o pedido: o RAG e a memoria que a rota
+    # prefixa viravam 'a tarefa' (um documento de FastAPI ia parar na revisao)
+    pedido = _raw_query(message)
+    intent, content, intent_model = route_with_intent(pedido, session_id)
+    if content == pedido:
+        content = message   # a conversa comum segue com memoria/RAG
 
     # FASE 3: Full AutoDev pipeline for complex multi-file projects (stream word-by-word)
     if needs_full_autodev(intent_model):
         log.info("[session=%s] FASE 3 stream: AutoDev bridge | domain=%s", session_id, intent_model.domain)
         yield {"type": "plan", "steps": [{"action": f"autodev_{intent_model.domain}", "input": message[:120]}], "task_id": None}
-        response = run_autodev_from_intent(intent_model, message, session_id)
+        response = run_autodev_from_intent(intent_model, pedido, session_id)
         for word in response.split(" "):
             yield {"type": "token", "content": word + " "}
         _persist_response(session_id, message, response, action=f"autodev_{intent_model.domain}")
-        save_intent(session_id, message, intent_model, response)
+        save_intent(session_id, pedido, intent_model, response)
         yield {"type": "done", "action": f"autodev_{intent_model.domain}", "task_id": None}
         return
 
     # FASE 2: Try domain-aware agent-chain orchestration first (stream as word tokens)
-    orch_result = get_intent_orchestrator().orchestrate(intent_model, message, session_id)
+    orch_result = get_intent_orchestrator().orchestrate(intent_model, pedido, session_id)
     if orch_result:
         yield {"type": "plan", "steps": [{"action": f"orchestrated_{intent_model.domain}", "input": message[:120]}], "task_id": None}
         for word in orch_result.output.split(" "):
@@ -418,7 +428,7 @@ def process_message_stream(
         primary_action = exec_result.primary_action
 
         _persist_response(session_id, message, response, action=primary_action)
-        save_intent(session_id, message, intent_model, response)
+        save_intent(session_id, pedido, intent_model, response)
 
         for word in response.split(" "):
             yield {"type": "token", "content": word + " "}
@@ -456,6 +466,6 @@ def process_message_stream(
         log.warning("[INTERNET] correcao da recusa falhou: %s", e)
 
     _persist_response(session_id, message, response, action=primary_action)
-    save_intent(session_id, message, intent_model, response)
+    save_intent(session_id, pedido, intent_model, response)
 
     yield {"type": "done", "action": primary_action, "task_id": None}

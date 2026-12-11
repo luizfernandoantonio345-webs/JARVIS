@@ -27,7 +27,9 @@ log = logging.getLogger("jarvis.rag")
 _CHROMA_DIR = Path(os.getenv("JARVIS_CHROMA_DIR") or Path(__file__).parent.parent / "data" / "chroma")
 _COLLECTION = "jarvis_knowledge"
 _TOP_K = 4
-_MIN_RELEVANCE = 0.35  # score mínimo para incluir no contexto
+# score minimo para incluir no contexto. Com 0,35 um texto sobre FastAPI
+# entrava em "soma dois numeros em python" (0,49) e o modelo seguia o documento
+_MIN_RELEVANCE = 0.55
 
 # Lazy singletons
 _client = None
