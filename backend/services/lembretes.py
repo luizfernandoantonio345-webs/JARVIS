@@ -212,10 +212,9 @@ def entender(t: str, agora: datetime | None = None, original: str | None = None)
     agora = agora or datetime.now()
     if re.search(r"\b(quais|quantos|lista|listar|mostra|tenho)\b.*\b(lembretes?|timers?|alarmes?)\b", t):
         return {"intent": "lembrete_listar"}
-    if re.fullmatch(r"(?:qual (?:e )?|como (?:e |esta |ta )?|me (?:diz|fala) |fala |diz )?(?:a )?(?:minha )?"
-                    r"(?:rotina|agenda|programacao)(?: de| pra| para)? hoje|(?:qual (?:e )?|como (?:e |esta |ta )?)?"
-                    r"(?:a )?minha (?:rotina|agenda)|o que (?:eu )?tenho (?:pra |para )?(?:fazer )?hoje", t.strip()):
-        return {"intent": "lembrete_hoje"}
+    pr = pergunta_da_rotina(t)
+    if pr:
+        return pr
     m = re.search(r"\b(?:cancela|cancelar|apaga|apagar|remove|tira|desliga)\s+(?:o |os |a |as |todos os |todos )?"
                   r"(?:lembretes?|timers?|alarmes?|cronometros?)(?:\s+(?:de|do|da|para|pra)\s+(.+))?", t)
     if m:
@@ -254,9 +253,13 @@ def entender(t: str, agora: datetime | None = None, original: str | None = None)
 
 # ── Executar ──────────────────────────────────────────────────────────────────
 
+def _hm(h: int, m: int) -> str:
+    return f"{h}h{m:02d}" if m else f"{h}h"
+
+
 def _hora(ts: float) -> str:
     dt = datetime.fromtimestamp(ts)
-    return f"{dt.hour}h{dt.minute:02d}" if dt.minute else f"{dt.hour}h"
+    return _hm(dt.hour, dt.minute)
 
 
 def _falar_quando(ts: float, agora: float | None = None, dias: str = "") -> str:
@@ -363,28 +366,102 @@ def hoje() -> list[str]:
     return [f"{t} {_falar_quando(q)}" for t, q in rows]
 
 
-def rotina_de_hoje(agora: datetime | None = None) -> str:
-    """'qual a minha rotina hoje': o que e de hoje (os que repetem hoje e os de
-    uma vez so, ja disparados ou nao), em ordem de hora."""
-    agora = agora or datetime.now()
-    ini = agora.replace(hour=0, minute=0, second=0, microsecond=0)
+_CRIAR = re.compile(r"\b(?:cri[ae]r?|mont[ae]r?|fa(?:z|ca|zer) uma|adiciona|muda|mudar|ajusta|planej|sugir|sugere|organiz|"
+                    r"melhor|monta|lembra|lembre|lembrar)\w*")
+
+
+def pergunta_da_rotina(t: str) -> dict | None:
+    """'qual a minha rotina de segunda a sexta', 'o que eu tenho amanha',
+    'minha agenda de terca' -> {'intent': 'lembrete_hoje', 'dias': ...}.
+    Pedido de criar/mudar a rotina nao e pergunta (segue para o resto)."""
+    t = t.strip()
+    sobre_rotina = re.search(r"\b(?:minhas? (?:rotinas?|agendas?|programacao|compromissos)|meus compromissos|"
+                             r"(?:rotina|agenda|programacao) (?:de|pra|para|da|do) (?:hoje|amanha|semana|essa semana))\b", t)
+    o_que_tenho = re.search(r"\bo que (?:eu )?(?:tenho|vou fazer|eu faco|faco)\b(?: (?:pra|para) fazer)?"
+                            r"(?: (?:hoje|amanha|essa semana|esta semana|na semana|(?:na |no |de |nas )?"
+                            r"(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)\w*))", t)
+    if not (sobre_rotina or o_que_tenho) or _CRIAR.search(t):
+        return None
+    if re.search(r"\bamanha\b", t):
+        return {"intent": "lembrete_hoje", "dia": "amanha"}
+    rep = _repeticao(t)
+    if rep or re.search(r"\bsemana\b", t):
+        return {"intent": "lembrete_hoje", "dia": "semana", "dias": rep[0] if rep else "0123456"}
+    m = re.search(r"\b(segunda|terca|quarta|quinta|sexta|sabado|domingo)", t)
+    if m:
+        return {"intent": "lembrete_hoje", "dia": str(_DIA[m.group(1)])}
+    return {"intent": "lembrete_hoje"}
+
+
+def _do_dia(dia: datetime, rows: list) -> list[tuple[datetime, str]]:
+    ini = dia.replace(hour=0, minute=0, second=0, microsecond=0)
     fim = ini + timedelta(days=1)
-    with _conn() as c:
-        rows = c.execute("SELECT texto, quando, dias FROM lembretes WHERE feito IN (0, 1)").fetchall()
     itens = []
     for t, q, d in rows:
         dt = datetime.fromtimestamp(q)
         if d:
-            if str(agora.weekday()) in d:
+            if str(ini.weekday()) in d:
                 itens.append((ini.replace(hour=dt.hour, minute=dt.minute), t))
         elif ini <= dt < fim:
             itens.append((dt, t))
+    return sorted(itens)
+
+
+def _ativos() -> list:
+    with _conn() as c:
+        return c.execute("SELECT texto, quando, dias FROM lembretes WHERE feito IN (0, 1)").fetchall()
+
+
+def rotina_do_dia(dia: datetime | None = None, agora: datetime | None = None) -> str:
+    """Os lembretes de um dia (os que repetem nele e os de uma vez so), por hora."""
+    agora = agora or datetime.now()
+    dia = dia or agora
+    delta = (dia.date() - agora.date()).days
+    nome = "Hoje" if delta == 0 else "Amanhã" if delta == 1 else (
+        f"{'No' if dia.weekday() >= 5 else 'Na'} {_NOMES[dia.weekday()]}")
+    itens = _do_dia(dia, _ativos())
     if not itens:
-        return ("Não há nada marcado para hoje, senhor. Diga, por exemplo: "
+        return (f"{nome} não há nada marcado, senhor. Para marcar, diga por exemplo: "
                 "me lembra de estudar inglês todo dia às 15h.")
-    itens.sort()
     partes = [f"{t} às {_hora(dt.timestamp())}{' (já passou)' if dt < agora else ''}" for dt, t in itens[:10]]
-    return "Hoje o senhor tem: " + "; ".join(partes) + "."
+    return f"{nome} o senhor tem: " + "; ".join(partes) + "."
+
+
+def rotina_de_hoje(agora: datetime | None = None) -> str:
+    return rotina_do_dia(agora, agora)
+
+
+def rotina_da_semana(dias: str = "0123456", agora: datetime | None = None) -> str:
+    """Os que repetem, agrupados pelos dias em que valem ('De segunda a sexta: ...')."""
+    agora = agora or datetime.now()
+    grupos: dict[str, list[tuple[int, int, str]]] = {}
+    for t, q, d in _ativos():
+        if d and set(d) & set(dias):
+            dt = datetime.fromtimestamp(q)
+            grupos.setdefault(d, []).append((dt.hour, dt.minute, t))
+    if not grupos:
+        return ("O senhor ainda não tem rotina marcada nesses dias. Para marcar, diga por exemplo: "
+                "me lembra da academia de segunda a sexta às 19h.")
+    # um por dia, mesma hora e mesmo comeco ("estudar X: tema"): uma frase so
+    #   "As 9h, estudar X: segunda, SQL; terca, APIs; ..."
+    juntos: dict[tuple[int, int, str], list[tuple[str, str]]] = {}
+    for d in [d for d in grupos if len(d) == 1]:
+        for h, m, t in grupos[d]:
+            if ": " in t:
+                juntos.setdefault((h, m, t.split(": ", 1)[0]), []).append((d, t.split(": ", 1)[1]))
+    juntos = {k: v for k, v in juntos.items() if len(v) > 1}
+    frases = []
+    for (h, m, cabeca), lista in sorted(juntos.items()):
+        dias_ = "; ".join(f"{_NOMES[int(d)]}, {tema}" for d, tema in sorted(lista))
+        frases.append(f"Às {_hm(h, m)}, {cabeca}: {dias_}.")
+    for d in sorted(grupos, key=lambda d: (-len(d), d)):
+        resto = [(h, m, t) for h, m, t in grupos[d]
+                 if not (len(d) == 1 and ": " in t and (h, m, t.split(": ", 1)[0]) in juntos)]
+        if resto:
+            itens = "; ".join(f"{t} às {_hm(h, m)}" for h, m, t in sorted(resto))
+            quando = _falar_dias(d)
+            frases.append(f"{quando[0].upper()}{quando[1:]}: {itens}.")
+    return " ".join(frases)
 
 
 # ── Disparo ───────────────────────────────────────────────────────────────────

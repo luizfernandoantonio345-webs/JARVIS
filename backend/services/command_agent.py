@@ -32,7 +32,7 @@ import subprocess
 import time
 import unicodedata
 import urllib.parse
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 log = logging.getLogger("jarvis.commands")
@@ -940,6 +940,14 @@ def executar(i: dict) -> str | dict | None:
         if it == "lembrete_listar":
             return lembretes.listar()
         if it == "lembrete_hoje":
+            dia = i.get("dia")
+            if dia == "semana":
+                return lembretes.rotina_da_semana(i.get("dias") or "0123456")
+            hoje_ = datetime.now()
+            if dia == "amanha":
+                return lembretes.rotina_do_dia(hoje_ + timedelta(days=1))
+            if dia and dia.isdigit():
+                return lembretes.rotina_do_dia(hoje_ + timedelta(days=(int(dia) - hoje_.weekday()) % 7))
             return lembretes.rotina_de_hoje()
         return lembretes.cancelar(i.get("sobre"), i.get("todos", False))
     if it in ("clima", "cotacao", "noticias"):

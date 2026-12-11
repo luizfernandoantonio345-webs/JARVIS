@@ -211,13 +211,60 @@ def test_rotina_de_hoje():
                                       "inglês às 15h (já passou); academia às 19h.")
     with lb._conn() as c:
         c.execute("DELETE FROM lembretes")
-    assert lb.rotina_de_hoje(seg).startswith("Não há nada marcado para hoje")
+    assert lb.rotina_de_hoje(seg).startswith("Hoje não há nada marcado")
 
 
-@pytest.mark.parametrize("frase", ["qual a minha rotina hoje", "o que eu tenho hoje", "minha agenda",
-                                   "jarvis, como está minha rotina?", "agenda de hoje"])
-def test_pergunta_da_rotina(frase):
-    assert ca.entender(frase, "rh", usar_llm=False) == {"intent": "lembrete_hoje"}
+@pytest.mark.parametrize("frase,esperado", [
+    ("qual a minha rotina hoje", {}), ("o que eu tenho hoje", {}), ("minha agenda", {}),
+    ("jarvis, como está minha rotina?", {}), ("agenda de hoje", {}),
+    # do log: caiu no modelo, que inventou uma rotina ("acordar as 6:00 AM...")
+    ("Javis, qual que é a minha rotina de segunda à sexta?", {"dia": "semana", "dias": "01234"}),
+    ("qual minha rotina da semana", {"dia": "semana", "dias": "0123456"}),
+    ("o que eu tenho amanhã", {"dia": "amanha"}),
+    ("como é minha agenda de terça", {"dia": "1"}),
+    ("o que eu tenho na quarta", {"dia": "2"}),
+])
+def test_pergunta_da_rotina(frase, esperado):
+    assert ca.entender(frase, "rh", usar_llm=False) == {"intent": "lembrete_hoje", **esperado}
+
+
+@pytest.mark.parametrize("frase", ["cria uma rotina de estudos pra mim", "minha rotina está boa? sugere melhorias",
+                                   "monta minha agenda da semana", "o que eu tenho que fazer pra aprender inglês"])
+def test_pedido_de_criar_rotina_nao_e_pergunta(frase):
+    assert lb.pergunta_da_rotina(ca._norm(frase)) is None
+
+
+def _semana():
+    seg9 = datetime(2026, 11, 30, 9, 0).timestamp()
+    for d, tema in enumerate(["SQL", "APIs", "Docker"]):
+        lb.criar(f"estudar engenharia: {tema}", seg9, dias=str(d))
+    lb.criar("aula de inglês", datetime(2026, 11, 30, 15, 0).timestamp(), dias="01234")
+    lb.criar("academia", datetime(2026, 11, 30, 19, 0).timestamp(), dias="01234")
+    lb.criar("revisão da semana", datetime(2026, 11, 30, 10, 0).timestamp(), dias="5")
+    lb.criar("dentista", time.time() + 3600)               # de uma vez so: nao entra na semana
+
+
+def test_rotina_da_semana():
+    _semana()
+    assert lb.rotina_da_semana("01234") == (
+        "Às 9h, estudar engenharia: segunda, SQL; terça, APIs; quarta, Docker. "
+        "De segunda a sexta: aula de inglês às 15h; academia às 19h.")
+    assert lb.rotina_da_semana().endswith("Todo sábado: revisão da semana às 10h.")
+
+
+def test_rotina_de_um_dia_e_da_semana_pelo_comando(monkeypatch):
+    class Sexta(datetime):                            # "hoje" fixo: sexta 27/11/2026 12h
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 11, 27, 12, 0)
+    monkeypatch.setattr(ca, "datetime", Sexta)
+    monkeypatch.setattr(lb, "datetime", Sexta)
+    _semana()
+    r = ca.executar({"intent": "lembrete_hoje", "dia": "1"})
+    assert r == "Na terça o senhor tem: estudar engenharia: APIs às 9h; aula de inglês às 15h; academia às 19h."
+    assert ca.executar({"intent": "lembrete_hoje", "dia": "semana", "dias": "56"}) == (
+        "Todo sábado: revisão da semana às 10h.")
+    assert ca.executar({"intent": "lembrete_hoje", "dia": "6"}).startswith("No domingo não há nada marcado")
 
 
 def test_banco_antigo_ganha_a_coluna_dias(tmp_path, monkeypatch):
