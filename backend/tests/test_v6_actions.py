@@ -31,6 +31,7 @@ def qa(monkeypatch, tmp_path):
         monkeypatch.delenv(f"FEATURE_{name.upper()}", raising=False)
         monkeypatch.delenv(f"JARVIS_FEATURE_{name.upper()}", raising=False)
     monkeypatch.setenv("FEATURE_ACTIONS", "true")
+    monkeypatch.delenv("JARVIS_CIDADE", raising=False)
     config._config = None
     from features import http
     from quick_actions import api, weather
@@ -73,6 +74,13 @@ def test_clima_sem_cidade_depois_com_cidade(qa):
     assert d["status"] == "ok" and d["temperatura_c"] == 29.4 and d["umidade"] == 66 and d["vento_kmh"] == 18.2
     assert len(d["horas"]) == 24 and d["horas"][0] == {"hora": "14:00", "temp": 22, "chuva_pct": 14}
     assert c.get("/api/actions/weather/cities?q=Recife").json()["items"][0]["nome"] == "Recife"
+
+
+def test_clima_usa_a_cidade_do_env(qa, monkeypatch):
+    """Sem cidade salva, o widget usa a mesma do comando de voz (JARVIS_CIDADE)."""
+    monkeypatch.setenv("JARVIS_CIDADE", "Recife")
+    d = qa["local"].get("/api/actions/weather").json()
+    assert d["status"] == "ok" and d["cidade"]["nome"] == "Recife"
 
 
 def test_clima_cache_e_fonte_fora(qa, monkeypatch):

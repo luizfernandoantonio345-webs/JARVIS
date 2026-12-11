@@ -70,8 +70,8 @@ function render() {
       ${d.status === 'stale' ? '<span title="a fonte não respondeu; mostrando o último dado">desatualizado</span>' : ''}</div>
       <div class="v6w-plot">${chart(d.horas)}</div>`;
   }
-  const nome = d.cidade ? d.cidade.nome : 'clima';
-  box.innerHTML = `<div class="wh"><span class="wt">CLIMA: ${esc(nome.toUpperCase())}</span>
+  const titulo = d.cidade ? `CLIMA: ${esc(d.cidade.nome.toUpperCase())}` : 'CLIMA';
+  box.innerHTML = `<div class="wh"><span class="wt">${titulo}</span>
       <div class="wc"><div class="wbtn" data-city title="Trocar cidade">✎</div><div class="wdot"></div></div></div>
     <div class="wb v6w-body">${body}
       <form class="v6w-form" style="display:${d.status === 'sem_cidade' ? 'flex' : 'none'}">

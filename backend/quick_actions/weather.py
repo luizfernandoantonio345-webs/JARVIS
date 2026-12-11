@@ -7,6 +7,7 @@ Reaproveita globe.sources.weather_at (o mesmo usado pelo globo).
 """
 from __future__ import annotations
 
+import os
 import time
 from typing import Any
 
@@ -61,6 +62,12 @@ async def set_city(name: str) -> dict:
 
 async def forecast() -> dict[str, Any]:
     c = city()
+    if c is None and os.getenv("JARVIS_CIDADE", "").strip():
+        # a mesma cidade do comando de voz "como esta o clima"
+        try:
+            c = await set_city(os.getenv("JARVIS_CIDADE", ""))
+        except (LookupError, SourceUnavailable):
+            c = None
     if c is None:
         return {"status": "sem_cidade"}
     key = (c["lat"], c["lon"])
