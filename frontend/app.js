@@ -639,7 +639,7 @@ const _ttsStream={
     if(!(limpo&&/[\p{L}\p{N}]/u.test(limpo)&&window.JarvisTTS&&!_ttsMudo()))return;
     if(this.cortou)return;
     if(this.MAX_FRASES_AGORA<99&&(this.frases>=this.MAX_FRASES_AGORA||this.chars+limpo.length>this.MAX_CHARS*1.3)){
-      if(this.frases>0){this.cortou=true;window.JarvisDetalhes?.abrir();window.JarvisTTS.enfileirar('Os detalhes estão na tela.');return;}
+      if(this.frases>0){this.cortou=true;const soRosto=!!(window.JarvisModoRosto&&window.JarvisModoRosto.ativo());if(!soRosto)window.JarvisDetalhes?.abrir();window.JarvisTTS.enfileirar(soRosto?'O resto está nos detalhes, senhor.':'Os detalhes estão na tela.');return;}
     }
     this.frases++;this.chars+=limpo.length;
     window.JarvisTTS.enfileirar(limpo);

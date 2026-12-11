@@ -413,3 +413,65 @@ html.ui-nova #nv-estado { font: 600 13px var(--nv-disp); letter-spacing: .3em; h
 @media (prefers-reduced-motion: reduce) {
   #nv-aurora i, #nv-chao { animation: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Modo só o rosto (modo-rosto.js): rosto, estado, legenda e microfone.
+   Os painéis voltam quando o usuário pede ("configurações", "mostra os
+   painéis"); digitar em qualquer lugar abre o campo de texto.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html.ui-nova.nv-so-rosto #nv-col-esq, html.ui-nova.nv-so-rosto #nv-col-dir,
+html.ui-nova.nv-so-rosto #w0, html.ui-nova.nv-so-rosto #w1, html.ui-nova.nv-so-rosto #w2,
+html.ui-nova.nv-so-rosto #w3, html.ui-nova.nv-so-rosto #v6-weather,
+html.ui-nova.nv-so-rosto #nv-marca, html.ui-nova.nv-so-rosto #nv-hora,
+html.ui-nova.nv-so-rosto #wakeWordLed, html.ui-nova.nv-so-rosto #sessionDropdown,
+html.ui-nova.nv-so-rosto #focusBtn, html.ui-nova.nv-so-rosto #v6-nav,
+html.ui-nova.nv-so-rosto #stbar, html.ui-nova.nv-so-rosto #suggChips,
+html.ui-nova.nv-so-rosto #quickBar, html.ui-nova.nv-so-rosto #settingsBtn,
+html.ui-nova.nv-so-rosto #headsetBtn, html.ui-nova.nv-so-rosto #muteBtn,
+html.ui-nova.nv-so-rosto .rail, html.ui-nova.nv-so-rosto #hint,
+html.ui-nova.nv-so-rosto .dstream, html.ui-nova.nv-so-rosto .corner { display: none !important; }
+html.ui-nova.nv-so-rosto:not(.nv-digitando) #cmdinput { display: none !important; }
+
+/* microfone sozinho, no centro, embaixo */
+html.ui-nova.nv-so-rosto #pttBtn {
+  position: fixed !important; left: 50% !important; right: auto !important; top: auto !important;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px)) !important; transform: translateX(-50%) !important;
+  width: 60px !important; height: 60px !important; font-size: 22px !important; margin: 0 !important;
+  border-radius: 50% !important; z-index: 45;
+}
+html.ui-nova.nv-so-rosto.nv-digitando #cmdinput {
+  position: fixed !important; left: 50% !important; transform: translateX(-50%) !important;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; top: auto !important;
+  width: min(560px, 92vw) !important; opacity: 1 !important; pointer-events: auto !important; z-index: 46;
+}
+
+/* a resposta vira legenda: sem caixa, até 3 linhas, centralizada */
+html.ui-nova.nv-so-rosto #respanel {
+  position: fixed !important; left: 50% !important; transform: translateX(-50%) !important;
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px)) !important; top: auto !important;
+  width: min(760px, 92vw) !important; max-height: none !important; overflow: hidden !important;
+  padding: 0 !important; background: none !important; border: none !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  text-align: center; pointer-events: none !important;
+}
+html.ui-nova.nv-so-rosto.nv-digitando #respanel { bottom: calc(160px + env(safe-area-inset-bottom, 0px)) !important; }
+html.ui-nova.nv-so-rosto #resheader, html.ui-nova.nv-so-rosto #feedbackRow,
+html.ui-nova.nv-so-rosto #nextActions { display: none !important; }
+html.ui-nova.nv-so-rosto #restext {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+  font: 500 17px/1.5 var(--nv-font); letter-spacing: .01em; color: #e8fbff; white-space: normal;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 18px rgba(0, 0, 0, .85);
+}
+html.ui-nova.nv-so-rosto #restext pre, html.ui-nova.nv-so-rosto #restext table,
+html.ui-nova.nv-so-rosto #restext img, html.ui-nova.nv-so-rosto #restext hr { display: none !important; }
+html.ui-nova.nv-so-rosto #restext p, html.ui-nova.nv-so-rosto #restext ul,
+html.ui-nova.nv-so-rosto #restext ol, html.ui-nova.nv-so-rosto #restext li { display: inline; margin: 0; padding: 0; }
+@media (max-width: 640px) {
+  html.ui-nova.nv-so-rosto #restext { font-size: 15.5px; }
+}
+
+html.ui-nova.nv-so-rosto #pttBtn {
+  background: rgba(0, 32, 46, .72) !important; border: 1px solid var(--nv-line-2) !important;
+  box-shadow: 0 0 22px rgba(0, 229, 255, .22), inset 0 0 12px rgba(0, 229, 255, .08) !important;
+  color: var(--nv-text) !important; opacity: 1 !important; filter: none !important;
+}

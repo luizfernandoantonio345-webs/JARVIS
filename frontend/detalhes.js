@@ -92,6 +92,11 @@
     _renderPassos(); _renderTexto(); _renderFontes();
   }
 
+  // modo so rosto (modo-rosto.js): nada abre sozinho; "mostra detalhes" abre
+  function _auto() {
+    if (!(window.JarvisModoRosto && window.JarvisModoRosto.ativo())) abrir();
+  }
+
   function fechar() {
     if (!_painel() || !_painel().classList.contains('dt')) return;
     closeRichPanel();
@@ -113,13 +118,13 @@
       const i = st.passos.findIndex(p => p.id === ev.id);
       const p = { id: String(ev.id || ''), estado: String(ev.estado || 'ativo'), texto: String(ev.texto || '') };
       if (i >= 0) st.passos[i] = p; else st.passos.push(p);
-      abrir(); _renderPassos();
+      _auto(); _renderPassos();
     },
     fontes(ev) {
       if (!st) st = _novo('');
       st.fontes = Array.isArray(ev.items) ? ev.items.slice(0, 8) : [];
       st.consulta = String(ev.consulta || '');
-      abrir();
+      _auto();
       const b = _el('rpBadge'); if (b) { b.textContent = 'INTERNET'; b.className = 'rp-badge rp-badge-web'; }
       _renderFontes(); _renderTexto();
     },
@@ -128,7 +133,7 @@
       if (!st) st = _novo('');
       st.texto = String(t || '');
       if (_aberto() && !pendente) pendente = requestAnimationFrame(_renderTexto);
-      if (!_aberto() && /```/.test(st.texto)) abrir();
+      if (!_aberto() && /```/.test(st.texto)) _auto();
     },
     /** O modelo vai responder de novo (pesquisou depois de recusar). */
     reset() { if (st) { st.texto = ''; if (_aberto()) _renderTexto(); } },
@@ -136,7 +141,8 @@
     fim(t, { cortou = false, forcar = false } = {}) {
       if (!st) st = _novo('');
       if (t != null) st.texto = String(t);
-      if (forcar || cortou || st.texto.length > LONGA || /```/.test(st.texto)) abrir();
+      if (forcar) abrir();
+      else if (cortou || st.texto.length > LONGA || /```/.test(st.texto)) _auto();
       if (_aberto()) _renderTexto();
     },
     abrir, fechar,
