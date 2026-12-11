@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 
 import numpy as np
 import pytest
@@ -87,7 +88,7 @@ def test_frase_incompleta(texto, parou):
     assert el.incompleta(texto) is parou
 
 
-def _rodar_com(monkeypatch, falas, espera=0.6):
+def _rodar_com(monkeypatch, falas, espera=0.6, antes=None):
     """Roda o laço com transcricoes falsas; devolve os comandos executados."""
     import numpy as np
     monkeypatch.setattr(el, "CONTINUA_S", 0.3)
@@ -102,9 +103,11 @@ def _rodar_com(monkeypatch, falas, espera=0.6):
 
     async def cenario():
         e = el.EscutaLocal(asyncio.get_running_loop(), entregar)
+        if antes:
+            antes(e)
         tarefa = asyncio.create_task(e.rodar())
         for _ in falas:
-            e.fila.put_nowait(np.zeros(1600, dtype="float32"))
+            e.fila.put_nowait((np.zeros(1600, dtype="float32"), time.time()))
             await asyncio.sleep(0.05)
         await asyncio.sleep(espera)
         e.parar()
@@ -124,3 +127,50 @@ def test_continuacao_junta_sem_repetir_o_nome(monkeypatch):
 
 def test_sem_continuacao_executa_o_que_ouviu(monkeypatch):
     assert _rodar_com(monkeypatch, ["JARVIS, me fala sobre o"]) == ["me fala sobre o"]
+
+
+# ── a propria voz do JARVIS ──────────────────────────────────────────────────
+
+def _falando(e):
+    e.voz("tocando")
+    e.voz_desde -= 5   # comecou a falar antes do trecho
+
+def test_voz_do_jarvis_nao_vira_comando(monkeypatch):
+    feitos = _rodar_com(monkeypatch, ["JARVIS, seu assistente, às suas ordens."],
+                        antes=_falando)
+    assert feitos == []
+
+
+def test_jarvis_para_interrompe_a_fala(monkeypatch):
+    assert _rodar_com(monkeypatch, ["JARVIS, para!"], antes=_falando) == ["para"]
+
+
+def test_depois_do_fim_volta_ao_normal(monkeypatch):
+    def antes(e):
+        e.voz("tocando")
+        e.voz("fim")
+        e.voz_ate = time.time() - 5   # o eco ja passou
+        e.voz_desde = e.voz_ate - 3
+    assert _rodar_com(monkeypatch, ["JARVIS, abre o spotify"], antes=antes) == ["abre o spotify"]
+
+
+def test_intervalo_da_voz(monkeypatch):
+    agora = [1000.0]
+    monkeypatch.setattr(el.time, "time", lambda: agora[0])
+    e = el.EscutaLocal(None, None)
+    assert not e.sobre_a_voz(990, 995)            # nunca falou
+    e.voz("tocando")                              # 1000
+    agora[0] = 1004
+    e.voz("tocando")                              # segunda frase: o inicio continua 1000
+    agora[0] = 1008
+    e.voz("fim")                                  # fim + eco = 1008,4
+    assert e.voz_desde == 1000
+    assert e.sobre_a_voz(1002, 1003)              # durante
+    assert e.sobre_a_voz(995, 1001)               # comecou antes e entrou na fala
+    assert e.sobre_a_voz(1008.2, 1009)            # no eco
+    assert not e.sobre_a_voz(990, 999)            # antes
+    assert not e.sobre_a_voz(1008.5, 1010)        # depois do eco
+    agora[0] = 1020
+    e.voz("tocando")                              # nova fala: novo inicio
+    assert e.voz_desde == 1020
+    assert not e.sobre_a_voz(1010, 1015)

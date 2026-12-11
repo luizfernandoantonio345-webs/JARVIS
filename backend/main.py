@@ -524,7 +524,14 @@ async def _executar_comando_voz(cmd: str):
     falar = ' '.join(frases[:3])
     audio = await sintetizar_wav(falar)
     if audio:
-        await asyncio.to_thread(tocar_wav, audio)
+        from voice_v2.escuta_local import instancia as _escuta
+        if _escuta():
+            _escuta().voz('tocando')
+        try:
+            await asyncio.to_thread(tocar_wav, audio)
+        finally:
+            if _escuta():
+                _escuta().voz('fim')
 
 
 async def _init_escuta_local():
@@ -707,6 +714,15 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
                     # so falha de audio interessa no dia a dia; o resto e debug
                     _nivel = logging.INFO if ('"voz:erro"' in data or '"voz:bloqueado"' in data) else logging.DEBUG
                     log.log(_nivel, '[DIAG-UI] %s', data[:400])
+                    # a escuta local nao toma a voz do JARVIS por comando
+                    try:
+                        _ev = str(json.loads(data).get('ev') or '')
+                        if _ev.startswith('voz:'):
+                            from voice_v2.escuta_local import instancia as _escuta
+                            if _escuta():
+                                _escuta().voz(_ev[4:])
+                    except Exception:
+                        pass
                     continue
 
             # Resposta de confirmação de ação irreversível: libera a thread do

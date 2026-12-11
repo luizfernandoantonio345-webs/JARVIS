@@ -14,6 +14,9 @@ Como funciona (barato: o Whisper so roda quando alguem fala):
                             so "JARVIS" -> bipe e o proximo trecho e o comando.
   5. entrega: com a janela aberta, a janela executa e fala (mesmo caminho do
      Super+J); sem janela, o backend executa e fala pela caixa de som.
+  6. enquanto o proprio JARVIS fala, o microfone ouve a voz dele: o que foi
+     dito por cima da fala dele so vale se for "JARVIS, para". Sem isso uma
+     resposta com "JARVIS" no meio virava comando dele mesmo.
 """
 from __future__ import annotations
 
@@ -54,6 +57,11 @@ PRE_ROLL_S = 0.4
 # Microfone aberto o tempo todo ouve TV/conversa: abaixo disso o Whisper
 # inventa ("JARVIS, VESHO, VIAMOIRO" a 43% virou comando no teste real).
 CONF_MIN = 0.5
+# Depois do fim da fala do JARVIS: eco da sala e o atraso do aviso da janela.
+ECO_S = 0.4
+# Teto da fala, caso o aviso de fim nunca chegue (janela fechada no meio).
+VOZ_MAX_S = 60.0
+_PARAR = re.compile(r"(para|pare|parar|chega|silencio|silêncio|cala a boca|cala|stop|cancela)\W*", re.I)
 
 _WAKE = re.compile(r"^\W*(?:(?:ei|hey|oi|ok)\W+)?(jarvis|jarves|jarvas|jervis|javis|djarvis|jarvi|jarbis|"
                    r"charvis|garvis|harvis|javascript|jax)\b\W*", re.I)
@@ -166,11 +174,28 @@ class EscutaLocal:
         self.ativo = False
         self.armado_ate = 0.0
         self.pausado_ate = 0.0   # a janela esta gravando (Super+J): nao duplica
-        self.fila: "asyncio.Queue[np.ndarray]" = asyncio.Queue()
+        # (trecho, hora em que terminou) para saber se caiu sobre a voz do JARVIS
+        self.fila: "asyncio.Queue[tuple[np.ndarray, float]]" = asyncio.Queue()
         self.ultimo_texto = ""
+        self.voz_desde = 0.0     # intervalo em que o proprio JARVIS esta falando
+        self.voz_ate = 0.0
 
     def pausar(self, s: float) -> None:
         self.pausado_ate = max(self.pausado_ate, time.time() + s)
+
+    def voz(self, estado: str) -> None:
+        """Aviso da fala do JARVIS: 'tocando' (comecou) ou 'fim'/'erro'/'bloqueado'."""
+        agora = time.time()
+        if estado == "tocando":
+            if agora >= self.voz_ate:
+                self.voz_desde = agora
+            self.voz_ate = agora + VOZ_MAX_S
+        elif estado in ("fim", "erro", "bloqueado"):
+            self.voz_ate = min(self.voz_ate, agora + ECO_S)
+
+    def sobre_a_voz(self, inicio: float, fim: float) -> bool:
+        """O trecho [inicio, fim] cruzou a fala do JARVIS?"""
+        return inicio < self.voz_ate and fim > self.voz_desde
 
     # thread do microfone -> fila do asyncio
     def _captura(self):
@@ -180,7 +205,7 @@ class EscutaLocal:
         def cb(indata, frames, t, status):
             trecho = seg.bloco(indata[:, 0].copy())
             if trecho is not None:
-                self.loop.call_soon_threadsafe(self.fila.put_nowait, trecho)
+                self.loop.call_soon_threadsafe(self.fila.put_nowait, (trecho, time.time()))
 
         with sd.InputStream(samplerate=SR, channels=1, dtype="float32", blocksize=BLOCO, callback=cb):
             log.info("[ESCUTA] microfone aberto: diga \"JARVIS\" (100% local)")
@@ -202,16 +227,19 @@ class EscutaLocal:
         while self.ativo:
             if pendente:
                 try:
-                    trecho = await asyncio.wait_for(self.fila.get(), max(0.05, pendente_ate - time.time()))
+                    trecho, fim = await asyncio.wait_for(self.fila.get(), max(0.05, pendente_ate - time.time()))
                 except asyncio.TimeoutError:
                     # nao veio continuacao: executa o que foi dito
                     cmd, pendente = pendente, ""
                     await self._executar(cmd)
                     continue
             else:
-                trecho = await self.fila.get()
+                trecho, fim = await self.fila.get()
             if time.time() < self.pausado_ate:
                 continue
+            # o trecho termina com PAUSA_FIM_S de silencio: a fala acabou antes
+            inicio = fim - len(trecho) / SR
+            sobre_voz = self.sobre_a_voz(inicio, max(inicio, fim - PAUSA_FIM_S))
             armado = time.time() < self.armado_ate
             res = await asyncio.to_thread(transcrever, _wav(trecho), True, armado)
             if not res.get("accepted"):
@@ -221,6 +249,15 @@ class EscutaLocal:
             if (res.get("confidence") or 0) < CONF_MIN:
                 log.info("[ESCUTA] fala de %.1fs com confianca baixa (%.0f%%), ignorada",
                          len(trecho) / SR, 100 * (res.get("confidence") or 0))
+                continue
+            if sobre_voz:
+                chamado, cmd = tem_chamado(texto)
+                if chamado and _PARAR.fullmatch(cmd or ""):
+                    pendente = ""
+                    await self._executar(cmd)
+                else:
+                    # a propria voz do JARVIS (ou alguem falando por cima): nunca o texto no log
+                    log.info("[ESCUTA] fala de %.1fs durante a voz do JARVIS (ignorada)", len(trecho) / SR)
                 continue
             if pendente:
                 # continuacao da frase anterior: nao precisa dizer "JARVIS" de novo
