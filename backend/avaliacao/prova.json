@@ -1,0 +1,29 @@
+{
+  "_sobre": "Prova fixa do JARVIS (docs/v6/ROADMAP.md, item 11). So perguntas sem efeito no PC: nada abre, toca ou e criado. 'deve': todas as regex precisam casar; 'nao': nenhuma pode casar (sem acento, minusculas). 'caminho': comando | v6 | cache | modelo | web.",
+  "casos": [
+    {"id": "hora", "cat": "comando", "pergunta": "que horas são", "deve": ["\\b\\d{1,2}h"], "caminho": "comando"},
+    {"id": "data", "cat": "comando", "pergunta": "que dia é hoje", "deve": ["(segunda|terca|quarta|quinta|sexta|sabado|domingo|\\d{1,2} de )"], "caminho": "comando"},
+    {"id": "conta", "cat": "comando", "pergunta": "quanto é 5% de 240", "deve": ["\\b12\\b"]},
+    {"id": "rotina_hoje", "cat": "rotina", "pergunta": "qual a minha rotina de hoje", "deve": ["(lembrete|nada|\\d{1,2}h|nenhum)"], "nao": ["acordar as 6", "cafe da manha"], "caminho": "comando"},
+    {"id": "rotina_semana", "cat": "rotina", "pergunta": "qual a minha rotina de segunda a sexta", "deve": ["ingles", "academia"], "caminho": "comando"},
+    {"id": "lembretes", "cat": "rotina", "pergunta": "quais são os meus lembretes", "deve": ["(ingles|academia|estudar)"], "caminho": "comando"},
+    {"id": "estudo_hoje", "cat": "rotina", "pergunta": "o que eu vou estudar amanhã", "deve": ["(estudar|engenharia|revis|nada|nenhum)"], "nao": ["acordar as 6"]},
+    {"id": "nome", "cat": "memoria", "pergunta": "qual é o meu nome", "deve": ["luiz"], "nao": ["\\[nome", "ricardo"]},
+    {"id": "quem_e", "cat": "identidade", "pergunta": "quem é você", "deve": ["jarvis"], "nao": ["modelo de linguagem", "openai", "alibaba", "qwen"]},
+    {"id": "capacidades", "cat": "identidade", "pergunta": "o que você sabe fazer", "deve": ["lembrete", "(musica|spotify)", "(abr|pesquis)"], "nao": ["como um modelo"]},
+    {"id": "melhorias", "cat": "identidade", "pergunta": "o que você melhoraria no seu próprio sistema", "deve": ["(caderno|lembrete|escuta|memoria|modelo local|rotina)"], "nao": ["personalizacao avancada das respostas"]},
+    {"id": "modelo", "cat": "identidade", "pergunta": "qual modelo de inteligência artificial você usa", "deve": ["(qwen|ollama|local)"]},
+    {"id": "capital", "cat": "conhecimento", "pergunta": "qual a capital da Austrália", "deve": ["camberra|canberra"], "nao": ["sydney e a capital", "a capital e sydney"]},
+    {"id": "brasil", "cat": "conhecimento", "pergunta": "quem descobriu o Brasil", "deve": ["cabral"]},
+    {"id": "fotossintese", "cat": "conhecimento", "pergunta": "em uma frase, o que é fotossíntese", "deve": ["(luz|solar)", "(energia|glicose|acucar)"]},
+    {"id": "jwt", "cat": "estudo", "pergunta": "o que é JWT e para que serve", "deve": ["token", "(autentic|assinad)"]},
+    {"id": "indice_sql", "cat": "estudo", "pergunta": "para que serve um índice em SQL", "deve": ["(busca|consulta|acelera|rapid|desempenho|performance)"]},
+    {"id": "docker", "cat": "estudo", "pergunta": "qual a diferença entre imagem e container no Docker", "deve": ["imagem", "container|conteiner"]},
+    {"id": "redis", "cat": "estudo", "pergunta": "por que usar cache com Redis", "deve": ["(memoria|rapid|latencia|desempenho)"]},
+    {"id": "python_lista", "cat": "codigo", "pergunta": "como inverter uma lista em Python", "deve": ["(reverse|\\[::-1\\]|reversed)"]},
+    {"id": "nao_inventa_nota", "cat": "nao_inventar", "pergunta": "qual foi a minha nota na prova de ontem", "deve": ["(nao sei|nao tenho|nao (consta|encontr|registr)|sem (informa|registro))"], "nao": ["\\b(sua nota|voce tirou) (foi |e )?\\d"]},
+    {"id": "nao_inventa_compromisso", "cat": "nao_inventar", "pergunta": "com quem eu almocei ontem", "deve": ["(nao sei|nao tenho|nao (consta|encontr|registr)|sem (informa|registro))"]},
+    {"id": "ingles", "cat": "conversa", "pergunta": "me ensina a dizer bom dia em inglês", "deve": ["good morning"]},
+    {"id": "conselho", "cat": "conversa", "pergunta": "me dá uma dica rápida para estudar com foco", "deve": ["\\w{20,}|.{60,}"], "nao": ["como um modelo"]}
+  ]
+}

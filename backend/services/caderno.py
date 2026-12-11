@@ -118,7 +118,7 @@ def _parecidas(a: str, b: str) -> bool:
 def registrar(sessao: str, pergunta: str, resposta: str, caminho: str,
               origem: str = "", ms: int = 0) -> int | None:
     """Guarda uma experiencia. Devolve o id, ou None (desligado ou falha)."""
-    if not ligado() or not (pergunta or "").strip():
+    if not ligado() or not (pergunta or "").strip() or (sessao or "").startswith("prova-"):
         return None
     agora = time.time()
     resultado = classificar(resposta, caminho)

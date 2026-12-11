@@ -122,7 +122,13 @@ def _raw_query(message: str) -> str:
     return message
 
 
+# Sessoes da prova fixa (avaliacao/prova.py): nao viram memoria nem historico.
+PREFIXO_PROVA = "prova-"
+
+
 def _persist_response(session_id: str, message: str, response: str, action: str) -> None:
+    if (session_id or "").startswith(PREFIXO_PROVA):
+        return
     message = _raw_query(message)
     append_message(session_id, "user", message)
     append_message(session_id, "assistant", response)
