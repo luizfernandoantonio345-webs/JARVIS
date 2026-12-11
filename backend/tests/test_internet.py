@@ -274,3 +274,19 @@ def test_memoria_distante_nao_e_adaptada(monkeypatch):
     monkeypatch.setattr(llm_service, "call_llm", lambda m: pytest.fail("nao deveria chamar o modelo"))
     c = _classificador(1.22)
     assert c.get_simple_response("pesquisa receitas de bolo de cenoura") is None
+
+
+def test_anuncio_do_buscador_nao_vira_fonte(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    class D:
+        def __init__(self, **k): pass
+
+        def text(self, *a, **k):
+            return [{"href": "https://www.bing.com/aclick?ld=abc", "title": "Oferta", "body": "x"},
+                    {"href": "https://duckduckgo.com/y.js?ad_domain=x", "title": "Ad", "body": "x"},
+                    {"href": "https://www.kabum.com.br/iphone-17", "title": "iPhone 17", "body": "y"}]
+    monkeypatch.setitem(sys.modules, "ddgs", SimpleNamespace(DDGS=D))
+    res = internet._via_ddgs("preço do iphone 17", 6, False)
+    assert [r.site for r in res] == ["kabum.com.br"]

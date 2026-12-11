@@ -146,6 +146,15 @@ def _site(url: str) -> str:
     return host[4:] if host.startswith("www.") else host
 
 
+# links de anuncio e de redirecionamento dos proprios buscadores: nao sao fontes
+_ANUNCIO = re.compile(r"^https?://([a-z0-9.-]+\.)?(bing\.com/aclick|duckduckgo\.com/y\.js|google\.[a-z.]+/aclk|"
+                      r"googleadservices\.com|doubleclick\.net|r\.search\.yahoo\.com)", re.I)
+
+
+def _util(url: str) -> bool:
+    return url.startswith("http") and not _ANUNCIO.match(url)
+
+
 def _strip_html(html: str) -> str:
     html = re.sub(r"(?is)<(script|style|noscript|svg|head)[^>]*>.*?</\1>", " ", html)
     html = re.sub(r"(?is)<br\s*/?>", "\n", html)
@@ -164,7 +173,7 @@ def _via_ddgs(consulta: str, n: int, noticias: bool) -> list[Resultado]:
         try:
             for r in DDGS(timeout=int(TIMEOUT_S)).news(consulta, region="br-pt", max_results=n):
                 url = r.get("url") or ""
-                if url.startswith("http"):
+                if _util(url):
                     out.append(Resultado(r.get("title", "")[:200], url, (r.get("body") or "")[:400], _site(url),
                                          (r.get("date") or "")[:10] or None, r.get("image") or None))
         except Exception as exc:
@@ -179,7 +188,7 @@ def _via_ddgs(consulta: str, n: int, noticias: bool) -> list[Resultado]:
             continue
         for r in res:
             url = r.get("href") or ""
-            if url.startswith("http") and all(x.url != url for x in out):
+            if _util(url) and all(x.url != url for x in out):
                 out.append(Resultado((r.get("title") or "")[:200], url, (r.get("body") or "")[:400], _site(url)))
     return out[:n]
 
@@ -196,7 +205,7 @@ def _via_html(consulta: str, n: int) -> list[Resultado]:
         href = a.group(1)
         m = re.search(r"uddg=([^&]+)", href)
         url = urllib.parse.unquote(m.group(1)) if m else href
-        if not url.startswith("http"):
+        if not _util(url):
             continue
         s = re.search(r'(?is)class="result__snippet"[^>]*>(.*?)</a>', bloco)
         out.append(Resultado(_strip_html(a.group(2))[:200], url, _strip_html(s.group(1))[:400] if s else "",

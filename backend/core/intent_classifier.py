@@ -41,6 +41,7 @@ def _assunto_atual(query: str) -> bool:
     except Exception:
         return False
 
+
 COMPUTER_INTENTS = {
     "open_app": ["abre", "abrir", "lanca", "inicia", "open", "launch"],
     "browser": ["chrome", "firefox", "edge", "navegador", "browser", "site", "pesquisa"],
