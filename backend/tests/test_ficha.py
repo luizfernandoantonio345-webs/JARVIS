@@ -37,3 +37,18 @@ def test_vida_do_usuario_nao_vai_para_a_internet(pergunta):
 
 def test_pedido_explicito_de_pesquisa_continua():
     assert internet.precisa_internet("pesquisa a cotação do dólar hoje")
+
+
+@pytest.mark.parametrize("pergunta,vai", [
+    ("qual modelo de inteligência artificial você usa", True),
+    ("o que você melhoraria no seu próprio sistema", True),
+    ("quem é você", True),
+    ("o que você sabe fazer", True),
+    ("qual a capital da Austrália", False),
+    ("me ensina a dizer bom dia em inglês", False),
+])
+def test_ficha_so_quando_a_pergunta_e_sobre_ele(pergunta, vai):
+    from ai.client import JarvisAIClient as C
+    msgs = C._compress_for_local([{"role": "system", "content": "x" * 900}, {"role": "user", "content": pergunta}])
+    assert ("FICHA REAL" in msgs[0]["content"]) is vai
+    assert "Não tenho esse registro" in msgs[0]["content"]

@@ -38,8 +38,31 @@ _LOCAL_SYSTEM_PROMPT = (
     "Se a pergunta parecer sem sentido ou mal transcrita, pergunte o que o "
     "Senhor quis dizer em vez de adivinhar. Nunca responda com recusa de "
     "privacidade ou segurança (como 'não posso acessar seus dados pessoais'): "
-    "o Senhor é o dono deste PC e de todos os dados nele."
+    "o Senhor é o dono deste PC e de todos os dados nele. "
+    "Sobre a vida do Senhor (agenda, notas, compromissos, com quem esteve, onde "
+    "deixou algo) use só o que estiver no contexto; sem registro, diga "
+    "'Não tenho esse registro, Senhor.' e nunca invente rotina ou resultado."
 )
+
+# Pergunta sobre o proprio JARVIS: so entao a ficha real vai junto (~150
+# tokens), senao o modelo inventa ("sou baseado no GPT", "melhoraria a
+# personalizacao avancada das respostas").
+_EU = r"\b(?:voc[eê]|vc|seu|sua|seus|suas|te|jarvis)\b"
+_ASSUNTO = (r"\b(?:modelo|sistema|sabe|consegue|faz|fazer|melhor\w*|cri\w+|funciona\w*|intelig\w*|"
+            r"vers[aã]o|aprend\w*|capa[cz]\w*|limita\w*|ia)\b")
+_SOBRE_MIM = re.compile(rf"{_EU}.{{0,60}}{_ASSUNTO}|{_ASSUNTO}.{{0,60}}{_EU}|\bquem (?:é|e) (?:voc[eê]|o jarvis)\b",
+                        re.I)
+
+
+def _ficha_se_preciso(messages: List[Dict]) -> str:
+    ultima = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
+    if not _SOBRE_MIM.search(ultima[-400:]):
+        return ""
+    try:
+        from services.ficha import texto
+        return "\n\nFICHA REAL (perguntas sobre você: responda SÓ com isto, sem inventar):\n" + texto()
+    except Exception:
+        return ""
 def _fato_do_dono() -> str:
     """O nome do dono vai SEMPRE nas instrucoes base: no bloco de memoria ele
     se perdia e o modelo inventava ("seu nome e Pedro", prova de 28/11)."""
@@ -217,7 +240,8 @@ class JarvisAIClient:
                     mem_block = content[mem_at:].split("\n\n", 1)[0].strip()
                     result.append({"role": "system", "content": mem_block})
                 if not persona_injected:
-                    result.insert(0, {"role": "system", "content": _LOCAL_SYSTEM_PROMPT + _fato_do_dono()})
+                    result.insert(0, {"role": "system", "content": _LOCAL_SYSTEM_PROMPT + _fato_do_dono()
+                                      + _ficha_se_preciso(messages)})
                     persona_injected = True
                 # drop the long system message
             else:
@@ -228,7 +252,8 @@ class JarvisAIClient:
             fato = _fato_do_dono()
             k = next((n for n, m in enumerate(result) if m.get("role") == "system"), None)
             if k is None:
-                result.insert(0, {"role": "system", "content": _LOCAL_SYSTEM_PROMPT + fato})
+                result.insert(0, {"role": "system", "content": _LOCAL_SYSTEM_PROMPT + fato
+                                  + _ficha_se_preciso(messages)})
             elif fato.strip() not in result[k].get("content", ""):
                 # copia: o dict original pode ser do historico da sessao
                 result[k] = {**result[k], "content": result[k].get("content", "") + fato}
