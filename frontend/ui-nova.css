@@ -432,7 +432,11 @@ html.ui-nova.nv-so-rosto .rail, html.ui-nova.nv-so-rosto #hint,
 html.ui-nova.nv-so-rosto .dstream, html.ui-nova.nv-so-rosto .corner { display: none !important; }
 html.ui-nova.nv-so-rosto:not(.nv-digitando) #cmdinput { display: none !important; }
 
-/* microfone sozinho, no centro, embaixo */
+/* microfone sozinho, no centro, embaixo. O dock tem transform na tela larga:
+   viraria a referencia do position:fixed e o botao subia 50 px, sobre a legenda */
+html.ui-nova.nv-so-rosto #nv-dock { display: contents !important; }
+/* com a legenda na tela, o "FALANDO" sob o rosto caia em cima da 1a linha (ouvindo e pensando ficam) */
+html.ui-nova.nv-so-rosto:has(#respanel.show) #nv-estado.nv-falando { opacity: 0 !important; }
 html.ui-nova.nv-so-rosto #pttBtn {
   position: fixed !important; left: 50% !important; right: auto !important; top: auto !important;
   bottom: calc(22px + env(safe-area-inset-bottom, 0px)) !important; transform: translateX(-50%) !important;
