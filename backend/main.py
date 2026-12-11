@@ -322,6 +322,7 @@ def _mount_routers():
         ('routes.chat',         '/chat',          True),
         ('routes.agents',       '/agents',        False),
         ('routes.jarvis_tts',   '/tts-iron',      False),
+        ('routes.intro',        '/intro',         False),  # musica de abertura + saudacao
         ('routes.memory',       '/memory',        False),
         ('routes.voice',        '/voice',         False),
         # ── JARVIS v7.0: Power routes ──────────────────────────────────────

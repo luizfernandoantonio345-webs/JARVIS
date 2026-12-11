@@ -17,6 +17,7 @@ const API_PREFIXES = [
   '/health', '/status', '/chat', '/voice', '/agents', '/tts-iron',
   '/investigate', '/analyze', '/architect', '/generate',
   '/tasks', '/memory', '/metrics', '/network', '/security', '/ws', '/push',
+  '/intro',  // a musica de abertura nao vai para o cache do navegador
   '/api',  // v6 (tarefas, PC, globo, conexoes...): dado vivo, nunca do cache
 ];
 

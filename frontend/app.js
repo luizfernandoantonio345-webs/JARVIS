@@ -461,6 +461,10 @@ function connectWS(){
         // Comando ouvido pela escuta LOCAL (backend, sem Google): a janela executa
         if(m.type==='comando_voz'){
           const t=(m.texto||'').trim();
+          if(window.JarvisIntro&&window.JarvisIntro.tocando()){
+            window.JarvisIntro.parar();
+            if(/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t))return;
+          }
           if(window.JarvisTTS&&window.JarvisTTS.estaFalando()&&/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t)){
             window.JarvisTTS.calar();addEvent('voice','FALA INTERROMPIDA');return;
           }
@@ -692,7 +696,8 @@ window.addEventListener('jarvis-tts',e=>{
 const _WAKE_RE=/^\s*(?:\S+\s+){0,2}?(jarvis|jarves|jarvas|jarvi|javis|jervis|djarvis|jar vis|jarbis|jarbas|garvis|charvis|harvis|já vis|já vi|travis|davis)\b[\s,.:!?-]*/i;
 const _WAKE_JANELA_MS=8000;
 let _wakeArmadoAte=0;
-function _jarvisFalando(){return !!(window.JarvisTTS&&window.JarvisTTS.estaFalando());}
+// a musica de abertura (intro.js) tambem segura a escuta: nao vira comando
+function _jarvisFalando(){return !!((window.JarvisTTS&&window.JarvisTTS.estaFalando())||(window.JarvisIntro&&window.JarvisIntro.tocando()));}
 function _extrairComandoVoz(transcript){
   const m=transcript.match(_WAKE_RE);
   if(m)return{wake:true,cmd:transcript.slice(m.index+m[0].length).trim()};
@@ -803,7 +808,7 @@ function _ouvirResposta(){
   const t0=Date.now();
   const tick=()=>{
     if(Date.now()-t0>20000)return;
-    if(_vozOcupada||(window.JarvisTTS&&window.JarvisTTS.estaFalando())){setTimeout(tick,150);return;}
+    if(_vozOcupada||_jarvisFalando()){setTimeout(tick,150);return;}
     _comandoPorWhisper(true,null,'resposta');
   };
   setTimeout(tick,400);

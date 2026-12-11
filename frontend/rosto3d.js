@@ -28,6 +28,8 @@
  * localStorage nv_gl    = 'off' -> sem WebGL (nucleo 2D); 'force' aceita
  *                                  WebGL por software
  * window.JarvisRosto.ativo() / .medir(n) (ms por quadro, diagnostico)
+ * window.JarvisRosto.musica(analyser|null): em repouso, brilho e anel
+ *   pulsam com a musica (abertura, intro.js); a boca fica fechada
  */
 const MODELO = '/static/vendor/rosto/facecap.glb';
 const ESTADO = { repouso: 'idle', ouvindo: 'listening', pensando: 'thinking', falando: 'speaking' };
@@ -274,6 +276,7 @@ async function iniciar() {
 
   /* ── laco ── */
   const sm = { jaw: 0, funnel: 0, smile: 0, wide: 0, brow: 0, lvl: 0 };
+  let musica = null;
   const rimColor = new THREE.Color(0x0bbfff);
   let blinkT = 2, antes = performance.now(), t = 0, bloomCur = 0.8, sweepCur = 0.35, ringSpeed = 0.1;
 
@@ -288,7 +291,10 @@ async function iniciar() {
      * suavizado do nucleo. O RMS segue as silabas; o nivel do nucleo satura
      * na voz e deixaria a boca parada aberta. */
     let fa = { level: 0, low: 0, mid: 0, high: 0 };
-    if (st === 'speaking' || st === 'listening') {
+    if (st === 'idle' && musica) {
+      const m = lerAudio(musica);
+      if (m) fa = { level: Math.min(1, m.level * 0.8), low: 0, mid: 0, high: 0 };
+    } else if (st === 'speaking' || st === 'listening') {
       const tts = window.JarvisTTS;
       const lido = st === 'speaking' && tts && tts.analisadorTTS ? lerAudio(tts.analisadorTTS()) : null;
       fa = lido || { level: Math.min(1, nucleo.nivel()), low: 1, mid: 1, high: 1 };
@@ -437,6 +443,7 @@ async function iniciar() {
       return (performance.now() - t0) / n;
     },
     desligar: () => desmontar('desligado'),
+    musica(a) { musica = a || null; },
   };
 }
 

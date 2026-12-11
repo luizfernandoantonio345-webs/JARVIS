@@ -90,6 +90,15 @@ class JarvisConfig(BaseSettings):
     user_title:       str  = Field(default="Senhor")
     disable_voice:    bool = Field(default=False)
 
+    # Abertura (routes/intro.py): trecho de musica do proprio usuario ao abrir
+    # a janela e a saudacao falada no fim. O arquivo nao vem no projeto.
+    intro_enabled:    bool  = Field(default=True)
+    intro_arquivo:    str   = Field(default="")     # vazio: o 1o audio de data/intro/
+    intro_segundos:   float = Field(default=15.0)
+    intro_inicio:     float = Field(default=0.0)    # de onde comeca o trecho (s)
+    intro_volume:     float = Field(default=0.8)
+    intro_saudacao:   bool  = Field(default=True)
+
     # Paths
     data_dir:              str  = Field(default="data")
     memory_db:             str  = Field(default="data/jarvis_memory.db")
