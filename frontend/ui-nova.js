@@ -101,6 +101,22 @@
     mover(dock, ['settingsBtn', 'cmdinput', 'pttBtn', 'headsetBtn', 'muteBtn']);
     cena.appendChild(dock);
 
+    // feed so com o que importa: sem conquistas e avisos internos do navegador
+    const RUIDO = /CONQUISTA|Wake Lock|MediaSession|Service Worker|PWA:|Mermaid|^Mobile:|^Celular:|^Rede: http|^NEW:/i;
+    const addOrig = window.addEvent;
+    if (typeof addOrig === 'function') {
+      window.addEvent = function (tipo, msg) {
+        if (RUIDO.test(String(msg || ''))) return;
+        return addOrig.apply(this, arguments);
+      };
+    }
+    // as mensagens da carga do app.js chegaram antes do filtro
+    try {
+      /* global sysEvents, renderEventsPanel */
+      for (let i = sysEvents.length - 1; i >= 0; i--) if (RUIDO.test(sysEvents[i].msg)) sysEvents.splice(i, 1);
+      renderEventsPanel();
+    } catch (_) { /* app.js sem o feed */ }
+
     // opcao no painel de configuracoes
     const painel = $('settingsPanel');
     if (painel) {

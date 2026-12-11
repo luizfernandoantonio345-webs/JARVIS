@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="JARVIS">
 <meta name="theme-color" content="#000000">
 <meta name="description" content="J.A.R.V.I.S. — Personal AI Assistant">
-<title>JARVIS v9.0 — Neural Core</title>
+<title>J.A.R.V.I.S.</title>
 <link rel="manifest" href="/static/manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' fill='%23000'/%3E%3Ccircle cx='96' cy='96' r='70' fill='none' stroke='%2300e5ff' stroke-width='3'/%3E%3Ccircle cx='96' cy='96' r='18' fill='%2300e5ff'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' fill='%23000'/%3E%3Ccircle cx='96' cy='96' r='70' fill='none' stroke='%2300e5ff' stroke-width='3'/%3E%3Ccircle cx='96' cy='96' r='18' fill='%2300e5ff'/%3E%3C/svg%3E">
@@ -86,7 +86,7 @@
       <div class="pi"><span>Metrics Monitor</span><span class="pbadge run">RUN</span></div>
       <div class="pi"><span>Chat Service</span><span class="pbadge run">RUN</span></div>
     </div>
-    <div class="pfooter"><span id="agentCount">5 AGENTES</span><span>JARVIS v6.0</span><span id="modelName">—</span></div>
+    <div class="pfooter"><span id="agentCount">5 AGENTES</span><span></span><span id="modelName">—</span></div>
   </div>
 </div>
 <div class="rail" id="r0"><div class="rico">●</div><div class="rico">▲</div><div class="rico">◈</div></div>
@@ -129,7 +129,7 @@
 <div id="settingsBtn" onclick="toggleSettings()" title="Configurações">⚙</div>
 <div id="toastContainer"></div>
 <div id="settingsPanel">
-  <div class="stitle">⚙ JARVIS v8.0 — CONFIGURAÇÕES</div>
+  <div class="stitle">⚙ CONFIGURAÇÕES</div>
   <!-- SISTEMA -->
   <div class="s-section">SISTEMA</div>
   <div class="srow"><span class="slabel">MODELO</span><span class="sval" id="sModelVal">—</span></div>
@@ -179,7 +179,7 @@
     </div>
   </div>
   <!-- CAPACIDADES v8.0 -->
-  <div class="s-section">POWER MODES v8.0</div>
+  <div class="s-section">MODOS AVANÇADOS</div>
   <div style="font-size:5px;color:rgba(0,229,255,0.3);line-height:1.8;padding:0 4px">
     <div>F2 → OSINT Investigation</div>
     <div>F3 → Code Analysis</div>
@@ -244,7 +244,7 @@
 <!-- KEYBOARD SHORTCUTS MODAL -->
 <div id="kbModal" onclick="if(event.target===this)closeKbModal()">
   <div id="kbBox">
-    <h2>⌨ ATALHOS DE TECLADO — JARVIS v8.0</h2>
+    <h2>⌨ ATALHOS DE TECLADO</h2>
     <div class="kb-section">
       <div class="kb-section-title">ENTRADA</div>
       <div class="kb-row"><span class="kb-key">ESPAÇO</span><span class="kb-desc">Push-to-Talk (PTT)</span></div>
@@ -266,10 +266,10 @@
       <div class="kb-row"><span class="kb-key">F2</span><span class="kb-desc">OSINT Investigation</span></div>
       <div class="kb-row"><span class="kb-key">F3</span><span class="kb-desc">Analisar código/arquivo</span></div>
       <div class="kb-row"><span class="kb-key">F4</span><span class="kb-desc">Plano arquitetural</span></div>
-      <div class="kb-row"><span class="kb-key">F5</span><span class="kb-desc">Gerar código (v8.0)</span></div>
-      <div class="kb-row"><span class="kb-key">F6</span><span class="kb-desc">Resumir texto/arquivo (v8.0)</span></div>
-      <div class="kb-row"><span class="kb-key">F7</span><span class="kb-desc">Gerar testes (v8.0)</span></div>
-      <div class="kb-row"><span class="kb-key">F8</span><span class="kb-desc">Diagrama Mermaid (v8.0)</span></div>
+      <div class="kb-row"><span class="kb-key">F5</span><span class="kb-desc">Gerar código</span></div>
+      <div class="kb-row"><span class="kb-key">F6</span><span class="kb-desc">Resumir texto/arquivo</span></div>
+      <div class="kb-row"><span class="kb-key">F7</span><span class="kb-desc">Gerar testes</span></div>
+      <div class="kb-row"><span class="kb-key">F8</span><span class="kb-desc">Diagrama Mermaid</span></div>
       <div class="kb-row"><span class="kb-key">F9</span><span class="kb-desc">Este modal de atalhos</span></div>
     </div>
     <div class="kb-section">
@@ -382,7 +382,7 @@
 <div id="statsModal" onclick="if(event.target===this)closeStats()">
   <div id="statsBox">
     <div class="stats-title">
-      <span>ESTATÍSTICAS — JARVIS v9.0</span>
+      <span>ESTATÍSTICAS</span>
       <button class="sbtn" onclick="closeStats()">✕ FECHAR</button>
     </div>
     <div class="stats-grid" id="statsGrid"></div>
@@ -415,6 +415,7 @@
 <script type="module" src="/static/tts-voice.js"></script>
 <script src="/static/voice-capture.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/nucleo.js"></script>
 <script src="/static/detalhes.js"></script>
 <!-- v6: so age com alguma feature flag ligada (GET /api/features) -->
 <script type="module" src="/static/v6/boot.js"></script>

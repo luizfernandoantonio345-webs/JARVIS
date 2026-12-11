@@ -96,6 +96,8 @@ function getMic(){
   return cnt?Math.min(1,sum/cnt/55):0;
 }
 function startDemo(){
+  // visual novo: o nucleo tem animacao propria; a demo fingia que ele falava
+  if(document.documentElement.classList.contains('ui-nova'))return;
   function cycle(){const wait=2000+Math.random()*5000,dur=2000+Math.random()*5000;setTimeout(()=>{setSpeaking(true,dur);setTimeout(cycle,dur+600)},wait);}
   setSpeaking(true,4500);setTimeout(cycle,5500);
 }
@@ -1221,7 +1223,7 @@ setTimeout(fetchAgentStatus,3000);
 
 // ── BOOT EVENTS ───────────────────────────────────────────────────────────────
 setTimeout(()=>{
-  addEvent('ok','JARVIS v7.0 FORTRESS — SISTEMA ONLINE');
+  addEvent('ok','JARVIS online');
   addEvent('ok','Segurança: InputGuard + AuditLog + RateLimit + WSGuard');
   addEvent('info','Backend: '+API_URL);
   addEvent('info','Sessão: '+(_sessionId.substring(0,16)||'nova'));
@@ -1385,7 +1387,7 @@ if('serviceWorker' in navigator){
   window.addEventListener('load',()=>{
     navigator.serviceWorker.register('/sw.js',{scope:'/'})
       .then(reg=>{
-        addEvent('ok','PWA: Service Worker registrado (v9.0)');
+        /* service worker registrado */
         reg.addEventListener('updatefound',()=>{
           addEvent('info','PWA: nova versão disponível');
         });
@@ -1954,8 +1956,8 @@ function initHeadsetSupport(){
   if('mediaSession' in navigator){
     try{
       navigator.mediaSession.metadata=new MediaMetadata({
-        title:'JARVIS Neural Core',
-        artist:'J.A.R.V.I.S. v8.0',
+        title:'J.A.R.V.I.S.',
+        artist:'Assistente pessoal',
         album:'Personal AI — Online',
       });
 
@@ -2236,7 +2238,7 @@ if(inputHistBtn){
 
 // ── #2: EXPORTAR CONVERSA ──────────────────────────────────────────────────────
 function exportConversation(){
-  const lines=[`# JARVIS v8.0 — Conversa exportada em ${new Date().toLocaleString('pt-BR')}`,`Sessão: ${_sessionId||'—'}`,'---',''];
+  const lines=[`# JARVIS — Conversa exportada em ${new Date().toLocaleString('pt-BR')}`,`Sessão: ${_sessionId||'—'}`,'---',''];
   convHistory.forEach(e=>{
     const role=e.role==='user'?'**Você**':'**JARVIS**';
     lines.push(`${role} [${e.ts}]`);
@@ -2254,7 +2256,7 @@ function exportConversation(){
 // ── #3: EXPORTAR RESPOSTA ATUAL ─────────────────────────────────────────────
 function exportResponse(){
   if(!_fullResponseText){showToast('Nenhuma resposta para exportar','warn');return;}
-  const header=`# JARVIS v8.0 — Resposta exportada\n${new Date().toLocaleString('pt-BR')}\n\n---\n\n`;
+  const header=`# JARVIS — Resposta exportada\n${new Date().toLocaleString('pt-BR')}\n\n---\n\n`;
   const blob=new Blob([header+_fullResponseText],{type:'text/markdown;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
@@ -2777,9 +2779,6 @@ window.runCmd=function(raw){
 setTimeout(()=>{
   // Init mermaid
   try{if(window.mermaid){window.mermaid.initialize({startOnLoad:false,theme:'dark',securityLevel:'loose',themeVariables:{primaryColor:'#00e5ff',primaryTextColor:'#fff',primaryBorderColor:'#00e5ff',lineColor:'#00e5ff',sectionBkgColor:'#000',altSectionBkgColor:'#001428',gridColor:'rgba(0,229,255,0.1)',clusterBkg:'#001428',titleColor:'rgba(0,229,255,0.7)'}});addEvent('ok','Mermaid.js: diagramas prontos');}}catch(e){}
-  addEvent('ok','JARVIS v8.0 — 100+ melhorias ativas');
-  addEvent('ok','NEW: F5=Gerar Código | F6=Resumir | F7=Testes | F8=Diagrama | F9=Atalhos');
-  addEvent('ok','NEW: Arrastar ficheiro → análise automática | Histórico ↑↓ | Export chat');
   _playSound('ok');
 },2000);
 
@@ -3372,7 +3371,7 @@ if(_kbBox){
   const newSection=document.createElement('div');
   newSection.className='kb-section';
   newSection.innerHTML=`
-    <div class="kb-section-title">v9.0 — NOVOS ATALHOS</div>
+    <div class="kb-section-title">MAIS ATALHOS</div>
     <div class="kb-row"><span class="kb-key">CTRL+P</span><span class="kb-desc">Templates de prompt</span></div>
     <div class="kb-row"><span class="kb-key">CTRL+T</span><span class="kb-desc">Lista de tarefas (TODO)</span></div>
     <div class="kb-row"><span class="kb-key">CTRL+F</span><span class="kb-desc">Modo foco (oculta painéis)</span></div>
@@ -3393,7 +3392,7 @@ if(_kbBox){
   if(!acSection)return;
   const newSection=document.createElement('div');
   newSection.innerHTML=`
-    <div class="s-section">v9.0 — FUNCIONALIDADES</div>
+    <div class="s-section">FUNCIONALIDADES</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px">
       <button class="sbtn" onclick="openStats()">📊 ESTATÍSTICAS</button>
       <button class="sbtn" onclick="openPromptTemplates()">⚡ TEMPLATES</button>
@@ -3415,9 +3414,6 @@ setTimeout(()=>{
   _updateAdaptLevel();
   // Show wake word LED
   document.getElementById('wakeWordLed')?.classList.add('show');
-  addEvent('ok','JARVIS v9.0 — 90+ features ativas');
-  addEvent('ok','NEW: Templates (Ctrl+P) | TODO (Ctrl+T) | Foco (Ctrl+F) | Stats (Ctrl+S)');
-  addEvent('ok','NEW: Pomodoro 🍅 | Streak 🔥 | Achievements 🏆 | Autocomplete | Share');
   _checkAchievements();
   vibrateDevice([50,30,50]);
 },2500);
