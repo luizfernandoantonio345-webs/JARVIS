@@ -565,7 +565,7 @@ def entender(message: str, sessao: str = "default", usar_llm: bool = True) -> di
         pergunta = (f"A que horas{dia} devo lembrar o senhor?" if intent.get("sem_texto")
                     else f"Quando{dia} devo lembrar o senhor de {intent['texto']}?")
         return _perguntar(sessao, {"intent": "lembrete_criar", "texto": intent["texto"], "timer": False,
-                                   "amanha": intent.get("amanha", False)}, pergunta)
+                                   "amanha": intent.get("amanha", False), "dias": intent.get("dias", "")}, pergunta)
     if not intent and usar_llm and _CARA_DE_COMANDO.search(t) and not _PERGUNTA.match(t):
         intent = _nlu_llm(message)
         if intent:
@@ -934,11 +934,13 @@ def executar(i: dict) -> str | dict | None:
     if it.startswith("lembrete_"):
         from services import lembretes
         if it == "lembrete_criar":
-            r = lembretes.criar(i["texto"], i["quando"], i.get("timer", False))
+            r = lembretes.criar(i["texto"], i["quando"], i.get("timer", False), i.get("dias", ""))
             _DESFAZER = {"tipo": "lembrete", "dados": lembretes.ultimo_id}
             return r
         if it == "lembrete_listar":
             return lembretes.listar()
+        if it == "lembrete_hoje":
+            return lembretes.rotina_de_hoje()
         return lembretes.cancelar(i.get("sobre"), i.get("todos", False))
     if it in ("clima", "cotacao", "noticias"):
         from services import info_tempo_real as info

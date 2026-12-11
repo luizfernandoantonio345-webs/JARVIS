@@ -129,3 +129,105 @@ def test_texto_do_lembrete_guarda_acento():
     assert p["texto"] == "Quando devo lembrar o senhor de ligar pra lúcia?"
     lb.criar("comprar pão", time.time() + 600)
     assert lb.cancelar("pao") == "Cancelei o lembrete de comprar pão."
+
+
+# ── Rotina: lembretes que repetem ─────────────────────────────────────────────
+# AGORA = sabado 28/11/2026 14:00
+
+@pytest.mark.parametrize("frase,texto,dias", [
+    ("me lembra de estudar inglês todo dia às 15h", "estudar ingles", "0123456"),
+    ("me lembra de ir pra academia de segunda a sexta às 19h", "ir pra academia", "01234"),
+    ("me lembra de estudar engenharia de software toda segunda, quarta e sexta às 9h",
+     "estudar engenharia de software", "024"),
+    ("me lembra de treinar perna toda terça e quinta às 7", "treinar perna", "13"),
+    ("me lembra de descansar nos fins de semana às 10", "descansar", "56"),
+    ("me lembra de revisar os cards nos dias úteis às 8h", "revisar os cards", "01234"),
+    ("me lembra de pagar o boleto às 15h", "pagar o boleto", ""),
+    ("me lembra de sempre trancar a porta às 22h", "sempre trancar a porta", ""),
+])
+def test_repeticao_entendida(frase, texto, dias):
+    i = lb.entender(ca._norm(frase), AGORA)
+    assert (i["intent"], i["texto"], i["dias"]) == ("lembrete_criar", texto, dias)
+
+
+def test_repeticao_usa_a_hora_dita():
+    # "as 7" num lembrete que repete e 7h, nao 19h por ja ter passado hoje
+    i = lb.entender(ca._norm("me lembra de correr todo dia às 7"), AGORA)
+    assert datetime.fromtimestamp(i["quando"]).hour == 7
+
+
+def test_repeticao_sem_hora_pergunta_e_guarda_os_dias():
+    p = ca.entender("me lembra todo dia de beber água", "rep", usar_llm=False)
+    assert p["texto"] == "Quando devo lembrar o senhor de beber água?"
+    i = ca.entender("às 10h", "rep", usar_llm=False)
+    assert i["intent"] == "lembrete_criar" and i["dias"] == "0123456"
+
+
+def test_criar_repetido_cai_no_proximo_dia_certo_e_reagenda():
+    sab = datetime(2026, 11, 28, 19, 0).timestamp()
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(lb.time, "time", lambda: datetime(2026, 11, 28, 14, 0).timestamp())
+        r = lb.criar("academia", sab, dias="01234")
+    assert r == "Certo. Vou lembrar o senhor de academia de segunda a sexta às 19h."
+    seg = datetime(2026, 11, 30, 19, 0)
+    with lb._conn() as c:
+        assert c.execute("SELECT quando FROM lembretes").fetchone()[0] == seg.timestamp()
+    # dispara na segunda e vai para a terca, sem sair da lista
+    assert [t for _, t, _ in lb.vencidos(seg.timestamp() + 2)] == ["academia"]
+    with lb._conn() as c:
+        q, feito = c.execute("SELECT quando, feito FROM lembretes").fetchone()
+    assert (datetime.fromtimestamp(q), feito) == (datetime(2026, 12, 1, 19, 0), 0)
+    assert lb.vencidos(seg.timestamp() + 60) == []
+
+
+def test_repetido_vencido_com_pc_desligado_nao_avisa_atrasado():
+    seg = datetime(2026, 11, 30, 19, 0).timestamp()
+    with lb._conn() as c:
+        c.execute("INSERT INTO lembretes (texto, quando, criado, dias) VALUES ('academia', ?, 0, '01234')", (seg,))
+    assert lb.vencidos(seg + 5 * 3600) == []          # religou meia-noite: pula
+    with lb._conn() as c:
+        q = c.execute("SELECT quando FROM lembretes").fetchone()[0]
+    assert datetime.fromtimestamp(q) == datetime(2026, 12, 1, 19, 0)
+
+
+def test_listar_e_cancelar_repetido():
+    lb.criar("estudar inglês", time.time() + 3600, dias="0123456")
+    assert "estudar inglês todo dia às" in lb.listar()
+    assert lb.cancelar("ingles") == "Cancelei o lembrete de estudar inglês."
+    assert lb.listar() == "O senhor não tem lembretes marcados."
+
+
+def test_rotina_de_hoje():
+    seg = datetime(2026, 11, 30, 16, 0)                # segunda, 16h
+    with lb._conn() as c:
+        c.executemany("INSERT INTO lembretes (texto, quando, criado, feito, dias) VALUES (?, ?, 0, ?, ?)", [
+            ("academia", datetime(2026, 11, 30, 19, 0).timestamp(), 0, "01234"),
+            ("inglês", datetime(2026, 12, 1, 15, 0).timestamp(), 0, "0123456"),   # ja disparou hoje
+            ("engenharia", datetime(2026, 12, 1, 9, 0).timestamp(), 0, "13"),     # nao e dia
+            ("dentista", datetime(2026, 11, 30, 10, 30).timestamp(), 1, ""),
+            ("amanhã", datetime(2026, 12, 1, 8, 0).timestamp(), 0, ""),
+        ])
+    assert lb.rotina_de_hoje(seg) == ("Hoje o senhor tem: dentista às 10h30 (já passou); "
+                                      "inglês às 15h (já passou); academia às 19h.")
+    with lb._conn() as c:
+        c.execute("DELETE FROM lembretes")
+    assert lb.rotina_de_hoje(seg).startswith("Não há nada marcado para hoje")
+
+
+@pytest.mark.parametrize("frase", ["qual a minha rotina hoje", "o que eu tenho hoje", "minha agenda",
+                                   "jarvis, como está minha rotina?", "agenda de hoje"])
+def test_pergunta_da_rotina(frase):
+    assert ca.entender(frase, "rh", usar_llm=False) == {"intent": "lembrete_hoje"}
+
+
+def test_banco_antigo_ganha_a_coluna_dias(tmp_path, monkeypatch):
+    import sqlite3
+    db = tmp_path / "velho.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE lembretes (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, "
+              "quando REAL NOT NULL, criado REAL NOT NULL, feito INTEGER NOT NULL DEFAULT 0)")
+    c.execute("INSERT INTO lembretes (texto, quando, criado) VALUES ('velho', 1, 0)")
+    c.commit()
+    c.close()
+    monkeypatch.setattr(lb, "DB", db)
+    assert [t for _, t, _ in lb.vencidos(10)] == ["velho"]

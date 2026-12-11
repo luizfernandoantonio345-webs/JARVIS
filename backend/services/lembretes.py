@@ -4,6 +4,9 @@
     "timer de 5 minutos"
     "me lembra as 15h30 de ligar para o Joao"
     "me lembra amanha as 9 da reunião"
+    "me lembra de estudar ingles todo dia as 15h"          (repete)
+    "me lembra da academia de segunda a sexta as 19h"      (repete)
+    "qual a minha rotina hoje" / "o que eu tenho hoje"
     "quais sao meus lembretes" / "cancela o lembrete do bolo" / "cancela todos os lembretes"
 
 Guardados em SQLite (sobrevivem a reinicio do PC). Um laco em segundo plano
@@ -36,6 +39,9 @@ def _conn() -> sqlite3.Connection:
         quando REAL NOT NULL,
         criado REAL NOT NULL,
         feito INTEGER NOT NULL DEFAULT 0)""")
+    # dias da semana em que repete (0=segunda ... 6=domingo); '' = uma vez so
+    if "dias" not in {r[1] for r in c.execute("PRAGMA table_info(lembretes)")}:
+        c.execute("ALTER TABLE lembretes ADD COLUMN dias TEXT NOT NULL DEFAULT ''")
     return c
 
 
@@ -76,8 +82,9 @@ def _duracao(t: str) -> tuple[float, int, int] | None:
     return (total, m.start(), m.end()) if total > 0 else None
 
 
-def _horario(t: str, agora: datetime) -> tuple[datetime, int, int] | None:
-    """'as 15h30', 'as 9 da manha', 'amanha as 8', 'meio-dia' -> (datetime, ini, fim)."""
+def _horario(t: str, agora: datetime, literal: bool = False) -> tuple[datetime, int, int] | None:
+    """'as 15h30', 'as 9 da manha', 'amanha as 8', 'meio-dia' -> (datetime, ini, fim).
+    literal: "as 7" e 7h (lembrete que repete), sem virar 19h por ja ter passado."""
     amanha = bool(re.search(r"\bamanha\b", t))
     m = re.search(rf"\b(?:as|a|ao)\s+(meio[- ]dia|meia[- ]noite|{_N})(?:\s*(?:h|:|horas?)\s*(\d{{1,2}})?)?"
                   r"(?:\s*(?:e\s+(\d{1,2}|meia)))?(?:\s*(?:da|de)\s+(manha|tarde|noite|madrugada))?", t)
@@ -102,11 +109,62 @@ def _horario(t: str, agora: datetime) -> tuple[datetime, int, int] | None:
         alvo += timedelta(days=1)
     elif alvo <= agora:
         # "as 3" de tarde, se ja passou das 3 da manha e nao disse periodo
-        if not m.group(5) and h < 12 and agora.hour < h + 12:
+        if not literal and not m.group(5) and h < 12 and agora.hour < h + 12:
             alvo += timedelta(hours=12)
         else:
             alvo += timedelta(days=1)
     return alvo, m.start(), m.end()
+
+
+_DIA = {"segunda": 0, "terca": 1, "quarta": 2, "quinta": 3, "sexta": 4, "sabado": 5, "domingo": 6}
+_D = r"(segunda|terca|quarta|quinta|sexta|sabado|domingo)s?(?:[- ]feiras?)?"
+_NOMES = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+
+
+def _repeticao(t: str) -> tuple[str, int, int] | None:
+    """'todo dia', 'de segunda a sexta', 'toda terca e quinta', 'fim de semana'
+    -> (dias da semana '0123456', ini, fim)."""
+    m = re.search(r"\b(?:todos? os dias|todo (?:santo )?dia|diariamente)\b", t)
+    if m:
+        return "0123456", m.start(), m.end()
+    m = re.search(r"\b(?:nos |em )?(?:dias? (?:uteis|util)|dias? de semana|durante a semana)\b", t)
+    if m:
+        return "01234", m.start(), m.end()
+    m = re.search(r"\b(?:nos |todo |todos os |aos )?(?:fins? de semana|finais de semana|final de semana)\b", t)
+    if m:
+        return "56", m.start(), m.end()
+    m = re.search(rf"\b(?:de |das? |dos? )?{_D} (?:a|ate) (?:a |o )?{_D}", t)
+    if m:
+        a, b = _DIA[m.group(1)], _DIA[m.group(2)]
+        return "".join(str((a + i) % 7) for i in range((b - a) % 7 + 1)), m.start(), m.end()
+    # "toda segunda", "todas as tercas e quintas", "segunda, quarta e sexta"
+    m = re.search(rf"\b(?:(?:todas? as |todos? os |toda |todo |nas |aos )({_D})|({_D}))((?:(?:\s*,\s*|\s+(?:e\s+)?){_D})+)?", t)
+    if m and (m.group(1) or m.group(3)):
+        dias = sorted({_DIA[d] for d in re.findall(r"segunda|terca|quarta|quinta|sexta|sabado|domingo", m.group(0))})
+        if m.group(1) or len(dias) > 1:   # "segunda" sozinho e data, nao repeticao
+            return "".join(map(str, dias)), m.start(), m.end()
+    return None
+
+
+def _falar_dias(dias: str) -> str:
+    if dias == "0123456":
+        return "todo dia"
+    if dias == "01234":
+        return "de segunda a sexta"
+    if dias == "56":
+        return "nos fins de semana"
+    nomes = [_NOMES[int(d)] for d in dias]
+    return "toda " + (nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1])
+
+
+def _proxima(quando: float, dias: str, depois_de: float) -> float:
+    """Mesmo horario, no proximo dia da lista que seja depois de `depois_de`."""
+    dt = datetime.fromtimestamp(quando)
+    for _ in range(400):
+        if dt.timestamp() > depois_de and str(dt.weekday()) in dias:
+            return dt.timestamp()
+        dt += timedelta(days=1)
+    return dt.timestamp()
 
 
 def _texto(t: str, ini: int, fim: int) -> str:
@@ -153,6 +211,10 @@ def entender(t: str, agora: datetime | None = None, original: str | None = None)
     agora = agora or datetime.now()
     if re.search(r"\b(quais|quantos|lista|listar|mostra|tenho)\b.*\b(lembretes?|timers?|alarmes?)\b", t):
         return {"intent": "lembrete_listar"}
+    if re.fullmatch(r"(?:qual (?:e )?|como (?:e |esta |ta )?|me (?:diz|fala) |fala |diz )?(?:a )?(?:minha )?"
+                    r"(?:rotina|agenda|programacao)(?: de| pra| para)? hoje|(?:qual (?:e )?|como (?:e |esta |ta )?)?"
+                    r"(?:a )?minha (?:rotina|agenda)|o que (?:eu )?tenho (?:pra |para )?(?:fazer )?hoje", t.strip()):
+        return {"intent": "lembrete_hoje"}
     m = re.search(r"\b(?:cancela|cancelar|apaga|apagar|remove|tira|desliga)\s+(?:o |os |a |as |todos os |todos )?"
                   r"(?:lembretes?|timers?|alarmes?|cronometros?)(?:\s+(?:de|do|da|para|pra)\s+(.+))?", t)
     if m:
@@ -164,32 +226,45 @@ def entender(t: str, agora: datetime | None = None, original: str | None = None)
     # pergunta sobre o assunto ("o que e um lembrete?") nao e pedido
     if re.match(r"^\s*(o que|como|qual|quais|por que|porque|pra que|para que)\b", t):
         return None
-    d = _duracao(t)
+    rep = _repeticao(t)
+    dias = ""
+    if rep:
+        # tira a repeticao da frase sem mudar as posicoes (_com_acento)
+        dias, r0, r1 = rep
+        t = t[:r0] + " " * (r1 - r0) + t[r1:]
+    d = None if dias else _duracao(t)
     if d:
         seg, ini, fim = d
         quando = agora + timedelta(seconds=seg)
     else:
-        h = _horario(t, agora)
+        h = _horario(t, agora, literal=bool(dias))
         if not h:
             # "me lembra de comprar pao": falta QUANDO -> pergunta e guarda o texto
             texto = _com_acento(_texto(t, 0, 0), t, original)
             return {"intent": "perguntar_quando", "texto": texto or "o lembrete que o senhor pediu",
-                    "sem_texto": not texto, "amanha": bool(re.search(r"\bamanha\b", t))}
+                    "sem_texto": not texto, "amanha": bool(re.search(r"\bamanha\b", t)), "dias": dias}
         quando, ini, fim = h
     texto = _com_acento(_texto(t, ini, fim), t, original)
     eh_timer = bool(re.search(r"\b(timer|cronometro|temporizador)\b", t)) and not texto
     return {"intent": "lembrete_criar", "quando": quando.timestamp(),
             "texto": texto or ("o tempo acabou" if eh_timer else "o lembrete que o senhor pediu"),
-            "timer": eh_timer}
+            "timer": eh_timer, "dias": dias}
 
 
 # ── Executar ──────────────────────────────────────────────────────────────────
 
-def _falar_quando(ts: float, agora: float | None = None) -> str:
+def _hora(ts: float) -> str:
+    dt = datetime.fromtimestamp(ts)
+    return f"{dt.hour}h{dt.minute:02d}" if dt.minute else f"{dt.hour}h"
+
+
+def _falar_quando(ts: float, agora: float | None = None, dias: str = "") -> str:
+    if dias:
+        return f"{_falar_dias(dias)} às {_hora(ts)}"
     agora = agora or time.time()
     dt, hoje = datetime.fromtimestamp(ts), datetime.fromtimestamp(agora)
     falta = ts - agora
-    hora = f"{dt.hour}h{dt.minute:02d}" if dt.minute else f"{dt.hour}h"
+    hora = _hora(ts)
     if falta < 3600:
         mins = max(1, round(falta / 60))
         return f"em {mins} minuto{'s' if mins > 1 else ''}, às {hora}"
@@ -203,16 +278,21 @@ def _falar_quando(ts: float, agora: float | None = None) -> str:
 ultimo_id: int | None = None  # para o "desfazer"
 
 
-def criar(texto: str, quando: float, timer: bool = False) -> str:
+def criar(texto: str, quando: float, timer: bool = False, dias: str = "") -> str:
+    """dias: '0123456' etc. -> repete nesses dias da semana, no mesmo horario."""
     global ultimo_id
+    dias = "".join(sorted(set(d for d in (dias or "") if d in "0123456")))
+    if dias:
+        quando = _proxima(quando, dias, time.time())
     with _conn() as c:
-        cur = c.execute("INSERT INTO lembretes (texto, quando, criado) VALUES (?, ?, ?)", (texto, quando, time.time()))
+        cur = c.execute("INSERT INTO lembretes (texto, quando, criado, dias) VALUES (?, ?, ?, ?)",
+                        (texto, quando, time.time(), dias))
         ultimo_id = cur.lastrowid
     if timer:
         return f"Timer marcado: aviso {_falar_quando(quando)}, senhor."
     if texto == "o lembrete que o senhor pediu":   # pediu sem dizer de que
-        return f"Certo. Vou lembrar o senhor {_falar_quando(quando)}."
-    return f"Certo. Vou lembrar o senhor de {texto} {_falar_quando(quando)}."
+        return f"Certo. Vou lembrar o senhor {_falar_quando(quando, dias=dias)}."
+    return f"Certo. Vou lembrar o senhor de {texto} {_falar_quando(quando, dias=dias)}."
 
 
 def desfazer_ultimo() -> str | None:
@@ -231,11 +311,11 @@ def desfazer_ultimo() -> str | None:
 
 def listar() -> str:
     with _conn() as c:
-        rows = c.execute("SELECT texto, quando FROM lembretes WHERE feito=0 ORDER BY quando").fetchall()
+        rows = c.execute("SELECT texto, quando, dias FROM lembretes WHERE feito=0 ORDER BY quando").fetchall()
     if not rows:
         return "O senhor não tem lembretes marcados."
-    partes = [(f"um sem descrição {_falar_quando(q)}" if t == "o lembrete que o senhor pediu" else f"{t} {_falar_quando(q)}")
-              for t, q in rows[:5]]
+    partes = [(f"um sem descrição {_falar_quando(q, dias=d)}" if t == "o lembrete que o senhor pediu"
+               else f"{t} {_falar_quando(q, dias=d)}") for t, q, d in rows[:5]]
     mais = f" E mais {len(rows) - 5}." if len(rows) > 5 else ""
     return f"O senhor tem {len(rows)} lembrete{'s' if len(rows) > 1 else ''}: " + "; ".join(partes) + "." + mais
 
@@ -282,6 +362,30 @@ def hoje() -> list[str]:
     return [f"{t} {_falar_quando(q)}" for t, q in rows]
 
 
+def rotina_de_hoje(agora: datetime | None = None) -> str:
+    """'qual a minha rotina hoje': o que e de hoje (os que repetem hoje e os de
+    uma vez so, ja disparados ou nao), em ordem de hora."""
+    agora = agora or datetime.now()
+    ini = agora.replace(hour=0, minute=0, second=0, microsecond=0)
+    fim = ini + timedelta(days=1)
+    with _conn() as c:
+        rows = c.execute("SELECT texto, quando, dias FROM lembretes WHERE feito IN (0, 1)").fetchall()
+    itens = []
+    for t, q, d in rows:
+        dt = datetime.fromtimestamp(q)
+        if d:
+            if str(agora.weekday()) in d:
+                itens.append((ini.replace(hour=dt.hour, minute=dt.minute), t))
+        elif ini <= dt < fim:
+            itens.append((dt, t))
+    if not itens:
+        return ("Não há nada marcado para hoje, senhor. Diga, por exemplo: "
+                "me lembra de estudar inglês todo dia às 15h.")
+    itens.sort()
+    partes = [f"{t} às {_hora(dt.timestamp())}{' (já passou)' if dt < agora else ''}" for dt, t in itens[:10]]
+    return "Hoje o senhor tem: " + "; ".join(partes) + "."
+
+
 # ── Disparo ───────────────────────────────────────────────────────────────────
 
 def _notificar(titulo: str, corpo: str) -> None:
@@ -295,13 +399,19 @@ def _notificar(titulo: str, corpo: str) -> None:
         pass
 
 
+ATRASO_MAX_REPETE = 3600   # repete e passou disso (PC desligado): pula, nao avisa atrasado
+
+
 def vencidos(agora: float | None = None) -> list[tuple[int, str, float]]:
+    """Os que venceram. Os que repetem vao para o proximo dia da lista."""
     agora = agora or time.time()
     with _conn() as c:
-        rows = c.execute("SELECT id, texto, quando FROM lembretes WHERE feito=0 AND quando<=? ORDER BY quando",
+        rows = c.execute("SELECT id, texto, quando, dias FROM lembretes WHERE feito=0 AND quando<=? ORDER BY quando",
                          (agora,)).fetchall()
-        c.executemany("UPDATE lembretes SET feito=1 WHERE id=?", [(r[0],) for r in rows])
-    return rows
+        c.executemany("UPDATE lembretes SET feito=1 WHERE id=?", [(r[0],) for r in rows if not r[3]])
+        c.executemany("UPDATE lembretes SET quando=? WHERE id=?",
+                      [(_proxima(r[2], r[3], agora), r[0]) for r in rows if r[3]])
+    return [(i, t, q) for i, t, q, d in rows if not d or agora - q <= ATRASO_MAX_REPETE]
 
 
 def mensagem_de_disparo(texto: str, quando: float, agora: float | None = None) -> str:
