@@ -1616,14 +1616,14 @@ function renderCodePanel(data){
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
         <div>
           <div style="font-size:clamp(6.5px,0.7vw,8.5px);color:rgba(0,229,255,0.75);letter-spacing:1px">${_esc(d.file||'código')}</div>
-          <div style="font-size:5px;color:rgba(0,229,255,0.25);letter-spacing:1.5px;margin-top:2px">${_esc(d.language||'?')} · ${d.lines||0} linhas · ${issues.length} problema${issues.length!==1?'s':''}</div>
+          <div style="font-size:10px;color:rgba(0,229,255,0.25);letter-spacing:1.5px;margin-top:2px">${_esc(d.language||'?')} · ${d.lines||0} linhas · ${issues.length} problema${issues.length!==1?'s':''}</div>
         </div>
         <div class="rp-score" style="min-width:120px">
           <div class="rp-score-bar"><div class="rp-score-fill ${scoreCls}" style="width:${score}%"></div></div>
           <span class="rp-score-num ${scoreCls}">${score}/100</span>
         </div>
       </div>
-      ${d.summary?`<div style="font-size:5.5px;color:rgba(120,195,210,0.62);margin-bottom:6px;letter-spacing:0.5px">${_esc(d.summary)}</div>`:''}
+      ${d.summary?`<div style="font-size:10px;color:rgba(120,195,210,0.62);margin-bottom:6px;letter-spacing:0.5px">${_esc(d.summary)}</div>`:''}
     </div>
     ${issues.length>0?`<div><div class="rp-section-title">PROBLEMAS DETECTADOS (${issues.length})</div><div class="rp-issues">${issueHtml}</div></div>`:'<div style="color:rgba(78,255,145,0.7);font-size:clamp(6px,0.65vw,7.5px);padding:4px 0">✓ Nenhum problema detectado — código saudável</div>'}
     ${d.solution?`<div><div class="rp-section-title">SOLUÇÃO</div><pre class="rp-code">${_esc(d.solution)}</pre></div>`:''}
@@ -1701,7 +1701,7 @@ function renderArchitectPanel(data){
     </div>
     ${d.description?`<div style="font-size:clamp(5.5px,0.6vw,7px);color:rgba(120,195,210,0.65);letter-spacing:0.5px;line-height:1.7">${_esc(d.description)}</div>`:''}
     <div class="rp-grid-2">
-      <div><div class="rp-section-title">STACK TECNOLÓGICA</div>${techRows}${(tech.extras||[]).length>0?`<div style="font-size:5px;color:rgba(0,229,255,0.25);margin-top:3px">Extras: ${_esc((tech.extras||[]).join(', '))}</div>`:''}</div>
+      <div><div class="rp-section-title">STACK TECNOLÓGICA</div>${techRows}${(tech.extras||[]).length>0?`<div style="font-size:10px;color:rgba(0,229,255,0.25);margin-top:3px">Extras: ${_esc((tech.extras||[]).join(', '))}</div>`:''}</div>
       <div><div class="rp-section-title">TELAS PRINCIPAIS (${(d.screens||[]).length})</div>${screens}</div>
     </div>
     ${mvp?`<div><div class="rp-section-title">MVP — LANÇAR PRIMEIRO</div><div>${mvp}</div></div>`:''}
@@ -2440,7 +2440,7 @@ async function runCodeReview(code){
         </div>
         ${dd.blocking_issues?.length?`<div class="rp-section-title" style="color:rgba(255,107,107,0.5)">ISSUES BLOQUEANTES (${dd.blocking_issues.length})</div>
           ${dd.blocking_issues.map(i=>`<div style="padding:4px 0;border-bottom:1px solid rgba(255,107,107,0.06)">
-            <div style="font-size:5.5px;color:rgba(255,107,107,0.7)">${i.severity?.toUpperCase()||'ISSUE'} ${i.line?'L'+i.line:''}</div>
+            <div style="font-size:10px;color:rgba(255,107,107,0.7)">${i.severity?.toUpperCase()||'ISSUE'} ${i.line?'L'+i.line:''}</div>
             <div style="font-size:6px;color:rgba(220,180,180,0.8)">${escHtml(i.issue||'')}</div>
             ${i.suggestion?`<div style="font-size:6px;color:rgba(78,255,145,0.6);margin-top:2px">→ ${escHtml(i.suggestion)}</div>`:''}
           </div>`).join('')}`:''}
@@ -2524,10 +2524,10 @@ function _appendThreatScore(data){
   if(!data||!data.threat_score)return'';
   const ts=data.threat_score;
   const cls={'safe':'threat-safe','low':'threat-low','medium':'threat-medium','high':'threat-high','critical':'threat-critical'}[ts.level]||'threat-low';
-  const reasons=(ts.reasons||[]).map(r=>`<div style="font-size:5px;color:rgba(180,210,240,0.55);margin-top:1px">• ${escHtml(r)}</div>`).join('');
+  const reasons=(ts.reasons||[]).map(r=>`<div style="font-size:10px;color:rgba(180,210,240,0.55);margin-top:1px">• ${escHtml(r)}</div>`).join('');
   return`<div style="margin-top:6px;padding:5px;background:rgba(0,10,20,0.5);border:1px solid rgba(0,229,255,0.06)">
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <span style="font-size:5.5px;letter-spacing:1.5px;color:rgba(0,229,255,0.3)">THREAT SCORE</span>
+      <span style="font-size:10px;letter-spacing:1.5px;color:rgba(0,229,255,0.3)">THREAT SCORE</span>
       <span class="threat-badge ${cls}">${ts.level?.toUpperCase()||'LOW'} — ${ts.score||0}/100</span>
     </div>${reasons}</div>`;
 }
@@ -2561,7 +2561,7 @@ if(typeof renderArchitectPanel==='function'){
             }
           }catch(e){}
         },400);
-        return`<div class="rp-section-title" style="margin-top:10px">${title}</div><div class="rp-mermaid" id="${mid}"><pre style="font-size:5px;color:rgba(0,229,255,0.35)">${escHtml(mCode)}</pre></div>`;
+        return`<div class="rp-section-title" style="margin-top:10px">${title}</div><div class="rp-mermaid" id="${mid}"><pre style="font-size:10px;color:rgba(0,229,255,0.35)">${escHtml(mCode)}</pre></div>`;
       };
       body.insertAdjacentHTML('beforeend',
         mermaidHtml(data.mermaid_erd,'DIAGRAMA ERD')+mermaidHtml(data.mermaid_flow,'ARQUITETURA'));
@@ -3257,9 +3257,9 @@ async function checkServiceHealth(){
     itens=r.itens;
   }catch(e){itens=[{nome:'Backend',ok:false,detalhe:'sem resposta'}];}
   itens=itens.concat([{nome:'Microfone',ok:!!_whisperOk,detalhe:_whisperOk?'ouvindo (Whisper local)':'sem acesso ao microfone'}]);
-  bloco.innerHTML=`<div style="font-size:5px;letter-spacing:2px;color:rgba(0,229,255,0.22);margin-bottom:4px;text-transform:uppercase">SERVIÇOS</div>`+
+  bloco.innerHTML=`<div style="font-size:10px;letter-spacing:2px;color:rgba(0,229,255,0.22);margin-bottom:4px;text-transform:uppercase">SERVIÇOS</div>`+
     itens.map(s=>`<div class="svc-row" title="${escHtml(s.detalhe||'').replace(/"/g,'&quot;')}"><span class="svc-dot ${s.ok?'ok':'err'}"></span>${escHtml(s.nome)}${s.ok?'':`<span style="opacity:.55"> — ${escHtml(s.detalhe||'')}</span>`}</div>`).join('')+
-    `<div style="margin-top:6px;font-size:5px;letter-spacing:2px;color:rgba(0,229,255,0.22);margin-bottom:4px;text-transform:uppercase">AGENTES</div>`;
+    `<div style="margin-top:6px;font-size:10px;letter-spacing:2px;color:rgba(0,229,255,0.22);margin-bottom:4px;text-transform:uppercase">AGENTES</div>`;
   const ruins=itens.filter(s=>!s.ok).map(s=>s.nome);
   const chave=ruins.join(',');
   if(chave&&chave!==window._saudeAvisada)addEvent('warn','SAÚDE: '+ruins.join(', ')+' com problema');

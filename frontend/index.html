@@ -49,14 +49,14 @@
   <div class="wh"><span class="wt">CONVERSAS: LOG DE SESSÃO</span><div class="wc"><div class="wbtn" onclick="toggleConvSearch()" title="Pesquisar">🔍</div><div class="wbtn" onclick="exportConversation()" title="Exportar">↓</div><div class="wbtn" onclick="closeW(0)">✕</div><div class="wdot"></div></div></div>
   <div class="wb">
     <div id="convSearch"><input id="convSearchInput" placeholder="PESQUISAR NA CONVERSA..." oninput="searchConversation(this.value)" autocomplete="off" spellcheck="false"></div>
-    <div id="convLog"><div class="conv-entry" style="grid-column:1/-1;color:rgba(0,229,255,0.14);font-size:5px;letter-spacing:1px">AGUARDANDO INTERAÇÃO...</div></div>
+    <div id="convLog"><div class="conv-entry" style="grid-column:1/-1;color:rgba(0,229,255,0.14);font-size:10px;letter-spacing:1px">AGUARDANDO INTERAÇÃO...</div></div>
     <div class="cfoot"><span id="convCount">0 mensagens</span><span id="convSession">SESSÃO: —</span></div>
   </div>
 </div>
 <div class="w ltr" id="w1">
   <div class="wh"><span class="wt">FEED: EVENTOS DO SISTEMA</span><div class="wc"><div class="wbtn" onclick="closeW(1)">▲</div><div class="wbtn" onclick="closeW(1)">✕</div><div class="wdot"></div></div></div>
   <div class="wb">
-    <div id="evtLog"><div style="color:rgba(0,229,255,0.14);font-size:5px;letter-spacing:1px">SISTEMA INICIALIZANDO...</div></div>
+    <div id="evtLog"><div style="color:rgba(0,229,255,0.14);font-size:10px;letter-spacing:1px">SISTEMA INICIALIZANDO...</div></div>
   </div>
 </div>
 <div class="w lbl" id="w2">
@@ -73,7 +73,7 @@
     <div class="plbl">TOP PROCESSOS:</div>
     <div id="procList"><div class="prow"><span class="pname">—</span><span class="pcpu">—</span></div></div>
     <div id="netStats"><span id="netSent">↑ 0MB</span><span id="procCount">PROCS: —</span><span id="netRecv">↓ 0MB</span></div>
-    <div style="display:flex;justify-content:space-between;font-size:5px;color:rgba(0,229,255,0.1);border-top:1px solid rgba(0,229,255,0.04);padding-top:3px;margin-top:3px;letter-spacing:1px"><span id="blstat">STATUS: ONLINE</span></div>
+    <div style="display:flex;justify-content:space-between;font-size:10px;color:rgba(0,229,255,0.1);border-top:1px solid rgba(0,229,255,0.04);padding-top:3px;margin-top:3px;letter-spacing:1px"><span id="blstat">STATUS: ONLINE</span></div>
   </div>
 </div>
 <div class="w lbr" id="w3">
@@ -93,7 +93,7 @@
 <div class="rail" id="r1"><div class="rico">●</div><div class="rico">▲</div><div class="rico">◈</div></div>
 <div class="rail" id="r2"><div class="rico">◈</div><div class="rico">●</div><div class="rico">■</div></div>
 <div class="rail" id="r3"><div class="rico">▲</div><div class="rico">◉</div><div class="rico">▼</div></div>
-<div id="stbar"><span class="seg" id="stlive">STATUS: AGUARDANDO</span><span class="seg" id="stws">WS: —</span><span class="seg" id="stuptime">UP: —</span><span id="stModelBadge">—</span><span id="secAlertBadge" title="Alertas de segurança" onclick="addEvent('warn','Clicou no badge — '+_secAlertCount+' alertas')" style="display:none;background:rgba(255,42,74,0.75);color:#fff;font-size:clamp(4px,0.45vw,5.5px);padding:1px 4px;margin-left:4px;cursor:pointer;letter-spacing:1px;border-radius:2px">0</span></div>
+<div id="stbar"><span class="seg" id="stlive">STATUS: AGUARDANDO</span><span class="seg" id="stws">WS: —</span><span class="seg" id="stuptime">UP: —</span><span id="stModelBadge">—</span><span id="secAlertBadge" title="Alertas de segurança" onclick="addEvent('warn','Clicou no badge — '+_secAlertCount+' alertas')" style="display:none;background:rgba(255,42,74,0.75);color:#fff;font-size:10px;padding:1px 4px;margin-left:4px;cursor:pointer;letter-spacing:1px;border-radius:2px">0</span></div>
 <div id="botrow"></div>
 <!-- RESPONSE PANEL -->
 <div id="respanel">
@@ -134,13 +134,13 @@
   <div class="s-section">SISTEMA</div>
   <div class="srow"><span class="slabel">MODELO</span><span class="sval" id="sModelVal">—</span></div>
   <div class="srow"><span class="slabel">UPTIME</span><span class="sval" id="sUptimeVal">—</span></div>
-  <div class="srow"><span class="slabel">OLLAMA URL</span><span class="sval" id="sOllamaVal" style="font-size:5px">—</span></div>
+  <div class="srow"><span class="slabel">OLLAMA URL</span><span class="sval" id="sOllamaVal" style="font-size:10px">—</span></div>
   <div class="srow"><span class="slabel">WS LATÊNCIA</span><span class="sval" id="sWsLatency">—</span></div>
-  <div class="srow"><span class="slabel">VOZ TTS</span><span class="sval" id="sVoiceVal" style="font-size:5px">—</span></div>
+  <div class="srow"><span class="slabel">VOZ TTS</span><span class="sval" id="sVoiceVal" style="font-size:10px">—</span></div>
   <div class="srow"><span class="slabel">SEGURANÇA</span><span class="sval" id="sSecScore" style="color:rgba(78,255,145,0.8)">—</span></div>
   <!-- SESSÃO -->
   <div class="s-section">SESSÃO</div>
-  <div class="srow"><span class="slabel">SESSÃO ID</span><span class="sval" id="sSessionVal" style="font-size:5px">—</span></div>
+  <div class="srow"><span class="slabel">SESSÃO ID</span><span class="sval" id="sSessionVal" style="font-size:10px">—</span></div>
   <div class="srow"><span class="slabel">MENSAGENS</span><span class="sval" id="sConvCount">0</span></div>
   <!-- PREFERÊNCIAS -->
   <div class="s-section">PREFERÊNCIAS</div>
@@ -180,7 +180,7 @@
   </div>
   <!-- CAPACIDADES v8.0 -->
   <div class="s-section">MODOS AVANÇADOS</div>
-  <div style="font-size:5px;color:rgba(0,229,255,0.3);line-height:1.8;padding:0 4px">
+  <div style="font-size:10px;color:rgba(0,229,255,0.3);line-height:1.8;padding:0 4px">
     <div>F2 → OSINT Investigation</div>
     <div>F3 → Code Analysis</div>
     <div>F4 → System Architect</div>
@@ -341,7 +341,7 @@
 
 <!-- PERSONA SELECT PANEL -->
 <div id="personaSelect">
-  <div class="pt-title" style="margin-bottom:6px;font-size:5.5px;color:rgba(212,168,30,0.45)">PERSONALIDADE DO JARVIS</div>
+  <div class="pt-title" style="margin-bottom:6px;font-size:10px;color:rgba(212,168,30,0.45)">PERSONALIDADE DO JARVIS</div>
   <div class="persona-opt active" onclick="setPersona('tecnico')" data-persona="tecnico">
     <span class="persona-icon">🔬</span>
     <div><div class="persona-name">TÉCNICO</div><div class="persona-desc">Preciso, direto, código-focado</div></div>
