@@ -51,6 +51,12 @@
   function montar() {
     const cena = $('scene') || document.body;
 
+    // atmosfera: aurora e piso em perspectiva, atras de tudo
+    const aurora = div('nv-aurora');
+    aurora.innerHTML = '<i></i><i></i><i></i>';
+    cena.prepend(div('nv-chao'));
+    cena.prepend(aurora);
+
     // barra superior: marca | relogio | sessao, foco, escuta
     const topo = div('nv-top');
     const marca = div('nv-marca');

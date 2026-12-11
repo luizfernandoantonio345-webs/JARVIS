@@ -278,3 +278,134 @@ html.ui-nova #nv-estado.nv-pensando i { background: #ffbe46; box-shadow: 0 0 8px
 /* ── faxina: gamificação e duplicados fora do rodapé ── */
 html.ui-nova #personaBadge, html.ui-nova #pomoBadge, html.ui-nova #streakBadge,
 html.ui-nova #adaptLevel, html.ui-nova #stuptime, html.ui-nova #achievePopup { display: none !important; }
+html.ui-nova #nv-nucleo-gl { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+html.ui-nova #nv-nucleo { z-index: 3; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Acabamento premium: fontes, atmosfera, cards, dock e navegação
+   ═══════════════════════════════════════════════════════════════════════════ */
+@font-face { font-family: "Rajdhani"; src: url("/static/vendor/fonts/Rajdhani-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Rajdhani"; src: url("/static/vendor/fonts/Rajdhani-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Rajdhani"; src: url("/static/vendor/fonts/Rajdhani-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+html.ui-nova {
+  --nv-font: "Ubuntu Sans", "Inter", "Ubuntu", "Segoe UI", Roboto, system-ui, sans-serif;
+  --nv-disp: "Rajdhani", "Ubuntu Sans", sans-serif;
+  --nv-bg: rgba(6, 17, 27, 0.6);
+  --nv-borda: linear-gradient(150deg, rgba(0, 229, 255, .5), rgba(0, 229, 255, .07) 36%, rgba(0, 229, 255, .03) 64%, rgba(120, 95, 255, .32));
+}
+html.ui-nova body { background: radial-gradient(120% 90% at 50% 45%, #03182a 0%, #010810 55%, #000 100%); }
+
+/* atmosfera: aurora, piso em perspectiva, vinheta (no lugar de grade, linhas de TV e aberração) */
+html.ui-nova #scan, html.ui-nova #chrab, html.ui-nova #hexgrid { display: none !important; }
+html.ui-nova #vig { background: radial-gradient(ellipse 78% 72% at 50% 47%, transparent 52%, rgba(0, 0, 0, .78) 100%); }
+#nv-aurora { position: absolute; inset: -10%; z-index: 0; pointer-events: none; overflow: hidden; }
+#nv-aurora i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .42; animation: nvDeriva 28s ease-in-out infinite alternate; }
+#nv-aurora i:nth-child(1) { width: 48vw; height: 48vw; left: 26vw; top: 10vh; background: radial-gradient(circle, rgba(0, 140, 255, .5), transparent 65%); }
+#nv-aurora i:nth-child(2) { width: 40vw; height: 32vw; left: 4vw; top: 55vh; background: radial-gradient(circle, rgba(0, 229, 255, .22), transparent 65%); animation-duration: 36s; }
+#nv-aurora i:nth-child(3) { width: 38vw; height: 34vw; right: 2vw; top: 4vh; background: radial-gradient(circle, rgba(120, 80, 255, .28), transparent 65%); animation-duration: 44s; }
+@keyframes nvDeriva { to { transform: translate(4vw, -3vh) scale(1.12); } }
+#nv-chao {
+  position: absolute; left: -30%; right: -30%; bottom: -8vh; height: 46vh; z-index: 1; pointer-events: none;
+  background-image: linear-gradient(rgba(0, 229, 255, .26) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, .26) 1px, transparent 1px);
+  background-size: 70px 70px; transform: perspective(520px) rotateX(68deg); transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, .85), transparent 80%); mask-image: linear-gradient(to top, rgba(0, 0, 0, .85), transparent 80%);
+  opacity: .3; animation: nvChao 7s linear infinite;
+}
+@keyframes nvChao { to { background-position: 0 70px; } }
+
+html.ui-nova #nv-estado { font: 600 13px var(--nv-disp); letter-spacing: .3em; height: 30px; padding: 0 16px 0 14px;
+  background: rgba(4, 14, 22, .6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
+@media (min-width: 1000px) {
+  /* marca e relógio */
+  html.ui-nova #nv-marca b {
+    font: 700 22px/1 var(--nv-disp); letter-spacing: .42em;
+    background: linear-gradient(90deg, #e8fdff, #5fefff 55%, #8fb3ff); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 10px rgba(0, 229, 255, .35));
+  }
+  html.ui-nova #nv-marca span { font: 500 14px var(--nv-disp); letter-spacing: .14em; text-transform: uppercase; color: var(--nv-mute); }
+  html.ui-nova #nv-hora b { font: 600 30px/1 var(--nv-disp); letter-spacing: .08em; color: #eafcff; text-shadow: 0 0 14px rgba(0, 229, 255, .35); }
+  html.ui-nova #nv-hora span { font: 500 13px var(--nv-disp); letter-spacing: .16em; text-transform: uppercase; }
+  html.ui-nova #wakeWordLed .wwl-txt, html.ui-nova #sessionDropdown, html.ui-nova #focusBtn { font: 600 13px var(--nv-disp); letter-spacing: .16em; }
+
+  /* cards: vidro com borda em gradiente */
+  html.ui-nova .nv-col > .w {
+    background: linear-gradient(var(--nv-bg), var(--nv-bg)) padding-box, var(--nv-borda) border-box;
+    border: 1px solid transparent; border-radius: 16px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .05);
+  }
+  html.ui-nova .nv-col > .w:hover { border-color: transparent; box-shadow: 0 18px 44px rgba(0, 0, 0, .5), 0 0 30px rgba(0, 229, 255, .09), inset 0 1px 0 rgba(255, 255, 255, .07); }
+  html.ui-nova .nv-col .wh { padding: 14px 16px 10px; border-bottom: 0; position: relative; }
+  html.ui-nova .nv-col .wh::after {
+    content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px;
+    background: linear-gradient(90deg, rgba(0, 229, 255, .35), rgba(0, 229, 255, .04) 70%, transparent);
+  }
+  html.ui-nova .nv-col .wt { font: 700 15px/1 var(--nv-disp); letter-spacing: .22em; color: #bff6ff; display: flex; align-items: center; gap: 10px; }
+  html.ui-nova .nv-col .wt::before {
+    content: ""; width: 6px; height: 6px; flex: 0 0 6px; transform: rotate(45deg);
+    background: var(--nv-ac); box-shadow: 0 0 8px var(--nv-ac);
+  }
+  html.ui-nova .nv-col .wc .wbtn { opacity: 0; transition: opacity .2s, border-color .2s, color .2s; }
+  html.ui-nova .nv-col .w:hover .wc .wbtn { opacity: 1; }
+  html.ui-nova .nv-col .wdot { display: none; }
+  html.ui-nova .nv-col .wb { padding: 12px 16px 14px; scrollbar-width: none; }
+  html.ui-nova .nv-col .wb::-webkit-scrollbar, html.ui-nova .nv-col .wb *::-webkit-scrollbar { display: none; }
+  html.ui-nova .nv-col .wb * { scrollbar-width: none; }
+
+  /* números grandes em fonte de display */
+  html.ui-nova .mrlabel { font: 600 13px var(--nv-disp); letter-spacing: .16em; }
+  html.ui-nova .mrval { font: 600 16px var(--nv-disp); letter-spacing: .04em; }
+  html.ui-nova .mrbar { height: 5px; background: rgba(0, 229, 255, .07); }
+  html.ui-nova .mrfill { box-shadow: 0 0 10px currentColor; }
+  html.ui-nova .chlbl, html.ui-nova .plbl { font: 600 12px var(--nv-disp); letter-spacing: .18em; }
+  html.ui-nova #v6-weather .v6w-temp { font: 600 52px/1 var(--nv-disp); color: #effdff; text-shadow: 0 0 18px rgba(0, 229, 255, .35); }
+  html.ui-nova .conv-who-user, html.ui-nova .conv-who-jarvis { font: 700 12.5px var(--nv-disp); letter-spacing: .2em; }
+  html.ui-nova .conv-entry { border-radius: 12px; }
+  html.ui-nova .conv-entry:has(.conv-who-jarvis) { background: linear-gradient(135deg, rgba(0, 229, 255, .07), rgba(0, 229, 255, .02)); }
+  html.ui-nova .conv-entry:has(.conv-who-user) { background: linear-gradient(135deg, rgba(255, 209, 102, .08), rgba(255, 209, 102, .02)); }
+  html.ui-nova .pbadge { font: 700 12px var(--nv-disp); letter-spacing: .16em; border-radius: 999px; padding: 2px 10px; }
+  html.ui-nova .pfooter, html.ui-nova .cfoot { font: 600 12px var(--nv-disp); letter-spacing: .14em; text-transform: uppercase; }
+
+  /* dock */
+  html.ui-nova #cmdinput {
+    background: linear-gradient(rgba(6, 20, 32, .78), rgba(6, 20, 32, .78)) padding-box,
+                linear-gradient(90deg, rgba(0, 229, 255, .55), rgba(120, 95, 255, .45), rgba(0, 229, 255, .55)) border-box;
+    border: 1px solid transparent;
+  }
+  html.ui-nova #cmdinput:focus-within { box-shadow: 0 8px 30px rgba(0, 0, 0, .45), 0 0 0 4px rgba(0, 229, 255, .1), 0 0 34px rgba(0, 229, 255, .18); }
+  html.ui-nova #cmdprompt { font: 700 15px var(--nv-disp); letter-spacing: .22em; }
+  html.ui-nova #pttBtn {
+    width: 58px !important; height: 58px !important; font-size: 22px; color: #e8fdff; border: 0;
+    background: radial-gradient(circle at 50% 38%, rgba(0, 229, 255, .35), rgba(4, 18, 30, .9) 70%);
+    box-shadow: 0 0 0 1px rgba(0, 229, 255, .5), 0 0 24px rgba(0, 229, 255, .28), inset 0 0 14px rgba(0, 229, 255, .25);
+  }
+  html.ui-nova #pttBtn.active {
+    background: radial-gradient(circle at 50% 38%, rgba(255, 70, 100, .45), rgba(30, 6, 12, .9) 70%);
+    box-shadow: 0 0 0 1px rgba(255, 80, 110, .7), 0 0 30px rgba(255, 60, 90, .45);
+  }
+  html.ui-nova #settingsBtn:hover, html.ui-nova #headsetBtn:hover, html.ui-nova #muteBtn:hover { color: #e8fdff; border-color: rgba(0, 229, 255, .45); box-shadow: 0 0 16px rgba(0, 229, 255, .18); }
+
+  /* ações rápidas e sugestões em pílulas */
+  html.ui-nova #quickBar { gap: 8px; }
+  html.ui-nova .qbtn {
+    font: 600 12.5px var(--nv-disp); letter-spacing: .14em; padding: 6px 14px; border-radius: 999px;
+    background: rgba(6, 18, 30, .7); border: 1px solid rgba(0, 229, 255, .18); color: rgba(190, 240, 255, .75);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  html.ui-nova .qbtn:hover { color: #fff; border-color: rgba(0, 229, 255, .55); box-shadow: 0 0 16px rgba(0, 229, 255, .2); background: rgba(0, 229, 255, .1); }
+
+  /* navegação lateral em vidro */
+  html.ui-nova #v6-nav {
+    background: rgba(5, 15, 25, .62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-color: rgba(0, 229, 255, .16); box-shadow: 0 12px 34px rgba(0, 0, 0, .45);
+  }
+  html.ui-nova #v6-nav a, html.ui-nova #v6-nav button { border-radius: 10px; font-family: var(--nv-disp); font-weight: 600; letter-spacing: .1em; }
+  html.ui-nova #v6-nav a.active { box-shadow: inset 2px 0 0 var(--nv-ac), 0 0 18px rgba(0, 229, 255, .15); background: rgba(0, 229, 255, .08); }
+
+  /* rodapé */
+  html.ui-nova #stbar { font: 600 12px var(--nv-disp); letter-spacing: .2em; background: rgba(0, 6, 12, .55); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #nv-aurora i, #nv-chao { animation: none; }
+}
