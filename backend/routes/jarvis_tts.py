@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
-import asyncio, tempfile, time, uuid, os, logging
+import asyncio, time, os, logging
 try:
     from backend.config import get_config
 except ImportError:
@@ -9,7 +9,12 @@ except ImportError:
 router = APIRouter()
 log = logging.getLogger("jarvis.tts")
 
-EDGE_TIMEOUT_S = 4.0
+# Prazo por travamento, nao pela duracao: uma resposta de 500 caracteres
+# leva 4-10 s para baixar inteira, e o prazo fixo de 4 s jogava as falas
+# longas na voz local (outra voz) e bloqueava o edge por 60 s.
+EDGE_PRIMEIRO_S = 4.0   # ate o 1o pedaco: servico fora do ar
+EDGE_PAUSA_S = 3.0      # entre pedacos: transmissao travada
+EDGE_TOTAL_S = 30.0     # teto absoluto
 _edge_falhou_em = 0.0
 _piper = None
 _PIPER_MODELO = os.path.join(os.path.dirname(__file__), "..", "..", "models", "piper", "pt_BR-faber-medium.onnx")
@@ -32,6 +37,43 @@ def _sintetizar_piper(texto: str) -> bytes | None:
         return None
 
 
+async def _edge_mp3(texto: str, vp: dict) -> bytes:
+    """MP3 do edge-tts; TimeoutError se o servico nao responde ou trava."""
+    import edge_tts
+    fluxo = edge_tts.Communicate(texto, vp["voice"], rate=vp["rate"], pitch=vp["pitch"]).stream()
+    mp3 = bytearray()
+    inicio = time.monotonic()
+    try:
+        while True:
+            prazo = min(EDGE_PAUSA_S if mp3 else EDGE_PRIMEIRO_S,
+                        EDGE_TOTAL_S - (time.monotonic() - inicio))
+            if prazo <= 0:
+                raise asyncio.TimeoutError()
+            try:
+                ch = await asyncio.wait_for(fluxo.__anext__(), timeout=prazo)
+            except StopAsyncIteration:
+                break
+            if ch["type"] == "audio":
+                mp3.extend(ch["data"])
+    finally:
+        try:
+            await fluxo.aclose()
+        except Exception:
+            pass
+    if len(mp3) < 100:
+        raise ValueError("Audio invalido ou muito pequeno")
+    return bytes(mp3)
+
+
+async def _perfil_de_voz(perfil: str | None) -> dict:
+    cfg = get_config()
+    try:
+        from voice_v2.voice_profiles import parametros_de_fala
+        return await parametros_de_fala(perfil or cfg.tts_profile)
+    except Exception:
+        return {"voice": cfg.tts_voice, "rate": cfg.tts_rate, "pitch": cfg.tts_pitch}
+
+
 def _resposta_piper(texto: str) -> Response:
     dados = _sintetizar_piper(texto)
     if not dados:
@@ -48,24 +90,11 @@ async def sintetizar_wav(texto: str) -> bytes | None:
         return None
     if time.time() - _edge_falhou_em >= 60:
         try:
-            import edge_tts
             import io
             import wave
             import av
-            try:
-                from voice_v2.voice_profiles import parametros_de_fala
-                vp = await parametros_de_fala(get_config().tts_profile)
-            except Exception:
-                cfg = get_config()
-                vp = {"voice": cfg.tts_voice, "rate": cfg.tts_rate, "pitch": cfg.tts_pitch}
-            mp3 = bytearray()
-
-            async def _baixar():
-                async for ch in edge_tts.Communicate(texto, vp["voice"], rate=vp["rate"], pitch=vp["pitch"]).stream():
-                    if ch["type"] == "audio":
-                        mp3.extend(ch["data"])
-            await asyncio.wait_for(_baixar(), timeout=EDGE_TIMEOUT_S)
-            with av.open(io.BytesIO(bytes(mp3))) as c:
+            mp3 = await _edge_mp3(texto, await _perfil_de_voz(None))
+            with av.open(io.BytesIO(mp3)) as c:
                 r = av.AudioResampler(format="s16", layout="mono", rate=24000)
                 pcm = b"".join(bytes(f.planes[0])[: f.samples * 2]
                                for p in c.decode(c.streams.audio[0]) for f in r.resample(p))
@@ -89,7 +118,6 @@ async def tts(
     if not text or not text.strip():
         raise HTTPException(400, "text obrigatorio")
 
-    cfg = get_config()
     text = text.strip()[:500]
 
     # O edge-tts e um servico online da Microsoft: travou varias vezes com
@@ -99,31 +127,14 @@ async def tts(
     if time.time() - _edge_falhou_em < 60:
         return _resposta_piper(text)
     try:
-        import edge_tts
+        import edge_tts  # noqa: F401
     except ImportError:
         return _resposta_piper(text)
 
     try:
-        path = os.path.join(tempfile.gettempdir(), f"jarvis_{uuid.uuid4().hex}.mp3")
         # Perfil de voz ("jarvis", "ultron", ...) com a voz validada contra a
         # lista real do servico. Cai na config antiga se o modulo nao existir.
-        try:
-            from voice_v2.voice_profiles import parametros_de_fala
-            vp = await parametros_de_fala(profile or cfg.tts_profile)
-        except Exception:
-            vp = {"voice": cfg.tts_voice, "rate": cfg.tts_rate, "pitch": cfg.tts_pitch}
-        comm = edge_tts.Communicate(text, vp["voice"], rate=vp["rate"], pitch=vp["pitch"])
-        await asyncio.wait_for(comm.save(path), timeout=EDGE_TIMEOUT_S)
-
-        if not os.path.exists(path) or os.path.getsize(path) < 100:
-            raise Exception("Audio invalido ou muito pequeno")
-
-        with open(path, "rb") as f:
-            data = f.read()
-        try:
-            os.unlink(path)
-        except Exception:
-            pass
+        data = await _edge_mp3(text, await _perfil_de_voz(profile))
 
         try:
             from backend.observability.metrics import get_metrics

@@ -102,7 +102,9 @@ class TestVozDeReserva:
 
         class _Falha:
             def __init__(self, *a, **k): pass
-            async def save(self, path): raise TimeoutError("sem rede")
+            async def stream(self):
+                raise TimeoutError("sem rede")
+                yield  # pragma: no cover
 
         monkeypatch.setitem(sys.modules, "edge_tts", types.SimpleNamespace(Communicate=_Falha))
         monkeypatch.setattr(tts, "_edge_falhou_em", 0.0)
@@ -112,6 +114,48 @@ class TestVozDeReserva:
         assert r.headers["content-type"] == "audio/wav"
         # logo depois nem tenta o edge (60 s direto no Piper)
         assert tts._edge_falhou_em > 0
+
+    def test_fala_longa_nao_cai_no_piper_se_o_audio_continua_chegando(self, client, monkeypatch):
+        """O prazo fixo de 4 s para a fala inteira jogava respostas longas na
+        voz local. Vale o travamento: cada pedaco chega a tempo, a soma nao."""
+        import asyncio
+        import routes.jarvis_tts as tts
+        import sys, types
+        monkeypatch.setattr(tts, "EDGE_PRIMEIRO_S", 0.3)
+        monkeypatch.setattr(tts, "EDGE_PAUSA_S", 0.3)
+
+        class _Lento:
+            def __init__(self, *a, **k): pass
+            async def stream(self):
+                for _ in range(6):          # 6 x 0,1 s = 0,6 s > prazo de 0,3 s
+                    await asyncio.sleep(0.1)
+                    yield {"type": "audio", "data": b"\xff" * 50}
+
+        monkeypatch.setitem(sys.modules, "edge_tts", types.SimpleNamespace(Communicate=_Lento))
+        monkeypatch.setattr(tts, "_edge_falhou_em", 0.0)
+        monkeypatch.setattr(tts, "_sintetizar_piper", lambda t: pytest.fail("nao deveria cair no Piper"))
+        r = client.get("/tts-iron/tts", params={"text": "resposta longa " * 30})
+        assert r.status_code == 200 and r.headers["x-jarvis-tts"] == "ok"
+        assert len(r.content) == 300
+
+    def test_edge_travado_no_meio_cai_no_piper(self, client, monkeypatch):
+        import asyncio
+        import routes.jarvis_tts as tts
+        import sys, types
+        monkeypatch.setattr(tts, "EDGE_PAUSA_S", 0.2)
+
+        class _Trava:
+            def __init__(self, *a, **k): pass
+            async def stream(self):
+                yield {"type": "audio", "data": b"\xff" * 200}
+                await asyncio.sleep(5)
+                yield {"type": "audio", "data": b"x"}
+
+        monkeypatch.setitem(sys.modules, "edge_tts", types.SimpleNamespace(Communicate=_Trava))
+        monkeypatch.setattr(tts, "_edge_falhou_em", 0.0)
+        monkeypatch.setattr(tts, "_sintetizar_piper", lambda t: b"RIFF" + b"\0" * 200)
+        r = client.get("/tts-iron/tts", params={"text": "oi"})
+        assert r.headers["x-jarvis-tts"] == "piper"
 
 
 def test_keep_alive_do_llm_e_aceito_pelo_ollama():
