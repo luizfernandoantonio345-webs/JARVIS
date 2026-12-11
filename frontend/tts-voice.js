@@ -227,6 +227,14 @@ export function nivelTTS() {
   return nivel;
 }
 
+/**
+ * O próprio analisador (depois do efeito "voz de IA"), só enquanto toca:
+ * o rosto 3D lê graves/médios/agudos para a forma da boca. Somente leitura.
+ */
+export function analisadorTTS() {
+  return tocando && analisador && fonteLigada ? analisador : null;
+}
+
 /** Espectro cru, para quem quiser desenhar banda a banda. */
 export function espectroTTS() {
   if (!tocando || !analisador || !fonteLigada) return null;
@@ -247,4 +255,4 @@ function _aoGesto() {
   document.addEventListener(ev, _aoGesto, { capture: true, passive: true }));
 
 // Exposto também em window: o app.js é script clássico, não módulo.
-window.JarvisTTS = { falar, enfileirar, calar, nivelTTS, espectroTTS, estaFalando, diag };
+window.JarvisTTS = { falar, enfileirar, calar, nivelTTS, espectroTTS, analisadorTTS, estaFalando, diag };

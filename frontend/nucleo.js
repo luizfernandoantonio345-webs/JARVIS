@@ -22,6 +22,8 @@
  * getMic). Substitui o desenho do orb antigo (drawOrb/drawRings/drawFx).
  *
  * window.JarvisNucleo.forcar('falando'|'ouvindo'|'pensando'|'repouso'|null)
+ * window.JarvisNucleo.ceder(true|false): o rosto 3D (rosto3d.js) assume o
+ *   desenho; o nucleo segue lendo estado, voz e legenda, mas nao desenha.
  * localStorage nv_gl = 'off' (forca 2D) | 'force' (WebGL mesmo por software)
  */
 (function () {
@@ -653,10 +655,13 @@ void main(){
     ctx.globalCompositeOperation = 'source-over';
   }
 
+  let cedido = false;
   function quadro(agora) {
     passo(agora);
-    if (gl && G) desenharGL();
-    desenhar2D();
+    if (!cedido) {
+      if (gl && G) desenharGL();
+      desenhar2D();
+    }
     requestAnimationFrame(quadro);
   }
 
@@ -683,7 +688,15 @@ void main(){
   window.JarvisNucleo = {
     forcar(e) { forcado = e || null; if (forcado === 'falando') ultimaFala = performance.now(); },
     estado: estadoAtual,
-    modo: () => (gl && G ? 'webgl' : '2d'),
+    /** volume suavizado da voz (falando) ou do microfone (ouvindo), 0..1 */
+    nivel: () => A.amp,
+    /** centro e escala do nucleo na tela, em px CSS */
+    geometria: () => ({ cx, cy, S, W, H }),
+    ceder(sim) {
+      cedido = !!sim;
+      cvGL.style.display = cv.style.display = cedido ? 'none' : '';
+    },
+    modo: () => (cedido ? 'rosto3d' : gl && G ? 'webgl' : '2d'),
     particulas: () => N,
     /** ms por desenho do nucleo, isolado do resto da pagina (diagnostico) */
     medir(n = 30) {

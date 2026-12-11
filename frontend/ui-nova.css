@@ -280,6 +280,10 @@ html.ui-nova #personaBadge, html.ui-nova #pomoBadge, html.ui-nova #streakBadge,
 html.ui-nova #adaptLevel, html.ui-nova #stuptime, html.ui-nova #achievePopup { display: none !important; }
 html.ui-nova #nv-nucleo-gl { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 html.ui-nova #nv-nucleo { z-index: 3; }
+/* rosto 3D (rosto3d.js): mesmo centro do núcleo; aparece só depois do 1º quadro */
+html.ui-nova #nv-rosto { position: absolute; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+html.ui-nova #nv-rosto.nv-pronto { opacity: 1; }
+html.ui-nova #nv-rosto canvas { display: block; }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Acabamento premium: fontes, atmosfera, cards, dock e navegação
