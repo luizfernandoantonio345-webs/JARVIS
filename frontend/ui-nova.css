@@ -257,3 +257,24 @@ html.ui-nova .dt-fonte { border-radius: 12px; }
 html.ui-nova .dt-fonte img, html.ui-nova .dt-fonte-sem { border-radius: 8px; }
 html.ui-nova .dt-fonte-txt b, html.ui-nova .dt-fonte-txt p { font-family: var(--nv-font); }
 html.ui-nova #rpFooter { padding: 12px 20px; }
+
+/* ── núcleo vivo (nucleo.js) no lugar do orb antigo ── */
+html.ui-nova #c-orb, html.ui-nova #c-rings, html.ui-nova #c-fx,
+html.ui-nova #lbl, html.ui-nova #lring { display: none !important; }
+html.ui-nova #nv-nucleo { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+html.ui-nova #nv-estado {
+  position: absolute; left: 50%; transform: translateX(-50%); z-index: 20; pointer-events: none;
+  display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 14px; border-radius: 14px;
+  font: 600 11.5px var(--nv-font); letter-spacing: .16em; text-transform: uppercase; color: var(--nv-text);
+  background: rgba(5, 14, 22, .55); border: 1px solid var(--nv-line);
+  opacity: 0; transition: opacity .35s ease;
+}
+html.ui-nova #nv-estado:not(:empty) { opacity: 1; }
+html.ui-nova #nv-estado i { width: 7px; height: 7px; border-radius: 50%; background: var(--nv-ac); box-shadow: 0 0 8px var(--nv-ac); animation: nvPulso 1.1s ease-in-out infinite; }
+html.ui-nova #nv-estado.nv-ouvindo i { background: #50ffbe; box-shadow: 0 0 8px #50ffbe; }
+html.ui-nova #nv-estado.nv-pensando i { background: #ffbe46; box-shadow: 0 0 8px #ffbe46; }
+@keyframes nvPulso { 50% { transform: scale(.55); opacity: .5; } }
+
+/* ── faxina: gamificação e duplicados fora do rodapé ── */
+html.ui-nova #personaBadge, html.ui-nova #pomoBadge, html.ui-nova #streakBadge,
+html.ui-nova #adaptLevel, html.ui-nova #stuptime, html.ui-nova #achievePopup { display: none !important; }
