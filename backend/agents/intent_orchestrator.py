@@ -17,7 +17,7 @@ Design decisions
   • Fully SYNCHRONOUS — compatible with both sync (chat_service) and async
     contexts without event-loop gymnastics.
   • Uses call_llm(force_api=True) for all agent steps — quality first.
-  • Critique-correction loop per task: max MAX_ROUNDS rounds.
+  • Reviewer/security verdict drives at most MAX_ROUNDS - 1 correction.
   • Returns None to signal "fallthrough" — caller uses standard pipeline.
 
 Usage
@@ -29,7 +29,6 @@ Usage
 """
 from __future__ import annotations
 
-import json
 import logging
 import re
 import time
@@ -37,7 +36,6 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 from core.intent_engine import IntentModel
-from core.jarvis_persona import build_agent_prompt
 from services.llm_service import call_llm
 
 log = logging.getLogger(__name__)
@@ -63,7 +61,8 @@ _DOMAIN_CHAIN: dict[str, list[str]] = {
     "analysis":   ["debugger", "reviewer"],
 }
 
-MAX_ROUNDS = 2   # max critique-correction cycles per agent output
+_CONTEXTO_MAX = 6000   # caracteres (~1,5 mil tokens) do passo anterior
+MAX_ROUNDS = 2   # 1 resposta + no maximo 1 correcao pedida pelo revisor/seguranca
 
 # ── Agent system prompts ───────────────────────────────────────────────────────
 
@@ -126,33 +125,24 @@ Analyze code or error output and:
 Reply with the complete fixed implementation, ready to run.""",
 }
 
-# ── Sync critique ──────────────────────────────────────────────────────────────
+_CABECALHO_AGENTE = """\
+You are the {role} agent of JARVIS, a private assistant running locally.
+Work ONLY on the task below. Never invent files, data, libraries or results
+that are not in the task or in the context; if something is missing, say so.
+Write explanations in Brazilian Portuguese; keep code, identifiers and the
+verdict keywords (APPROVED, REQUEST_CHANGES, SECURE, VULNERABILITIES_FOUND) as is.
 
-_CRITIC_PROMPT = """\
-You are a code/output quality reviewer.
-Reply ONLY with valid JSON — no markdown, no prose:
-{"approved": true|false, "reason": "one sentence", "correction_hint": "actionable fix or empty string"}
-Rules:
-- approved=true only if output correctly satisfies the goal AND is complete
-- correction_hint must name the exact fix needed (e.g. "add JWT auth middleware")
-- Empty correction_hint when approved
 """
 
 
-def _critique(goal: str, output: str) -> dict:
-    """Synchronous critique call. Returns approved/reason/correction_hint."""
-    messages = [
-        {"role": "system", "content": _CRITIC_PROMPT},
-        {"role": "user",   "content": f"Goal:\n{goal}\n\nOutput:\n{output[:3000]}"},
-    ]
-    try:
-        raw = call_llm(messages, force_api=True)
-        raw = re.sub(r"^```(?:json)?\s*\n?", "", raw.strip(), flags=re.IGNORECASE)
-        raw = re.sub(r"\n?```\s*$", "", raw.strip())
-        return json.loads(raw)
-    except Exception as exc:
-        log.debug("_critique parse failed: %s", exc)
-        return {"approved": True, "reason": "critique skipped", "correction_hint": ""}
+# ── Veredito do revisor/seguranca ──────────────────────────────────────────────
+
+_PEDE_CORRECAO = re.compile(r"^\W*(REQUEST_CHANGES|VULNERABILITIES_FOUND)", re.IGNORECASE)
+
+
+def _pede_correcao(veredito: str) -> bool:
+    """O revisor/seguranca pediu mudanca (e nao aprovou)?"""
+    return bool(_PEDE_CORRECAO.match(veredito or ""))
 
 
 def _run_agent(
@@ -165,11 +155,14 @@ def _run_agent(
     base_prompt = _AGENT_PROMPTS.get(
         role, "You are a helpful AI agent. Complete the given task precisely."
     )
-    sys_prompt = build_agent_prompt(role, base_prompt)
+    # prompt enxuto: o papel e as instrucoes. A persona inteira (~2 mil tokens)
+    # mais o codigo a revisar nao cabia nos 4096 do modelo local.
+    sys_prompt = _CABECALHO_AGENTE.format(role=role) + base_prompt
 
     user_parts: list[str] = [f"Task:\n{goal}"]
     if context:
-        user_parts.append(f"\nContext from previous step:\n{context}")
+        # o modelo local tem 4096 tokens: o prompt do agente ja usa ~2 mil
+        user_parts.append(f"\nContext from previous step:\n{context[:_CONTEXTO_MAX]}")
     if correction_hint:
         user_parts.append(
             f"\n⚠️ Correction required — please fix this issue:\n{correction_hint}"
@@ -179,7 +172,7 @@ def _run_agent(
         {"role": "system", "content": sys_prompt},
         {"role": "user",   "content": "\n".join(user_parts)},
     ]
-    result = call_llm(messages, force_api=True)
+    result = call_llm(messages, force_api=True, interno=True)
     return result or "(no output)"
 
 
@@ -237,6 +230,11 @@ class IntentOrchestrator:
         agents_used: list[str] = []
         step_outputs: list[str] = []
 
+        # agentes depois do primeiro recebem o objetivo + o pedido original
+        # (so o objetivo resumido fazia o revisor adivinhar a tarefa)
+        goal_seguinte = f"{intent.goal}\n\nOriginal user request: \"{raw_message}\""
+        idx_conteudo: int | None = None   # passo de conteudo que o revisor avalia
+
         for agent_role in chain:
             # Skip security for non-code domains (data, devops, etc.), but keep
             # the security agent for explicit security tasks.
@@ -246,8 +244,7 @@ class IntentOrchestrator:
             self._emit(on_event, f"▶ [{agent_role}] running…")
             agents_used.append(agent_role)
 
-            # First agent gets the full enriched goal; later agents get the original goal
-            agent_goal = enriched_goal if not last_output else intent.goal
+            agent_goal = enriched_goal if not last_output else goal_seguinte
             try:
                 output = _run_agent(agent_role, agent_goal, context=last_output)
             except Exception as agent_exc:
@@ -261,29 +258,26 @@ class IntentOrchestrator:
 
             self._emit(on_event, f"  [{agent_role}] → {len(output)} chars")
 
-            # Critique-correction loop for reviewer and security
             if agent_role in ("reviewer", "security"):
-                for attempt in range(1, MAX_ROUNDS + 1):
-                    critique = _critique(agent_goal, output)
-                    approved = bool(critique.get("approved", True))
-                    reason   = critique.get("reason", "")
-                    hint     = critique.get("correction_hint", "")
-
-                    self._emit(on_event, f"  Critique {attempt}/{MAX_ROUNDS}: approved={approved} | {reason}")
-
-                    if approved:
+                # o veredito decide. Antes um critico julgava o proprio veredito
+                # como se fosse a resposta, reprovava e refazia o codigo a toa;
+                # e o passo seguinte recebia o veredito no lugar do codigo.
+                corrigir = _pede_correcao(output) and idx_conteudo is not None
+                self._emit(on_event, f"  Review [{agent_role}]: approved={not corrigir}")
+                for _ in range(MAX_ROUNDS - 1):
+                    if not corrigir:
                         break
-
-                    if attempt < MAX_ROUNDS and hint:
-                        # Ask the previous content agent (dev/architect/debugger) to self-correct
-                        prev_role = self._prev_content_agent(chain, agent_role)
-                        self._emit(on_event, f"  Correction → [{prev_role}]")
-                        corrected = _run_agent(prev_role, agent_goal, context=last_output, correction_hint=hint)
-                        # Re-evaluate corrected output
-                        output = corrected
-                        last_output = corrected
+                    prev_role = self._prev_content_agent(chain, agent_role)
+                    self._emit(on_event, f"  Correction → [{prev_role}]")
+                    last_output = _run_agent(prev_role, agent_goal, context=last_output, correction_hint=output)
+                    step_outputs[idx_conteudo] = f"**[{prev_role.upper()}]**\n{last_output}"
+                    corrigir = False
+                    output = f"(pedido aplicado na versão acima)\n{output}"
+                step_outputs.append(f"**[{agent_role.upper()}]**\n{output}")
+                continue
 
             last_output = output
+            idx_conteudo = len(step_outputs)
             step_outputs.append(f"**[{agent_role.upper()}]**\n{output}")
 
         # Persist outcome to context memory (silent — never crash the pipeline)
