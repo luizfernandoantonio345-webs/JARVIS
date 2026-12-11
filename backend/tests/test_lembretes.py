@@ -223,13 +223,18 @@ def test_rotina_de_hoje():
     ("o que eu tenho amanhã", {"dia": "amanha"}),
     ("como é minha agenda de terça", {"dia": "1"}),
     ("o que eu tenho na quarta", {"dia": "2"}),
+    # caia no modelo, que respondia "preciso saber o que voce tem..."
+    ("o que eu vou estudar amanhã", {"dia": "amanha"}),
+    ("o que eu tenho que estudar hoje", {}),
+    ("qual o meu estudo de amanhã", {"dia": "amanha"}),
 ])
 def test_pergunta_da_rotina(frase, esperado):
     assert ca.entender(frase, "rh", usar_llm=False) == {"intent": "lembrete_hoje", **esperado}
 
 
 @pytest.mark.parametrize("frase", ["cria uma rotina de estudos pra mim", "minha rotina está boa? sugere melhorias",
-                                   "monta minha agenda da semana", "o que eu tenho que fazer pra aprender inglês"])
+                                   "monta minha agenda da semana", "o que eu tenho que fazer pra aprender inglês",
+                                   "cria um plano do que eu vou estudar"])
 def test_pedido_de_criar_rotina_nao_e_pergunta(frase):
     assert lb.pergunta_da_rotina(ca._norm(frase)) is None
 

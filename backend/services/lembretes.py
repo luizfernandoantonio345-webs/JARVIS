@@ -380,7 +380,8 @@ def pergunta_da_rotina(t: str) -> dict | None:
     o_que_tenho = re.search(r"\bo que (?:eu )?(?:tenho|vou fazer|eu faco|faco)\b(?: (?:pra|para) fazer)?"
                             r"(?: (?:hoje|amanha|essa semana|esta semana|na semana|(?:na |no |de |nas )?"
                             r"(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)\w*))", t)
-    if not (sobre_rotina or o_que_tenho) or _CRIAR.search(t):
+    estudo = re.search(r"\bo que (?:eu )?(?:vou|tenho que|preciso|devo) estudar\b|\bqual (?:e )?(?:o )?(?:meu )?estudo (?:de )?(?:hoje|amanha)\b", t)
+    if not (sobre_rotina or o_que_tenho or estudo) or _CRIAR.search(t):
         return None
     if re.search(r"\bamanha\b", t):
         return {"intent": "lembrete_hoje", "dia": "amanha"}

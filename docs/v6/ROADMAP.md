@@ -62,7 +62,7 @@ Cada item é um commit pequeno, atrás de flag, com testes, instalado só depois
 de verificado.
 
 ### Fase 1 — parar de inventar e de errar comandos
-1. **Caderno de experiências** (camada A): registro de toda conversa com
+1. ✅ **Caderno de experiências** (camada A): registro de toda conversa com
    caminho, origem e resultado. Falhas são marcadas sozinhas quando:
    - ele não entende;
    - ele recusa;
@@ -73,8 +73,8 @@ de verificado.
 2. **Responder com dados ou dizer "não sei"**: perguntas sobre a rotina, a
    memória e o próprio sistema dele respondidas com dados reais. Ele ganha uma
    descrição verdadeira do que sabe fazer.
-3. **Não ouvir a própria voz**: a escuta local pausa enquanto ele fala.
-4. **Limpar a memória**: as 6 lembranças lixo, com confirmação.
+3. ✅ **Não ouvir a própria voz**: o que é ouvido por cima da fala dele é descartado, menos "JARVIS, para".
+4. ✅ **Limpar a memória**: 85 lembranças apagadas com confirmação (a senha do Modo Dono, testes e respostas ruins que voltavam como contexto).
 
 ### Fase 2 — arrumar a base
 5. **Um só sistema de lembretes** (hoje há o da v5 e o da v6).
@@ -91,7 +91,7 @@ de verificado.
    sem modelo.
 10. **Habilidades** (camada C): falhas repetidas do caderno viram regras novas
     de comando, propostas para você aprovar.
-11. **Prova fixa** de perguntas (rotina, comandos, conversa, código) para medir
+11. ✅ **Prova fixa** de perguntas (rotina, comandos, conversa, código) para medir
     cada mudança, inclusive troca de modelo.
 12. **Modo professor** com o Claude, quando a chave for colocada.
 

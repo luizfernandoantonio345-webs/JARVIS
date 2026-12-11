@@ -99,8 +99,10 @@ _TEMA = re.compile(
     r"previs[aã]o|tr[aâ]nsito|est[aá] aberto|hor[aá]rio de funcionamento|endere[cç]o d[oa])\b", re.I)
 _PERGUNTA = re.compile(r"(\?|^\s*(qual|quais|quem|quando|onde|quanto|quantos|como est[aá]|o que aconteceu|"
                        r"tem |existe |me (diga|fala|conta)))", re.I)
+# "minha nota", "meus compromissos": dado do Senhor, nao da internet
 _LOCAL = re.compile(r"\b(meu pc|meu computador|minha m[aá]quina|no meu|na minha|arquivo|pasta|abr[ae]|"
-                    r"toca|tocar|volume|lembre|lembrete|timer|alarme)\b", re.I)
+                    r"toca|tocar|volume|lembre|lembrete|timer|alarme|minhas?|meus?|eu (fiz|tirei|almocei|"
+                    r"jantei|fui|estive|deixei|comprei|paguei))\b", re.I)
 
 
 def precisa_internet(pergunta: str) -> bool:
