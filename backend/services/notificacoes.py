@@ -141,6 +141,8 @@ def enviar(titulo: str, corpo: str, url: str = "/", tag: str = "jarvis") -> int:
                 log.warning("[PUSH] falhou para %s (%s): %s", a.get("nome"), cod, str(e)[:120])
         except Exception as e:
             log.warning("[PUSH] falhou para %s: %s", a.get("nome"), str(e)[:120])
+    if ok:
+        log.info("[PUSH] aviso entregue a %d aparelho(s): %s", ok, titulo[:40])
     return ok
 
 

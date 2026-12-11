@@ -8,8 +8,7 @@
  * - WebSocket: ignorado pelo SW.
  */
 
-const CACHE_NAME = 'jarvis-v13';
-const OFFLINE_URL = '/';
+const CACHE_NAME = 'jarvis-v14';
 
 const PRECACHE_ASSETS = ['/', '/manifest.json'];
 
@@ -48,20 +47,33 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(isApi ? networkOnly(request) : networkFirst(request));
 });
 
+// Sem conexao com o PC: a pagina diz o que fazer. Antes abria a copia velha
+// do app guardada no cache, que parecia "antiga e quebrada" (no iPhone, quase
+// sempre e o Tailscale desligado).
+const PAGINA_OFFLINE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>JARVIS</title></head>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#01070d;color:#cfefff;font:16px/1.5 system-ui,sans-serif;text-align:center">
+<div style="padding:32px;max-width:420px"><div style="font-size:13px;letter-spacing:.3em;color:#00e5ff">J.A.R.V.I.S.</div>
+<h1 style="font-size:22px;font-weight:600;margin:14px 0">Sem conexão com o PC</h1>
+<p>O JARVIS roda no seu computador. Confira se o PC está ligado e, no celular, abra o app <b>Tailscale</b> e ligue a conexão.</p>
+<button onclick="location.reload()" style="margin-top:18px;padding:12px 26px;border-radius:24px;border:1px solid #00e5ff;background:transparent;color:#00e5ff;font-size:16px">Tentar de novo</button>
+</div></body></html>`;
+
 async function networkFirst(request) {
   try {
-    const response = await fetch(request);
+    // no-cache: sempre confere a versao no servidor (304 quando nao mudou);
+    // o cache HTTP do Safari servia o app.js antigo depois de atualizar
+    const response = await fetch(request, { cache: 'no-cache' });
     if (response.ok && request.method === 'GET') {
       const cache = await caches.open(CACHE_NAME);
       cache.put(request, response.clone());
     }
     return response;
   } catch {
-    const cached = (await caches.match(request)) || (await caches.match(OFFLINE_URL));
-    return cached || new Response(
-      '<html><body style="background:#000;color:#00e5ff;font-family:monospace;text-align:center;padding:40px"><h1>J.A.R.V.I.S.</h1><p>Offline. Conecte ao servidor para continuar.</p></body></html>',
-      { headers: { 'Content-Type': 'text/html' } }
-    );
+    if (request.mode === 'navigate') {
+      return new Response(PAGINA_OFFLINE, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    }
+    return (await caches.match(request)) || new Response('', { status: 503 });
   }
 }
 
