@@ -14,6 +14,7 @@ Indexação:
 from __future__ import annotations
 
 import asyncio
+import threading
 import hashlib
 import logging
 import os
@@ -36,6 +37,10 @@ _client = None
 _collection = None
 _embedder = None
 _available = None  # None = não testado, True/False = resultado
+# Duas buscas ao mesmo tempo (asyncio.to_thread) logo depois de subir criavam
+# dois PersistentClient do mesmo diretorio, e o chromadb respondia KeyError com
+# o caminho ("Erro ao buscar contexto: '.../data/chroma'"): contexto vazio.
+_lock = threading.Lock()
 
 
 def _is_available() -> bool:
@@ -65,22 +70,25 @@ def _is_available() -> bool:
 
 def _get_client():
     global _client
-    if _client is None:
-        import chromadb
-        _CHROMA_DIR.mkdir(parents=True, exist_ok=True)
-        _client = chromadb.PersistentClient(path=str(_CHROMA_DIR))
-    return _client
+    with _lock:
+        if _client is None:
+            import chromadb
+            _CHROMA_DIR.mkdir(parents=True, exist_ok=True)
+            _client = chromadb.PersistentClient(path=str(_CHROMA_DIR))
+        return _client
 
 
 def _get_collection():
     global _collection
     if _collection is None:
         client = _get_client()
-        _collection = client.get_or_create_collection(
-            name=_COLLECTION,
-            metadata={"hnsw:space": "cosine"},
-        )
-        log.info("[RAG] Coleção '%s': %d documentos", _COLLECTION, _collection.count())
+        with _lock:
+            if _collection is None:
+                _collection = client.get_or_create_collection(
+                    name=_COLLECTION,
+                    metadata={"hnsw:space": "cosine"},
+                )
+                log.info("[RAG] Coleção '%s': %d documentos", _COLLECTION, _collection.count())
     return _collection
 
 
