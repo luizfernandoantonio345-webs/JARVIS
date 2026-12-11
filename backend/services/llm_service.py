@@ -174,7 +174,7 @@ def classify_complexity(messages: list[dict]) -> ComplexityLevel:
 
 # ── Provider calls ─────────────────────────────────────────────────────────────
 
-def _call_ollama(messages: list[dict], timeout: int | None = None) -> str:
+def _call_ollama(messages: list[dict], timeout: int | None = None, compactar: bool = True) -> str:
     import time as _time
     max_attempts = 3
     last_exc: Exception | None = None
@@ -182,9 +182,10 @@ def _call_ollama(messages: list[dict], timeout: int | None = None) -> str:
         try:
             client = get_ai_client()
             from core.resposta_guard import sanitizar
+            extra = {} if compactar else {"compactar": False}
             if timeout is not None and hasattr(client, "call"):
-                return sanitizar(client.call(messages, timeout=timeout))
-            return sanitizar(client.call(messages))
+                return sanitizar(client.call(messages, timeout=timeout, **extra))
+            return sanitizar(client.call(messages, **extra))
         except Exception as exc:
             err_str = str(exc).lower()
             # Do not retry on model-not-found or auth errors
@@ -242,6 +243,7 @@ def call_llm(
     force_local: bool = False,
     force_api: bool = False,
     timeout: int | None = None,
+    interno: bool = False,
 ) -> str:
     """
     Route to the appropriate LLM backend.
@@ -254,6 +256,11 @@ def call_llm(
     messages    : OpenAI-format message list
     force_local : skip complexity check, always use local model
     force_api   : skip complexity check, always try external API first
+    interno     : chamada de maquina (JSON de intencao, critica, agentes): sem a
+                  persona de conversa, sem memoria/perfil injetados e sem gravar
+                  na memoria. A persona sozinha tem ~3 mil tokens e o modelo local
+                  roda com 4096: somada ao prompt do agente estourava o contexto,
+                  o comeco (tarefa e regras) era cortado e o modelo inventava.
     """
     # Fast-path: if no API keys and Ollama circuit is open, skip all expensive work
     if not _ANTHROPIC_KEY and not _OPENAI_KEY:
@@ -265,6 +272,13 @@ def call_llm(
             )
 
     original_messages = list(messages)
+
+    def _guardar(resposta: str) -> None:
+        if not interno:
+            _store_semantic_interaction(original_messages, resposta)
+
+    if interno:
+        return _rotear(messages, force_local, force_api, timeout, _guardar, interno=True)
     messages = inject_system_persona(messages)
     # Cache check — only for local (deterministic) calls
     _cache_hit = False
@@ -312,11 +326,20 @@ def call_llm(
             prompt = "\n".join(f"{m.get('role')}: {m.get('content')}" for m in messages)
             tuned = get_fine_tuned_model_manager().generate(prompt)
             if tuned:
-                _store_semantic_interaction(original_messages, tuned)
+                _guardar(tuned)
                 return tuned
         except Exception:
             pass
 
+    result = _rotear(messages, force_local, force_api, timeout, _guardar)
+    if force_local and _ck is not None:
+        _cache_put(_ck, result)
+    return result
+
+
+def _rotear(messages: list[dict], force_local: bool, force_api: bool,
+            timeout: int | None, guardar, interno: bool = False) -> str:
+    """Escolhe o provedor (perfil, complexidade, chaves) e chama."""
     # Route to preferred LLM based on behavior profile
     try:
         from behavior.profile_manager import get_profile_manager
@@ -335,10 +358,8 @@ def call_llm(
         pass
 
     if force_local:
-        result = _call_ollama(messages, timeout=timeout)
-        if _ck is not None:
-            _cache_put(_ck, result)
-        _store_semantic_interaction(original_messages, result)
+        result = _call_ollama(messages, timeout=timeout, compactar=not interno)
+        guardar(result)
         return result
 
     complexity = classify_complexity(messages)
@@ -357,7 +378,7 @@ def call_llm(
             try:
                 result = _call_claude(messages)
                 log.debug("LLM: served by Claude (%s)", CLAUDE_MODEL)
-                _store_semantic_interaction(original_messages, result)
+                guardar(result)
                 return result
             except Exception as exc:
                 log.warning("Claude API failed: %s — trying OpenAI", exc)
@@ -365,7 +386,7 @@ def call_llm(
         if _OPENAI_KEY:
             try:
                 result = _call_openai(messages)
-                _store_semantic_interaction(original_messages, result)
+                guardar(result)
                 return result
             except Exception as exc:
                 log.warning("OpenAI API failed: %s — falling back to local", exc)
@@ -373,8 +394,8 @@ def call_llm(
         if not _ANTHROPIC_KEY and not _OPENAI_KEY:
             log.debug("No API keys configured — using local model")
 
-    result = _call_ollama(messages, timeout=timeout)
-    _store_semantic_interaction(original_messages, result)
+    result = _call_ollama(messages, timeout=timeout, compactar=not interno)
+    guardar(result)
     return result
 
 

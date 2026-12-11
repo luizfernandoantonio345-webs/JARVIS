@@ -127,7 +127,8 @@ def extract_intent(message: str, context: Optional[str] = None) -> IntentModel:
     ]
 
     try:
-        raw = call_llm(messages, force_api=True)
+        # interno: so o JSON pedido, sem a persona de conversa (respondia em prosa)
+        raw = call_llm(messages, force_api=True, interno=True)
 
         # Strip markdown fences if the model wraps JSON in them
         raw = re.sub(r"^```(?:json)?\s*\n?", "", raw.strip(), flags=re.IGNORECASE)

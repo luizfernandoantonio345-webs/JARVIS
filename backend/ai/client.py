@@ -337,7 +337,8 @@ class JarvisAIClient:
             self._log_request_exception(f"{self.ollama_url}/api/tags", e)
             return {"ok": False, "error": str(e)}
 
-    def call(self, messages: List[Dict], stream=False, timeout: float | None = None) -> str:
+    def call(self, messages: List[Dict], stream=False, timeout: float | None = None,
+             compactar: bool = True) -> str:
         # llm_service passa timeout=; antes isto dava TypeError e o roteador
         # de intencao falhava em toda chamada.
         req_timeout = (self.request_timeout[0], timeout) if timeout else None
@@ -350,7 +351,10 @@ class JarvisAIClient:
                 _CIRCUIT_OPEN = False
                 logger.info("Circuit breaker reset — retrying Ollama")
 
-        messages = self._compress_for_local(messages)
+        # compactar=False: chamada interna (JSON, agentes) cujo prompt de sistema
+        # E a tarefa; trocar pela persona curta fazia o modelo ignorar a instrucao
+        if compactar:
+            messages = self._compress_for_local(messages)
         payload = {
             "model": self.model,
             "messages": messages,

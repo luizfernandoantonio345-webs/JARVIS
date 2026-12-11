@@ -5,6 +5,7 @@ from datetime import datetime
 
 JARVIS_PERSONA_MARKER = "[JARVIS_PERSONA_V2]"
 
+_IDENTITY_TAG = "[JARVIS_PERSONA_V7_FORTRESS_ELITE]"
 _IDENTITY_TEMPLATE = """[JARVIS_PERSONA_V7_FORTRESS_ELITE]
 Você é J.A.R.V.I.S. — Just A Rather Very Intelligent System.
 Assistente pessoal de IA de elite, exclusivo e completamente privado.
@@ -283,6 +284,10 @@ def inject_system_persona(messages: Iterable[dict]) -> list[dict]:
         return prepared
 
     if prepared and prepared[0].get("role") == "system":
+        # prompt de agente (build_agent_prompt) ja traz a identidade: somar a
+        # persona inteira de novo dava ~5 mil tokens e estourava o contexto
+        if _IDENTITY_TAG in str(prepared[0].get("content", "")):
+            return prepared
         prepared[0]["content"] = (
             current_prompt
             + "\n\nInstruções específicas da chamada:\n"
