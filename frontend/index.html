@@ -17,6 +17,8 @@
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js" defer></script>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/detalhes.css">
+<link rel="stylesheet" href="/static/ui-nova.css">
+<script src="/static/ui-nova.js"></script>
 </head>
 <body>
 <div id="scene">
@@ -116,7 +118,7 @@
 <canvas id="waveCanvas"></canvas>
 <div id="cmdinput" style="position:relative">
   <span id="cmdprompt">JARVIS ›</span>
-  <input id="cmdtext" type="text" autocomplete="off" spellcheck="false" placeholder="FALE OU DIGITE... (SHIFT+ENTER = nova linha | ↑↓ = histórico)">
+  <input id="cmdtext" type="text" autocomplete="off" spellcheck="false" placeholder="Fale ou digite um comando…  (↑↓ histórico)">
   <span id="charCounter">0</span>
   <button id="inputHistBtn" title="Histórico de comandos">⟳</button>
   <div id="cmdcursor"></div>

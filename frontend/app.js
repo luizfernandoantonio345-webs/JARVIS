@@ -3612,7 +3612,7 @@ document.addEventListener('keydown',(e)=>{
   window.fecharSenhaDono = function(){
     const ci=_ci(), ct=_ct();
     window._aguardandoSenhaDono = false;
-    if(ct){ ct.type='text'; ct.setAttribute('placeholder','FALE OU DIGITE... (SHIFT+ENTER = nova linha | ↑↓ = histórico)'); }
+    if(ct){ ct.type='text'; ct.setAttribute('placeholder','Fale ou digite um comando…  (↑↓ histórico)'); }
     if(ci){ ci.classList.remove('senha-dono'); }
   };
 
