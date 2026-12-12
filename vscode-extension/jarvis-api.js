@@ -39,7 +39,7 @@ async function conversar({ url, token, mensagem, sessao, sinal, aoEvento }) {
     signal: sinal,
   });
   if (r.status === 401 || r.status === 403) {
-    throw new Error('o JARVIS recusou o acesso: rode o comando "JARVIS: Definir token de acesso" (Ctrl+Shift+P)');
+    throw new Error('o JARVIS recusou o acesso: rode o comando "JARVIS: Conectar com o link de acesso" (Ctrl+Shift+P)');
   }
   if (!r.ok || !r.body) throw new Error(`o JARVIS respondeu HTTP ${r.status}`);
 
@@ -82,4 +82,21 @@ function perguntaSobreTrecho({ pergunta, arquivo, linguagem, linhaIni, linhaFim,
   );
 }
 
-module.exports = { saude, conversar, perguntaSobreTrecho, base };
+/**
+ * Link de acesso do seguranca.py ("https://pc.tailnet.ts.net/?auth=TOKEN") ou só o token.
+ * Devolve {url, token}; url vazio quando veio só o token.
+ */
+function lerLinkDeAcesso(texto) {
+  const t = String(texto || '').trim();
+  if (/^https?:\/\//i.test(t)) {
+    try {
+      const u = new URL(t);
+      return { url: u.origin, token: (u.searchParams.get('auth') || '').trim() };
+    } catch {
+      // cai no caso de token puro
+    }
+  }
+  return { url: '', token: t.replace(/^.*[?&]auth=/, '') };
+}
+
+module.exports = { saude, conversar, perguntaSobreTrecho, base, lerLinkDeAcesso };

@@ -22,6 +22,19 @@ Ao mudar o código, suba `version` no `package.json` antes de empacotar de novo.
 
 Depois: `Ctrl+Shift+P` › **Developer: Reload Window**.
 
+## Usar em outra máquina (pelo Tailscale)
+
+1. Na outra máquina: Tailscale instalado e logado na mesma conta.
+2. No PC do JARVIS: `.venv/bin/python scripts/seguranca.py <nome-da-maquina>`. O link de acesso
+   fica em `~/.config/jarvis/tokens/<nome-da-maquina>.txt` (só você lê).
+3. Na outra máquina: `code --install-extension jarvis-vscode-<versão>.vsix` e
+   `Ctrl+Shift+P` › **JARVIS: Conectar com o link de acesso**, colando o link. O endereço vai para
+   as configurações e o token para o cofre de senhas do sistema (nunca para o `settings.json`).
+4. Para cortar o acesso: `.venv/bin/python scripts/seguranca.py --revogar <nome-da-maquina>`.
+
+Privacidade: o acesso é só pela sua rede Tailscale (criptografado, sem Funnel), nenhuma chave de
+IA na nuvem está configurada, e pergunta com bloco de código nunca vai para a pesquisa na internet.
+
 ## Configurações
 
 | Chave | Padrão | Para quê |

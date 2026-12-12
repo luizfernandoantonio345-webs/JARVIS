@@ -2,7 +2,7 @@
   "name": "jarvis-vscode",
   "displayName": "J.A.R.V.I.S.",
   "description": "Chat com o JARVIS local na barra lateral do VSCode e perguntas sobre o código selecionado.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "luiz",
   "private": true,
   "license": "MIT",
@@ -55,7 +55,7 @@
       },
       {
         "command": "jarvis.definirToken",
-        "title": "Definir token de acesso",
+        "title": "Conectar com o link de acesso",
         "category": "JARVIS"
       },
       {
@@ -114,8 +114,8 @@
         "jarvis.token": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Obsoleto: fica em texto puro no settings.json. Prefira o comando **JARVIS: Definir token de acesso**, que guarda no cofre de senhas.",
-          "deprecationMessage": "Use o comando \"JARVIS: Definir token de acesso\"."
+          "markdownDescription": "Obsoleto: fica em texto puro no settings.json. Prefira o comando **JARVIS: Conectar com o link de acesso**, que guarda no cofre de senhas.",
+          "deprecationMessage": "Use o comando \"JARVIS: Conectar com o link de acesso\"."
         },
         "jarvis.maxCaracteresSelecao": {
           "type": "number",

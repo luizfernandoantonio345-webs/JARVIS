@@ -57,7 +57,7 @@ test('conversar: junta eventos quebrados no meio e manda token e sessao', async 
 test('conversar: 401 vira mensagem clara', async () => {
   const { s, url } = await servidor((req, res) => { res.statusCode = 401; res.end(); });
   try {
-    await assert.rejects(api.conversar({ url, mensagem: 'oi', sessao: 'x', aoEvento() {} }), /token/);
+    await assert.rejects(api.conversar({ url, mensagem: 'oi', sessao: 'x', aoEvento() {} }), /link de acesso/);
   } finally { s.close(); }
 });
 
@@ -68,4 +68,14 @@ test('perguntaSobreTrecho: corta trecho grande e troca a cerca se o codigo tem `
   });
   assert.match(p, /^Explique\n\nArquivo: a.md, linhas 1-3 \(markdown\)\n~~~markdown\n/);
   assert.match(p, /trecho cortado em 30 caracteres/);
+});
+
+test('lerLinkDeAcesso: link completo, token puro e vazio', () => {
+  const tok = 'a'.repeat(64);
+  assert.deepStrictEqual(api.lerLinkDeAcesso(` https://pc.tail1.ts.net/?auth=${tok}\n`),
+    { url: 'https://pc.tail1.ts.net', token: tok });
+  assert.deepStrictEqual(api.lerLinkDeAcesso(`http://localhost:8000/x?foo=1&auth=${tok}`),
+    { url: 'http://localhost:8000', token: tok });
+  assert.deepStrictEqual(api.lerLinkDeAcesso(tok), { url: '', token: tok });
+  assert.deepStrictEqual(api.lerLinkDeAcesso(''), { url: '', token: '' });
 });

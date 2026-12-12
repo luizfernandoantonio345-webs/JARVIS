@@ -192,16 +192,22 @@ function activate(context) {
 
     vscode.commands.registerCommand('jarvis.definirToken', async () => {
       const valor = await vscode.window.showInputBox({
-        title: 'Token de acesso do JARVIS',
-        prompt: 'Cole o token (o que vem depois de ?auth= no link gerado por scripts/seguranca.py). Vazio apaga.',
+        title: 'Conectar ao JARVIS',
+        prompt: 'Cole o link de acesso gerado por scripts/seguranca.py (https://…/?auth=…) ou só o token. Vazio apaga o token.',
         password: true,
         ignoreFocusOut: true,
       });
       if (valor === undefined) return;
-      const token = valor.trim().replace(/^.*[?&]auth=/, '');
+      const { url, token } = api.lerLinkDeAcesso(valor);
+      if (url) {
+        await vscode.workspace.getConfiguration('jarvis').update('url', url, vscode.ConfigurationTarget.Global);
+      }
       if (token) {
         await context.secrets.store(CHAVE_TOKEN, token);
-        vscode.window.showInformationMessage('Token do JARVIS guardado no cofre de senhas.');
+        const s = await api.saude(url || cfg().url, token);
+        vscode.window.showInformationMessage(
+          `Token guardado no cofre de senhas${url ? ` e endereço definido (${url})` : ''}. ` +
+          (s.ok ? 'JARVIS respondeu.' : `Mas o JARVIS não respondeu (${s.erro}): o Tailscale está ligado aqui?`));
       } else {
         await context.secrets.delete(CHAVE_TOKEN);
         vscode.window.showInformationMessage('Token do JARVIS apagado.');
