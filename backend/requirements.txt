@@ -40,6 +40,7 @@ av>=11,<19
 # ── Vector Store & Embeddings ─────────────────────────────────────────────────
 chromadb>=0.5.0
 sentence-transformers>=3.0.0
+peft>=0.13             # treino LoRA do modelo proprio (training/)
 
 # ── Async I/O ─────────────────────────────────────────────────────────────────
 aiofiles>=23.0.0
