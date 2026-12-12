@@ -1,6 +1,6 @@
 # JARVIS v6 — Checklist de regressão
 
-Estado em 2026-12-10, branch `features-v6` (`2d977b0`). Legenda da coluna **Como**:
+Estado em 2026-12-10, branch `features-v6` (`40ccb9c`). Legenda da coluna **Como**:
 **auto** = teste automatizado (`pytest`) · **navegador** = Chrome headless contra o backend real · **você** = depende de microfone, som ou Windows de verdade, que este ambiente não tem.
 
 ## 1. A v5 com todas as flags desligadas

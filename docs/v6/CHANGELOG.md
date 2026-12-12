@@ -8,37 +8,37 @@ Análise inicial: [ANALISE.md](ANALISE.md) · Checklist de regressão: [REGRESSA
 
 | Commit | O quê |
 |---|---|
-| `1286f36` | `app.js` abortava na linha 199 (`codeEl` nulo) e a interface inteira ficava parada |
-| `d9b14c1` | API e WebSocket usam a origem que serviu a página (funciona fora de `localhost`) |
-| `e7e8cd3` | CSP libera o microfone da própria página e o Mermaid do CDN |
-| `c4da07c` | `manifest.json` e service worker que o HTML pedia e não existiam |
-| `d98deb8` | `python-multipart==0.0.20` no requirements: sem ele o router `/voice` não montava |
-| `ceae39e` | `/memory/consolidate` responde 501 em vez de quebrar com 500 (`MemoryLifecycle` não existe) |
-| `0558994` | **Segurança:** lembretes do SO sem injeção de comando (`shell=True` com texto do usuário) |
-| `d33080a` | Dois arquivos convertidos de cp1252 para UTF-8 (impediam o mypy) |
-| `a313101` | Heartbeat do `app.js` não vira mais pergunta ao LLM |
-| `b829bdc` | Roteamento do orquestrador sai do event loop (travava o servidor) |
-| `ed090c1` | CSP permite o áudio silencioso do suporte a headset |
+| `9465849` | `app.js` abortava na linha 199 (`codeEl` nulo) e a interface inteira ficava parada |
+| `6ff27f9` | API e WebSocket usam a origem que serviu a página (funciona fora de `localhost`) |
+| `ef17a4f` | CSP libera o microfone da própria página e o Mermaid do CDN |
+| `152d6d7` | `manifest.json` e service worker que o HTML pedia e não existiam |
+| `01056ca` | `python-multipart==0.0.20` no requirements: sem ele o router `/voice` não montava |
+| `19161fa` | `/memory/consolidate` responde 501 em vez de quebrar com 500 (`MemoryLifecycle` não existe) |
+| `95594c1` | **Segurança:** lembretes do SO sem injeção de comando (`shell=True` com texto do usuário) |
+| `543d7e3` | Dois arquivos convertidos de cp1252 para UTF-8 (impediam o mypy) |
+| `cbf8828` | Heartbeat do `app.js` não vira mais pergunta ao LLM |
+| `bc9347d` | Roteamento do orquestrador sai do event loop (travava o servidor) |
+| `9a27ccf` | CSP permite o áudio silencioso do suporte a headset |
 
 ## Base da v6
 
-- `4aba98f` **Feature flags** (`FEATURE_X` ou `JARVIS_FEATURE_X`) e `GET /api/features`; módulos montados só com a flag ligada (`features/mount.py`); `/ws/v6` com tópicos; cliente HTTP único para APIs externas (timeout 5 s, 1 retry curto, cache com TTL, falha silenciosa); SQLite próprio da v6 (`data/v6.db`); log de ações (`v6_action_log`).
-- `3559ef1` Atividade dos agentes publicada no **event bus existente** (`agent.activity`), base do escritório 3D.
-- `c689288` three.js 0.187.0, globe.gl 2.46.2 e satellite.js 7.2.0 **vendorizados** como ES modules locais (a CSP não permite CDN). Regerar com `frontend/vendor/build-vendor.sh`.
-- `2048cd1` **Command Center:** menu lateral, busca global `Ctrl+K` (páginas + comandos), páginas carregadas sob demanda com `import()`.
+- `0f7e9d8` **Feature flags** (`FEATURE_X` ou `JARVIS_FEATURE_X`) e `GET /api/features`; módulos montados só com a flag ligada (`features/mount.py`); `/ws/v6` com tópicos; cliente HTTP único para APIs externas (timeout 5 s, 1 retry curto, cache com TTL, falha silenciosa); SQLite próprio da v6 (`data/v6.db`); log de ações (`v6_action_log`).
+- `a69ba32` Atividade dos agentes publicada no **event bus existente** (`agent.activity`), base do escritório 3D.
+- `341cd2e` three.js 0.187.0, globe.gl 2.46.2 e satellite.js 7.2.0 **vendorizados** como ES modules locais (a CSP não permite CDN). Regerar com `frontend/vendor/build-vendor.sh`.
+- `03d8e24` **Command Center:** menu lateral, busca global `Ctrl+K` (páginas + comandos), páginas carregadas sob demanda com `import()`.
 
 ## Fases
 
 | Fase | Commit | Flag | O que entrou |
 |---|---|---|---|
-| 1 | `5863e11` | `FEATURE_ORB` | Orb 3D com ~8 mil partículas reagindo ao estado (ouvindo, pensando, falando) e ao volume da voz. Pausa com a aba oculta; cai para o orb 2D da v5 sem WebGL. |
-| 2 | `518b460` | `FEATURE_PRODUCTIVITY` | Tarefas, lembretes, hábitos com sequência, timers/pomodoro, histórico de copiados (com pausa), rotinas com gatilho de voz, gravação de tela (ffmpeg). |
-| 3 | `ded2631` | `FEATURE_PC_HEALTH` | Meu PC: nota de saúde 0–100 com motivos, CPU/RAM/disco/rede ao vivo, processos, limpeza de temporários, programas da inicialização. Linux e Windows (macOS só leitura). |
-| 4 | `ee13928` | `FEATURE_GLOBE` | Globo 3D (fallback 2D): terremotos (USGS), incêndios (FIRMS), desastres (GDACS), voos (OpenSky), satélites (CelesTrak), clima de 42 capitais, rádios, lugares próximos (OSM), fotos de rua, webcams, busca de lugar e CEP. |
-| 5 | `597f949` | `FEATURE_OFFICE3D` | Escritório 3D: um agente por mesa, descobertos do registro e do barramento; estados ao vivo (pensando, trabalhando, aguardando você, reunião, erro); painel por agente; fallback 2D. |
-| — | `3eb044a` | — | Refatoração: `hub.run_sync` e o diálogo de confirmação passam a ser compartilhados. |
-| 6 | `9116a49` | `FEATURE_CONNECTORS` | Conexões: WhatsApp (Evolution API), e-mail IMAP/SMTP, GitHub, Notion, pasta do PC, Context7, servidor MCP por HTTP. Credenciais cifradas. |
-| 7 | `2d977b0` | `FEATURE_ACTIONS` | `POST /api/actions/{nome}` para Stream Deck, hotkey e celular; widget de clima no Início (Open-Meteo) com gráfico das próximas 24 h. |
+| 1 | `acd6191` | `FEATURE_ORB` | Orb 3D com ~8 mil partículas reagindo ao estado (ouvindo, pensando, falando) e ao volume da voz. Pausa com a aba oculta; cai para o orb 2D da v5 sem WebGL. |
+| 2 | `83855da` | `FEATURE_PRODUCTIVITY` | Tarefas, lembretes, hábitos com sequência, timers/pomodoro, histórico de copiados (com pausa), rotinas com gatilho de voz, gravação de tela (ffmpeg). |
+| 3 | `6a1634b` | `FEATURE_PC_HEALTH` | Meu PC: nota de saúde 0–100 com motivos, CPU/RAM/disco/rede ao vivo, processos, limpeza de temporários, programas da inicialização. Linux e Windows (macOS só leitura). |
+| 4 | `9fc919d` | `FEATURE_GLOBE` | Globo 3D (fallback 2D): terremotos (USGS), incêndios (FIRMS), desastres (GDACS), voos (OpenSky), satélites (CelesTrak), clima de 42 capitais, rádios, lugares próximos (OSM), fotos de rua, webcams, busca de lugar e CEP. |
+| 5 | `fb4a519` | `FEATURE_OFFICE3D` | Escritório 3D: um agente por mesa, descobertos do registro e do barramento; estados ao vivo (pensando, trabalhando, aguardando você, reunião, erro); painel por agente; fallback 2D. |
+| — | `263a6e1` | — | Refatoração: `hub.run_sync` e o diálogo de confirmação passam a ser compartilhados. |
+| 6 | `a327ebc` | `FEATURE_CONNECTORS` | Conexões: WhatsApp (Evolution API), e-mail IMAP/SMTP, GitHub, Notion, pasta do PC, Context7, servidor MCP por HTTP. Credenciais cifradas. |
+| 7 | `40ccb9c` | `FEATURE_ACTIONS` | `POST /api/actions/{nome}` para Stream Deck, hotkey e celular; widget de clima no Início (Open-Meteo) com gráfico das próximas 24 h. |
 
 ## Segurança e privacidade (o que vale em todas as fases)
 
@@ -139,10 +139,10 @@ Nada de 3D no carregamento inicial. Com **todas as flags desligadas**, o navegad
 
 | Commit | O quê |
 |---|---|
-| `8ec8034` | **Segurança:** nas rotas de conversa (`/chat`, `/chat/stream`, `/chat/process`), com token válido, o corpo não passa pela busca de padrões de ataque. Antes, qualquer trecho de código (crase, `SELECT ... FROM`, `rm -rf`, `../`, `<script>`) virava injeção CRITICAL e banía o aparelho do próprio dono. Sem token continua 401; limite, armadilhas, scanner e path traversal na URL valem igual; as demais rotas seguem com a busca. |
-| `3374b90` | **Extensão do VSCode** (`vscode-extension/`): chat na barra lateral pelo `/chat/stream`, `Ctrl+Alt+J` pergunta sobre a seleção, barra de status com o estado e o modelo. `empacotar.py` gera o `.vsix` sem npm; teste de integração roda dentro de um VSCode real contra o JARVIS. |
-| `8444ad6` | **Privacidade:** texto com bloco de código nunca vai para o buscador (travado em `precisa_internet`, `pesquisar`, `buscar` e no passo da tela). `seguranca.py --help` mostra a ajuda em vez de criar um token chamado `--help`. |
-| `24b3308` | Extensão 0.3.0: **JARVIS: Conectar com o link de acesso** aceita o link do `seguranca.py`; endereço nas configurações, token no cofre de senhas do sistema (Keychain no Mac). |
+| `3736632` | **Segurança:** nas rotas de conversa (`/chat`, `/chat/stream`, `/chat/process`), com token válido, o corpo não passa pela busca de padrões de ataque. Antes, qualquer trecho de código (crase, `SELECT ... FROM`, `rm -rf`, `../`, `<script>`) virava injeção CRITICAL e banía o aparelho do próprio dono. Sem token continua 401; limite, armadilhas, scanner e path traversal na URL valem igual; as demais rotas seguem com a busca. |
+| `9b4c739` | **Extensão do VSCode** (`vscode-extension/`): chat na barra lateral pelo `/chat/stream`, `Ctrl+Alt+J` pergunta sobre a seleção, barra de status com o estado e o modelo. `empacotar.py` gera o `.vsix` sem npm; teste de integração roda dentro de um VSCode real contra o JARVIS. |
+| `612040b` | **Privacidade:** texto com bloco de código nunca vai para o buscador (travado em `precisa_internet`, `pesquisar`, `buscar` e no passo da tela). `seguranca.py --help` mostra a ajuda em vez de criar um token chamado `--help`. |
+| `8097726` | Extensão 0.3.0: **JARVIS: Conectar com o link de acesso** aceita o link do `seguranca.py`; endereço nas configurações, token no cofre de senhas do sistema (Keychain no Mac). |
 
 Testes: `backend/tests` inteiro passando (~1800), 302 de segurança (5 novos), 36 de internet (2 novos), 6 da extensão em Node e o teste de integração no VSCode (local e pelo Tailscale com token).
 

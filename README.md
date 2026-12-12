@@ -10,6 +10,20 @@ Personal AI assistant — 100% local, offline-first, no cloud required.
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi)](https://fastapi.tiangolo.com)
 [![Ollama](https://img.shields.io/badge/Ollama-local_LLM-black?logo=ollama)](https://ollama.com)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Tests](https://img.shields.io/badge/tests-1800%2B_passing-brightgreen)](#diagnostics)
+[![VS Code](https://img.shields.io/badge/VS_Code-extension-007ACC?logo=visualstudiocode)](vscode-extension/README.md)
+
+**1,800+ automated tests** · runs on a 6 GB GPU · voice, agents, RAG · VS Code extension · private remote access over Tailscale
+
+<img src="docs/v6/img/clima.jpg" alt="JARVIS main screen: animated orb, weather, system and agent panels" width="100%">
+
+<table>
+<tr>
+<td width="33%"><img src="docs/v6/img/escritorio.jpg" alt="3D office where each AI agent shows what it is doing"><br><sub><b>Agent office</b>: live activity of each agent in 3D</sub></td>
+<td width="33%"><img src="docs/v6/img/globo.jpg" alt="3D globe with public data layers"><br><sub><b>Globe</b>: satellites, weather and public data layers</sub></td>
+<td width="33%"><img src="docs/v6/img/meu-pc.jpg" alt="PC health page"><br><sub><b>My PC</b>: health score, processes, safe cleanup</sub></td>
+</tr>
+</table>
 
 </div>
 
@@ -178,7 +192,7 @@ JARVIS/
 │   │   └── wake_word.py      # "Hey JARVIS" detection
 │   ├── memory/               # Persistent + semantic memory
 │   ├── middleware/           # Security headers, rate limiting, audit
-│   └── tests/                # 1100+ passing tests (pytest)
+│   └── tests/                # 1800+ passing tests (pytest)
 ├── frontend/
 │   ├── index.html            # SPA structure
 │   ├── app.js                # All JavaScript (~3000 lines)
@@ -187,6 +201,7 @@ JARVIS/
 ├── start.sh                  # Startup (Linux)
 ├── start.bat                 # Startup (Windows, legacy)
 ├── scripts/                  # service, Tailscale, tokens, sandbox, backup
+├── vscode-extension/         # VS Code sidebar chat + ask about selection
 ├── deploy/linux/             # systemd units and desktop entries
 ├── stop_jarvis.bat           # Stop all JARVIS processes
 ├── check_jarvis.py           # Pre-flight diagnostics
@@ -385,7 +400,7 @@ The engineering judgment you can evaluate here is in the decisions, not the keys
 
 ## License
 
-MIT — Personal project, free to use and modify.
+[MIT](LICENSE) — personal project, free to use and modify.
 
 ---
 
