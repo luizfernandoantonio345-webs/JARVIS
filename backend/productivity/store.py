@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from datetime import date, datetime, timedelta
 from typing import Any
 
 from features import storage as db
+
+log = logging.getLogger("jarvis.v6.productivity")
 
 db.schema("""
 CREATE TABLE IF NOT EXISTS prod_todos (
@@ -135,35 +138,82 @@ def next_occurrence(due_at: float, recurrence: str, now: float) -> float | None:
     return None
 
 
+# Um so sistema de lembretes (docs/v6/ROADMAP.md, item 5): o da v5
+# (services/lembretes.py), que e o que fala, avisa no iPhone e responde a
+# "feito"/"adia". Antes esta pagina tinha uma lista propria, vazia, enquanto os
+# lembretes ditos por voz ficavam na outra. A tabela prod_reminders so serve
+# para migrar o que existir para la.
+_REC_DIAS = {"none": "", "daily": "0123456", "weekdays": "01234", "monthly": "M"}
+_DIAS_REC = {v: k for k, v in _REC_DIAS.items()}
+_migrado = False
+
+
+def _dias_de(recurrence: str, due_at: float) -> str:
+    if recurrence == "weekly":
+        return str(datetime.fromtimestamp(due_at).weekday())
+    return _REC_DIAS[recurrence]
+
+
+def _rec_de(dias: str) -> str:
+    if dias in _DIAS_REC:
+        return _DIAS_REC[dias]
+    if len(dias) == 1:
+        return "weekly"
+    from services import lembretes
+    return lembretes._falar_dias(dias)      # "toda segunda e quarta": a pagina mostra o texto
+
+
+def _migrar() -> None:
+    global _migrado
+    if _migrado:
+        return
+    _migrado = True
+    from services import lembretes
+    for r in db.rows("SELECT * FROM prod_reminders WHERE active = 1"):
+        lembretes.criar(r["text"], r["due_at"], dias=_dias_de(r["recurrence"], r["due_at"]))
+        db.execute("DELETE FROM prod_reminders WHERE id = ?", (r["id"],))
+        log.info("[V6] lembrete migrado para o sistema unico: %s", r["text"])
+
+
+def _como_v6(row) -> dict:
+    rid, texto, quando, criado, feito, dias = row
+    return {"id": rid, "text": texto, "due_at": quando, "recurrence": _rec_de(dias or ""),
+            "active": int(feito == 0), "last_fired": None, "created_at": criado}
+
+
 def reminder_add(text: str, due_at: float, recurrence: str = "none") -> dict:
     if recurrence not in RECURRENCES:
         raise ValueError(f"recorrencia invalida: {recurrence}")
-    rid = db.execute("INSERT INTO prod_reminders(text, due_at, recurrence, created_at) VALUES(?, ?, ?, ?)",
-                     (text.strip(), float(due_at), recurrence, time.time()))
-    return db.one("SELECT * FROM prod_reminders WHERE id = ?", (rid,)) or {}
+    _migrar()
+    from services import lembretes
+    lembretes.criar(text.strip(), float(due_at), dias=_dias_de(recurrence, float(due_at)))
+    return next(r for r in reminder_list() if r["id"] == lembretes.ultimo_id)
 
 
 def reminder_list(active_only: bool = False) -> list[dict]:
-    sql = "SELECT * FROM prod_reminders"
+    _migrar()
+    from services import lembretes
+    sql = "SELECT id, texto, quando, criado, feito, dias FROM lembretes"
     if active_only:
-        sql += " WHERE active = 1"
-    return db.rows(sql + " ORDER BY active DESC, due_at")
+        sql += " WHERE feito = 0"
+    with lembretes._conn() as c:
+        rows = c.execute(sql + " ORDER BY feito, quando").fetchall()
+    return [_como_v6(r) for r in rows]
 
 
 def reminder_delete(rid: int) -> bool:
-    return db.execute("DELETE FROM prod_reminders WHERE id = ?", (rid,)) > 0
+    from services import lembretes
+    with lembretes._conn() as c:
+        return c.execute("DELETE FROM lembretes WHERE id = ?", (rid,)).rowcount > 0
 
 
 def reminders_due(now: float) -> list[dict]:
-    return db.rows("SELECT * FROM prod_reminders WHERE active = 1 AND due_at <= ?", (now,))
+    """Nada: quem dispara e o laco da v5 (fala, iPhone). Disparar aqui duplicava."""
+    return []
 
 
 def reminder_mark_fired(rem: dict, now: float) -> None:
-    nxt = next_occurrence(rem["due_at"], rem["recurrence"], now)
-    if nxt is None:
-        db.execute("UPDATE prod_reminders SET active = 0, last_fired = ? WHERE id = ?", (now, rem["id"]))
-    else:
-        db.execute("UPDATE prod_reminders SET due_at = ?, last_fired = ? WHERE id = ?", (nxt, now, rem["id"]))
+    """Mantida para quem ainda chama; o reagendamento e do sistema da v5."""
 
 
 # ── habitos ──────────────────────────────────────────────────────────────────

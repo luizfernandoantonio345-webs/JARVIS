@@ -153,6 +153,8 @@ def _repeticao(t: str) -> tuple[str, int, int] | None:
 
 
 def _falar_dias(dias: str) -> str:
+    if dias == MENSAL:
+        return "todo mês"
     if dias == "0123456":
         return "todo dia"
     if dias == "01234":
@@ -164,9 +166,25 @@ def _falar_dias(dias: str) -> str:
     return todo + (nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1])
 
 
+MENSAL = "M"   # em `dias`: todo mes, no mesmo dia (a pagina da v6 oferece "todo mês")
+
+
+def _mes_seguinte(dt: datetime, dia: int) -> datetime:
+    import calendar
+    ano, mes = (dt.year + 1, 1) if dt.month == 12 else (dt.year, dt.month + 1)
+    return dt.replace(year=ano, month=mes, day=min(dia, calendar.monthrange(ano, mes)[1]))
+
+
 def _proxima(quando: float, dias: str, depois_de: float) -> float:
     """Mesmo horario, no proximo dia da lista que seja depois de `depois_de`."""
     dt = datetime.fromtimestamp(quando)
+    if dias == MENSAL:
+        dia = dt.day
+        for _ in range(1200):
+            if dt.timestamp() > depois_de:
+                return dt.timestamp()
+            dt = _mes_seguinte(dt, dia)
+        return dt.timestamp()
     for _ in range(400):
         if dt.timestamp() > depois_de and str(dt.weekday()) in dias:
             return dt.timestamp()
@@ -294,7 +312,7 @@ ultimo_id: int | None = None  # para o "desfazer"
 def criar(texto: str, quando: float, timer: bool = False, dias: str = "") -> str:
     """dias: '0123456' etc. -> repete nesses dias da semana, no mesmo horario."""
     global ultimo_id
-    dias = "".join(sorted(set(d for d in (dias or "") if d in "0123456")))
+    dias = MENSAL if dias == MENSAL else "".join(sorted(set(d for d in (dias or "") if d in "0123456")))
     if dias:
         quando = _proxima(quando, dias, time.time())
     with _conn() as c:
@@ -409,7 +427,10 @@ def _do_dia(dia: datetime, rows: list) -> list[tuple[datetime, str]]:
     itens = []
     for t, q, d in rows:
         dt = datetime.fromtimestamp(q)
-        if d:
+        if d == MENSAL:
+            if dt.day == ini.day:
+                itens.append((ini.replace(hour=dt.hour, minute=dt.minute), t))
+        elif d:
             if str(ini.weekday()) in d:
                 itens.append((ini.replace(hour=dt.hour, minute=dt.minute), t))
         elif ini <= dt < fim:

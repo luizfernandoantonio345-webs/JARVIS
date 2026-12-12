@@ -77,7 +77,7 @@ de verificado.
 4. ✅ **Limpar a memória**: 85 lembranças apagadas com confirmação (a senha do Modo Dono, testes e respostas ruins que voltavam como contexto).
 
 ### Fase 2 — arrumar a base
-5. **Um só sistema de lembretes** (hoje há o da v5 e o da v6).
+5. ✅ **Um só sistema de lembretes** (hoje há o da v5 e o da v6).
 6. **Aviso quando o iPhone fica dias fora do Tailscale.**
 
 ### Fase 3 — rotina de estudos de verdade

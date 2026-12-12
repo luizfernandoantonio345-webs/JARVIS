@@ -21,6 +21,8 @@ from features import commands
 def prod(monkeypatch, tmp_path):
     """Banco temporario, FEATURE_PRODUCTIVITY ligada e notificacao nativa desligada."""
     monkeypatch.setenv("JARVIS_V6_DB", str(tmp_path / "v6.db"))
+    from services import lembretes
+    monkeypatch.setattr(lembretes, "DB", tmp_path / "lembretes.db")   # sistema unico de lembretes
     for name in features.FLAGS:
         monkeypatch.delenv(f"FEATURE_{name.upper()}", raising=False)
         monkeypatch.delenv(f"JARVIS_FEATURE_{name.upper()}", raising=False)
@@ -66,24 +68,60 @@ def test_proxima_ocorrencia(prod, rec, start, now, expected):
     assert prod.next_occurrence(start.timestamp(), rec, now.timestamp()) == expected.timestamp()
 
 
-def test_lembrete_unico_dispara_uma_vez(prod):
+def test_lembrete_unico_dispara_uma_vez_pelo_sistema_unico(prod):
     from productivity import scheduler
+    from services import lembretes
     now = time.time()
-    r = prod.reminder_add("beber agua", now - 1)
-    fired = scheduler.tick(now)
-    assert fired["reminders"] == [r["id"]]
-    assert prod.notified == [("Lembrete", "beber agua")]
-    assert scheduler.tick(now + 60)["reminders"] == []
+    r = prod.reminder_add("beber agua", now + 1)
+    assert scheduler.tick(now + 5)["reminders"] == []          # a v6 nao dispara mais (duplicava)
+    assert [t for _, t, _ in lembretes.vencidos(now + 5)] == ["beber agua"]
+    assert lembretes.vencidos(now + 65) == []
     assert prod.reminder_list(active_only=True) == []
+    assert prod.reminder_list()[0]["id"] == r["id"]
 
 
 def test_lembrete_recorrente_reagenda(prod):
-    from productivity import scheduler
+    from services import lembretes
     now = time.time()
-    r = prod.reminder_add("remedio", now - 1, "daily")
-    scheduler.tick(now)
+    r = prod.reminder_add("remedio", now + 1, "daily")
+    assert r["recurrence"] == "daily"
+    lembretes.vencidos(now + 5)
     (again,) = prod.reminder_list(active_only=True)
     assert again["id"] == r["id"] and again["due_at"] == pytest.approx(r["due_at"] + 86400, abs=3700)
+
+
+def test_recorrencias_da_pagina_ida_e_volta(prod):
+    from datetime import datetime as dt
+    quarta = dt(2030, 1, 2, 9, 0).timestamp()
+    for rec in ("none", "daily", "weekdays", "weekly", "monthly"):
+        r = prod.reminder_add(f"x {rec}", quarta, rec)
+        assert r["recurrence"] == rec, rec
+    from services import lembretes
+    with lembretes._conn() as c:
+        assert dict(c.execute("SELECT texto, dias FROM lembretes"))["x weekly"] == "2"
+
+
+def test_mensal_cai_no_mesmo_dia(prod):
+    from datetime import datetime as dt
+    from services import lembretes
+    q = dt(2030, 1, 31, 9, 0).timestamp()
+    assert dt.fromtimestamp(lembretes._proxima(q, "M", q)) == dt(2030, 2, 28, 9, 0)
+
+
+def test_lembretes_ditos_por_voz_aparecem_na_pagina(prod):
+    from services import lembretes
+    lembretes.criar("academia", time.time() + 3600, dias="01234")
+    (r,) = prod.reminder_list()
+    assert r["text"] == "academia" and r["recurrence"] == "weekdays"
+    assert prod.reminder_delete(r["id"]) and prod.reminder_list() == []
+
+
+def test_lembretes_antigos_da_v6_migram(prod):
+    prod.db.execute("INSERT INTO prod_reminders(text, due_at, recurrence, created_at) VALUES(?, ?, ?, ?)",
+                    ("antigo", time.time() + 600, "daily", time.time()))
+    prod._migrado = False
+    assert [r["text"] for r in prod.reminder_list()] == ["antigo"]
+    assert prod.db.rows("SELECT * FROM prod_reminders") == []
 
 
 def test_recorrencia_invalida(prod):
