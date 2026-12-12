@@ -94,7 +94,7 @@ de verificado.
 12. ✅ **Modo professor** com o Claude, quando a chave for colocada.
 
 ### Fase 5 — modelo próprio
-13. **Conjunto de treino** exportado do caderno: só registros aprovados e com
+13. ✅ **Conjunto de treino** exportado do caderno: só registros aprovados e com
     origem permitida.
 14. **Ajuste fino LoRA noturno** de um modelo aberto. O modelo novo só
     substitui o atual se passar na prova fixa (item 11).
