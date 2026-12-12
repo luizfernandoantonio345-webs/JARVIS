@@ -114,7 +114,8 @@ def _isolamento() -> dict:
 @router.get("/saude")
 def saude():
     itens = [{"nome": "Backend", "ok": True, "detalhe": "online"}]
-    for f in (_ollama, _gpu, _ouvido, _escuta, _voz, _spotify, _backup, _avisos, _isolamento):
+    from services.celular import item_de_saude as _celular
+    for f in (_ollama, _gpu, _ouvido, _escuta, _voz, _spotify, _backup, _avisos, _celular, _isolamento):
         try:
             r = f()
             itens += r if isinstance(r, list) else [r]

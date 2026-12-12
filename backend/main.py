@@ -500,6 +500,11 @@ async def _init_voice():
     if os.getenv('JARVIS_ESCUTA_LOCAL', '1') != '0' and os.getenv('JARVIS_NO_DESKTOP') != '1':
         asyncio.create_task(_init_escuta_local())
 
+    # celular fora do Tailscale ha dias: aviso por notificacao (vai pela Apple)
+    from services import celular as _celular
+    if _celular.ligado() and os.getenv('JARVIS_NO_DESKTOP') != '1':
+        asyncio.create_task(_celular.laco())
+
 
 _STOP_FALA = re.compile(r"^(para|pare|parar|chega|silencio|silêncio|cala a boca|cala|stop)\W*$", re.I)
 

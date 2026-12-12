@@ -78,7 +78,7 @@ de verificado.
 
 ### Fase 2 — arrumar a base
 5. ✅ **Um só sistema de lembretes** (hoje há o da v5 e o da v6).
-6. **Aviso quando o iPhone fica dias fora do Tailscale.**
+6. ✅ **Aviso quando o iPhone fica dias fora do Tailscale.**
 
 ### Fase 3 — rotina de estudos de verdade
 7. ✅ **Lembrete com resposta**: "feito" ou "adiar 10 min", com registro do que
