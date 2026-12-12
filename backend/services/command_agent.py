@@ -501,6 +501,11 @@ def entender(message: str, sessao: str = "default", usar_llm: bool = True) -> di
     t = f.t
     if not t:
         return None
+    # Revisao falada em andamento: toda fala e resposta (vem antes de tudo)
+    from services import revisao
+    r = revisao.entender(t, sessao)
+    if r:
+        return r
     # Programar (Python/Node) e construir site/app vem primeiro e aceita
     # pedido longo (descricao digitada)
     from services import construtor, programador
@@ -929,6 +934,9 @@ def executar(i: dict) -> str | dict | None:
                 "Ainda não sei o nome do senhor. Diga: meu nome é, e o seu nome.")
     if it == "cancelado":
         return "Tudo bem, senhor."
+    if it.startswith("revisao_"):
+        from services import revisao
+        return revisao.executar(i)
     if it == "rotina":
         return _x_rotina(i.get("tipo", "manha"))
     if it.startswith("lembrete_"):
