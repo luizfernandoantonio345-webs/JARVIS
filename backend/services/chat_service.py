@@ -150,6 +150,10 @@ def _pesquisa_web(message: str):
     """Gerador: emite os passos para a tela e devolve a Pesquisa (ou None)."""
     from services import internet
     pergunta = _raw_query(message)
+    if internet.tem_codigo(pergunta):
+        yield {"type": "step", "id": "web", "estado": "erro",
+               "texto": "Pergunta com código: não pesquiso na internet (o código fica no PC)"}
+        return None
     yield {"type": "step", "id": "web", "estado": "ativo",
            "texto": f"Pesquisando na internet: {internet.consulta_de(pergunta)}"}
     # a pesquisa roda numa thread; cada site que comeca a ser lido vira um

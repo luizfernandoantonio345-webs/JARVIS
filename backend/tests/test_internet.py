@@ -35,6 +35,30 @@ def test_nao_precisa_internet(pergunta):
     assert not internet.precisa_internet(pergunta)
 
 
+# ── privacidade: codigo nao vai para o buscador ─────────────────────────────
+
+_PERGUNTA_COM_CODIGO = ("qual a versão mais recente do requests hoje?\n\n"
+                        "Arquivo: app.py, linhas 1-2 (python)\n```python\nimport requests\nSEGREDO = 'x'\n```")
+
+
+def test_pergunta_com_codigo_nao_precisa_internet():
+    assert internet.precisa_internet("qual a versão mais recente do requests hoje?")
+    assert not internet.precisa_internet(_PERGUNTA_COM_CODIGO)
+    assert not internet.precisa_internet(_PERGUNTA_COM_CODIGO.replace("```", "~~~"))
+
+
+def test_codigo_nunca_chega_ao_buscador(monkeypatch):
+    def rede(*a, **k):
+        raise AssertionError("o código foi para a internet")
+    monkeypatch.setattr(internet, "_via_ddgs", rede)
+    monkeypatch.setattr(internet.httpx, "Client", rede)
+    monkeypatch.setattr(internet, "ler_pagina", rede)
+    assert internet.buscar(_PERGUNTA_COM_CODIGO) == []
+    p = internet.pesquisar(_PERGUNTA_COM_CODIGO)   # caminho da recusa "sem internet"
+    assert p.resultados == []
+    assert p.contexto == ""
+
+
 def test_reconhece_recusa():
     assert internet.recusou_internet(
         "Estou limitado por minhas configurações atuais e informações pré-programadas, senhor. "

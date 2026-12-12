@@ -105,9 +105,21 @@ _LOCAL = re.compile(r"\b(meu pc|meu computador|minha m[aá]quina|no meu|na minha
                     r"jantei|fui|estive|deixei|comprei|paguei))\b", re.I)
 
 
+# Bloco de codigo (a extensao do VSCode manda o trecho selecionado assim):
+# o codigo do Senhor nunca vai para o buscador, nem pela pergunta, nem pela
+# nova tentativa quando o modelo diz que nao tem internet, nem pela ferramenta.
+_CODIGO = re.compile(r"```|~~~")
+
+
+def tem_codigo(texto: str) -> bool:
+    return bool(_CODIGO.search(texto or ""))
+
+
 def precisa_internet(pergunta: str) -> bool:
     """A pergunta pede informação de fora (atual)? Barato: só expressões."""
     t = (pergunta or "").strip()
+    if tem_codigo(t):
+        return False
     if len(t) < 6 or len(t) > 600:
         return False
     if _PEDIDO.search(t) and not _LOCAL.search(t):
@@ -218,6 +230,9 @@ def _via_html(consulta: str, n: int) -> list[Resultado]:
 
 
 def buscar(consulta: str, n: int = 6, noticias: bool = False) -> list[Resultado]:
+    if tem_codigo(consulta):
+        log.info("[INTERNET] consulta com codigo: nao sai do PC")
+        return []
     consulta = (consulta or "").strip()[:300]
     if not consulta:
         return []
@@ -316,6 +331,8 @@ def pesquisar(pergunta: str, paginas: int = 3, por_pagina: int = 1800, ao_ler=No
     ao_ler(site) é chamado quando cada página começa a ser lida (para a tela).
     """
     consulta = consulta_de(pergunta)
+    if tem_codigo(pergunta):
+        return Pesquisa(consulta)
     noticias = bool(re.search(r"\bnot[ií]cias?\b|aconteceu|[uú]ltimas", pergunta or "", re.I))
     res = buscar(consulta, n=6, noticias=noticias)
     p = Pesquisa(consulta, res)
@@ -367,5 +384,5 @@ def instrucao(p: Pesquisa) -> str:
     )
 
 
-__all__ = ["Resultado", "Pesquisa", "Pagina", "precisa_internet", "recusou_internet", "consulta_de",
+__all__ = ["Resultado", "Pesquisa", "Pagina", "precisa_internet", "tem_codigo", "recusou_internet", "consulta_de",
            "buscar", "ler_pagina", "pesquisar", "instrucao", "endereco_publico"]

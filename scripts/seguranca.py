@@ -62,6 +62,10 @@ def _url_tailscale() -> str:
 
 def main() -> int:
     args = sys.argv[1:]
+    # "--help" ou opcao errada virava nome de dispositivo e ganhava um token
+    if args and args[0].startswith("-") and args[0] not in ("--listar", "--revogar"):
+        print(__doc__)
+        return 0 if args[0] in ("-h", "--help") else 2
     chave, criada = _garantir_chave()
     os.environ["JARVIS_SECRET_KEY"] = chave
 
