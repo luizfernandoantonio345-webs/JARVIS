@@ -42,6 +42,12 @@ def _conn() -> sqlite3.Connection:
     # dias da semana em que repete (0=segunda ... 6=domingo); '' = uma vez so
     if "dias" not in {r[1] for r in c.execute("PRAGMA table_info(lembretes)")}:
         c.execute("ALTER TABLE lembretes ADD COLUMN dias TEXT NOT NULL DEFAULT ''")
+    # o que o Senhor respondeu quando o lembrete tocou: feito | adiado | pulado
+    c.execute("""CREATE TABLE IF NOT EXISTS historico (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts REAL NOT NULL,
+        texto TEXT NOT NULL,
+        estado TEXT NOT NULL)""")
     return c
 
 
@@ -210,6 +216,9 @@ def _com_acento(texto: str, t: str, original: str | None) -> str:
 def entender(t: str, agora: datetime | None = None, original: str | None = None) -> dict | None:
     """t normalizado (minusculo, sem acento); original: a mesma frase com acento."""
     agora = agora or datetime.now()
+    r = resposta_ao_disparo(t) or pergunta_do_historico(t)
+    if r:
+        return r
     if re.search(r"\b(quais|quantos|lista|listar|mostra|tenho)\b.*\b(lembretes?|timers?|alarmes?)\b", t):
         return {"intent": "lembrete_listar"}
     pr = pergunta_da_rotina(t)
@@ -502,11 +511,140 @@ def mensagem_de_disparo(texto: str, quando: float, agora: float | None = None) -
     return f"Senhor, lembrete: {texto}."
 
 
+# ── Resposta ao lembrete que acabou de tocar ─────────────────────────────────
+# "feito" / "adia 15 minutos" / "hoje nao" ate meia hora depois do aviso.
+JANELA_RESPOSTA_S = 1800
+ADIAR_PADRAO_S = 600
+_disparado: dict = {}
+
+_FIM = r"(?:\s+(?:jarvis|senhor|obrigado|valeu))*"
+_FEITO = re.compile(r"(?:ja\s+)?(?:feito|fiz|ja fiz|fui|ja fui|terminei|conclui|concluido|pronto|to indo|estou indo|"
+                    r"indo|ja estou indo|ja to indo|ok feito|feito ja|cumprido)" + _FIM)
+_PULAR = re.compile(r"(?:hoje nao|hoje nao vai dar|nao vou(?: hoje)?|pula(?:r)?(?: hoje| essa| esse| esta)?|"
+                    r"cancela(?:r)? (?:so )?(?:hoje|essa|esse))" + _FIM)
+_ADIAR = re.compile(r"(?:adia|adiar|adie|soneca|me lembra (?:de novo|depois|mais tarde|daqui a pouco)|"
+                    r"lembra (?:de novo|depois|mais tarde)|depois|mais tarde|daqui a pouco)\b(.*)")
+
+
+def marcar_disparo(texto: str, agora: float | None = None) -> None:
+    if texto != "o tempo acabou":
+        _disparado.update(texto=texto, ts=agora or time.time())
+
+
+def _ativo_disparo() -> dict | None:
+    if _disparado and time.time() - _disparado["ts"] <= JANELA_RESPOSTA_S:
+        return _disparado
+    return None
+
+
+def resposta_ao_disparo(t: str) -> dict | None:
+    if not _ativo_disparo():
+        return None
+    t = re.sub(r"^(?:(?:ei|ok|oi)\s+)?jarvis\b\W*", "", t.strip()).strip(" .!,")
+    if _FEITO.fullmatch(t):
+        return {"intent": "lembrete_feito"}
+    if _PULAR.fullmatch(t):
+        return {"intent": "lembrete_pulado"}
+    m = _ADIAR.fullmatch(t)
+    if m:
+        resto = m.group(1)
+        n = re.search(rf"{_N}\s*(horas?|h|minutos?|min)\b", resto)
+        if re.search(r"\bmeia hora\b", resto):
+            seg = 1800
+        elif n:
+            seg = _valor(n.group(1)) * (3600 if n.group(2).startswith("h") else 60)
+        elif re.fullmatch(r"\s*(?:por favor|ai|pra mim)?\s*", resto):
+            seg = ADIAR_PADRAO_S
+        else:
+            return None        # "depois eu vejo isso": nao e adiar
+        return {"intent": "lembrete_adiar", "segundos": int(seg)}
+    return None
+
+
+def _registrar(texto: str, estado: str, agora: float | None = None) -> None:
+    with _conn() as c:
+        c.execute("INSERT INTO historico (ts, texto, estado) VALUES (?, ?, ?)", (agora or time.time(), texto, estado))
+
+
+def responder_disparo(intent: dict, agora: float | None = None) -> str:
+    d = _ativo_disparo()
+    if not d:
+        return "Não há lembrete recente para responder, senhor."
+    texto = d["texto"]
+    agora = agora or time.time()
+    if intent["intent"] == "lembrete_feito":
+        _registrar(texto, "feito", agora)
+        _disparado.clear()
+        n = _contar_semana("feito", "estud", agora) if "estud" in _norm_txt(texto) else 0
+        extra = f" É o {n}º estudo da semana." if n else ""
+        return f"Registrado, senhor: {texto}, feito.{extra}"
+    if intent["intent"] == "lembrete_pulado":
+        _registrar(texto, "pulado", agora)
+        _disparado.clear()
+        return f"Tudo bem, senhor. Anotei que hoje ficou sem {texto}."
+    seg = intent.get("segundos") or ADIAR_PADRAO_S
+    _registrar(texto, "adiado", agora)
+    _disparado.clear()
+    criar(texto, agora + seg)
+    minutos = round(seg / 60)
+    return f"Adiado, senhor. Lembro de novo em {minutos} minuto{'s' if minutos != 1 else ''}: {texto}."
+
+
+def _norm_txt(t: str) -> str:
+    import unicodedata
+    t = unicodedata.normalize("NFKD", (t or "").lower())
+    return "".join(ch for ch in t if not unicodedata.combining(ch))
+
+
+def _contar_semana(estado: str, contem: str, agora: float) -> int:
+    with _conn() as c:
+        rows = c.execute("SELECT texto FROM historico WHERE estado = ? AND ts >= ?", (estado, agora - 7 * 86400)).fetchall()
+    return sum(1 for (t,) in rows if contem in _norm_txt(t))
+
+
+_HISTORICO = re.compile(r"\b(?:o que (?:eu )?(?:estudei|fiz|cumpri)|quanto (?:eu )?estudei|quantas vezes (?:eu )?"
+                        r"(?:fui|estudei|treinei|fiz)|como foi (?:minha|a minha) (?:semana|rotina)|"
+                        r"meu (?:historico|desempenho|progresso))\b")
+
+
+def pergunta_do_historico(t: str) -> dict | None:
+    return {"intent": "lembrete_historico"} if _HISTORICO.search(t) else None
+
+
+def historico_da_semana(agora: float | None = None) -> str:
+    agora = agora or time.time()
+    with _conn() as c:
+        rows = c.execute("SELECT texto, estado FROM historico WHERE ts >= ? ORDER BY ts", (agora - 7 * 86400,)).fetchall()
+    if not rows:
+        return ("Ainda não há registro desta semana, senhor. Quando um lembrete tocar, responda "
+                "\"feito\", \"adia 10 minutos\" ou \"hoje não\" que eu anoto.")
+    feitos: dict[str, int] = {}
+    pulados: list[str] = []
+    estudos: list[str] = []
+    for texto, estado in rows:
+        if estado == "feito":
+            feitos[texto] = feitos.get(texto, 0) + 1
+            if "estud" in _norm_txt(texto) and ":" in texto:
+                estudos.append(texto.split(":", 1)[1].strip())
+        elif estado == "pulado":
+            pulados.append(texto)
+    partes = []
+    if estudos:
+        partes.append(f"Estudou {len(estudos)} vez{'es' if len(estudos) != 1 else ''}: " + "; ".join(estudos) + ".")
+    outros = [f"{t} {n} vez{'es' if n != 1 else ''}" for t, n in feitos.items() if "estud" not in _norm_txt(t)]
+    if outros:
+        partes.append("Cumpriu: " + "; ".join(outros) + ".")
+    if pulados:
+        partes.append("Ficou sem: " + "; ".join(sorted(set(pulados))) + ".")
+    return "Nos últimos 7 dias, senhor. " + " ".join(partes or ["Nada concluído ainda."])
+
+
 async def laco(falar) -> None:
     """Confere a cada 5 s; `falar(msg)` manda a interface falar."""
     while True:
         try:
             for _id, texto, quando in vencidos():
+                marcar_disparo(texto)
                 msg = mensagem_de_disparo(texto, quando)
                 log.info("[LEMBRETE] %s", msg)
                 _notificar("JARVIS — lembrete", msg)

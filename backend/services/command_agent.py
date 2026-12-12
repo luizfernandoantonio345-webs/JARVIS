@@ -939,6 +939,10 @@ def executar(i: dict) -> str | dict | None:
             return r
         if it == "lembrete_listar":
             return lembretes.listar()
+        if it in ("lembrete_feito", "lembrete_pulado", "lembrete_adiar"):
+            return lembretes.responder_disparo(i)
+        if it == "lembrete_historico":
+            return lembretes.historico_da_semana()
         if it == "lembrete_hoje":
             dia = i.get("dia")
             if dia == "semana":

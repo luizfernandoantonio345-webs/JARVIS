@@ -81,7 +81,7 @@ de verificado.
 6. **Aviso quando o iPhone fica dias fora do Tailscale.**
 
 ### Fase 3 — rotina de estudos de verdade
-7. **Lembrete com resposta**: "feito" ou "adiar 10 min", com registro do que
+7. ✅ **Lembrete com resposta**: "feito" ou "adiar 10 min", com registro do que
    foi estudado.
 8. **Revisão das 21h30 com perguntas** sobre o tema da manhã. Os erros voltam
    nas revisões seguintes.
