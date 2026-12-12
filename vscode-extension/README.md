@@ -5,7 +5,7 @@ Extensão local (não está na loja) que põe o chat do JARVIS na barra lateral 
 - **Chat na barra lateral**: ícone do JARVIS na barra de atividades. Usa a mesma rota da
   interface (`/chat/stream`), então memória, caderno, "boa resposta" / "isso está errado"
   e atalhos ensinados funcionam igual.
-- **Perguntar sobre a seleção**: selecione código e aperte `Ctrl+Alt+J` (ou botão direito ›
+- **Perguntar sobre a seleção**: selecione código e aperte `Ctrl+Alt+J` (no Mac, `Control+Option+J`) (ou botão direito ›
   *Perguntar ao JARVIS sobre a seleção*). Vai o arquivo, as linhas e o trecho.
 - **Barra de status**: mostra se o JARVIS está no ar e qual modelo está ativo; avisa quando cai.
 - `Ctrl+Alt+J` sem seleção abre o chat. Os botões no topo do painel começam uma conversa nova
@@ -40,7 +40,7 @@ IA na nuvem está configurada, e pergunta com bloco de código nunca vai para a 
 | Chave | Padrão | Para quê |
 | ----- | ------ | -------- |
 | `jarvis.url` | `http://localhost:8000` | Endereço do JARVIS |
-| `jarvis.token` | vazio | Só quando o JARVIS está em outra máquina (com `JARVIS_SECRET_KEY`) |
+| `jarvis.token` | vazio | Obsoleto (texto puro). Use **JARVIS: Conectar com o link de acesso**, que guarda no cofre |
 | `jarvis.maxCaracteresSelecao` | `6000` | Corta trechos grandes (o modelo de 7B se perde) |
 
 ## Testes

@@ -135,6 +135,17 @@ Nada de 3D no carregamento inicial. Com **todas as flags desligadas**, o navegad
 - `mypy` em todos os pacotes da v6 (51 arquivos): sem erros. `flake8 --max-line-length 120`: limpo.
 - No navegador (Chrome headless): cada página com todas as flags ligadas, sem erro de página; com todas desligadas, comportamento da v5.
 
+## VSCode, acesso de outra máquina e privacidade (branch `vscode-extensao`)
+
+| Commit | O quê |
+|---|---|
+| `8ec8034` | **Segurança:** nas rotas de conversa (`/chat`, `/chat/stream`, `/chat/process`), com token válido, o corpo não passa pela busca de padrões de ataque. Antes, qualquer trecho de código (crase, `SELECT ... FROM`, `rm -rf`, `../`, `<script>`) virava injeção CRITICAL e banía o aparelho do próprio dono. Sem token continua 401; limite, armadilhas, scanner e path traversal na URL valem igual; as demais rotas seguem com a busca. |
+| `3374b90` | **Extensão do VSCode** (`vscode-extension/`): chat na barra lateral pelo `/chat/stream`, `Ctrl+Alt+J` pergunta sobre a seleção, barra de status com o estado e o modelo. `empacotar.py` gera o `.vsix` sem npm; teste de integração roda dentro de um VSCode real contra o JARVIS. |
+| `8444ad6` | **Privacidade:** texto com bloco de código nunca vai para o buscador (travado em `precisa_internet`, `pesquisar`, `buscar` e no passo da tela). `seguranca.py --help` mostra a ajuda em vez de criar um token chamado `--help`. |
+| `24b3308` | Extensão 0.3.0: **JARVIS: Conectar com o link de acesso** aceita o link do `seguranca.py`; endereço nas configurações, token no cofre de senhas do sistema (Keychain no Mac). |
+
+Testes: `backend/tests` inteiro passando (~1800), 302 de segurança (5 novos), 36 de internet (2 novos), 6 da extensão em Node e o teste de integração no VSCode (local e pelo Tailscale com token).
+
 ## Problemas conhecidos (não introduzidos pela v6)
 
 - `GET /security/guardian` responde 500 quando `JARVIS_SECRET_KEY` não está definida (o Guardian só é iniciado com ela). Arquivo da v5 não tocado.

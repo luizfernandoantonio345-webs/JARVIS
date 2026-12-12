@@ -93,6 +93,33 @@ With `JARVIS_SECRET_KEY` set, every device except the PC itself (127.0.0.1) need
 The access link is written to `~/.config/jarvis/tokens/<device>.txt`; open it once on the device
 and the token stays in the browser. `scripts/seguranca.py --listar` / `--revogar <device>` manage tokens.
 
+### VS Code extension
+
+A small local extension (not on the Marketplace) puts JARVIS in the VS Code sidebar:
+chat panel (same `/chat/stream` as the web UI, so memory, notebook and taught shortcuts work),
+**Ctrl+Alt+J** on a selection to ask about that code (Control+Option+J on macOS), and a status bar
+item showing whether JARVIS is up and which model is active.
+
+```bash
+python3 vscode-extension/empacotar.py                        # builds the .vsix (no npm needed)
+code --install-extension vscode-extension/jarvis-vscode-*.vsix
+```
+
+**From another machine** (e.g. a Mac on the same Tailscale account): issue a token with
+`scripts/seguranca.py <device>`, install the `.vsix` there and run
+**JARVIS: Conectar com o link de acesso**, pasting the link from `~/.config/jarvis/tokens/<device>.txt`.
+The address goes to settings and the token to the OS keychain, never to `settings.json`.
+Details: [vscode-extension/README.md](vscode-extension/README.md).
+
+### Privacy
+
+- Everything runs on the local model; no cloud LLM key is set by default.
+- Remote access is tailnet-only (`tailscale serve`, no Funnel) and needs a per-device token.
+- A message containing a code block (` ``` ` or `~~~`) is **never** sent to the web search
+  (DuckDuckGo), neither by the "current data" heuristic, nor by the retry when the model says it has
+  no internet, nor by the agents' web tool.
+- Revoke a lost device with `scripts/seguranca.py --revogar <device>`.
+
 ### Sandbox for generated code
 
 ```bash
@@ -294,6 +321,9 @@ JARVIS includes a production-grade security layer:
 - **Progressive auto-ban**: 5min → 1h → 24h → permanent
 - **Token TTL and revocation**: HMAC-SHA256 signed tokens with expiry
 - **IP allowlist** and **lockdown mode**
+- **Chat routes** (`/chat`, `/chat/stream`, `/chat/process`): with a valid token the body is not
+  pattern-scanned (asking about code with backticks, SQL or `rm -rf` used to auto-ban the owner's device);
+  without a token it is still 401, and rate limit, honeypots, scanner UA and URL traversal still apply
 - **Honeypot endpoints**: 20 trap paths
 - **Alert deduplication**: prevents spam
 - **Full audit log** with rotation

@@ -58,11 +58,22 @@ Estado em 2026-12-10, branch `features-v6` (`2d977b0`). Legenda da coluna **Como
 | 39 | Escuta espera a frase terminar (pausa 1,1 s + continuação após conectivo) | auto + **você** | ✅ simulado; ⬜ microfone real |
 | 40 | qwen3:8b sem modo "pensando", contexto único de 4096 (sem recarregar) | auto | ✅ |
 
+## 4. VSCode e acesso de outra máquina
+
+| # | O que | Como | Resultado |
+|---|---|---|---|
+| 41 | Extensão ativa, painel carrega (CSP), pergunta abre o painel e a resposta aparece | auto (VSCode real) | ✅ `vscode-extension/test/vscode` |
+| 42 | Pela rede Tailscale: sem token 401; com token, pergunta cheia de código responde e não bane | auto + curl | ✅ `test_security_guardian.py` |
+| 43 | Pergunta com bloco de código não pesquisa na internet; a mesma sem código pesquisa | auto + ao vivo | ✅ `test_internet.py` |
+| 44 | "Conectar com o link de acesso" grava endereço e token (Keychain no Mac) | **você** | ⬜ caixa de entrada não automatizável |
+| 45 | Mac na mesma conta Tailscale usando a extensão | **você** | ⬜ |
+
 ## Como repetir
 
 ```bash
 # testes
 pytest backend/tests
+node --test vscode-extension/test/api.test.js
 
 # v5 pura: deixe todas as FEATURE_* vazias/false no .env e suba como sempre
 # v6 completa:
