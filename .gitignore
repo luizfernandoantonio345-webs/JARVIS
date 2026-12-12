@@ -23,8 +23,9 @@ generate_token.bat
 # Testes E2E raiz (legado) — apenas o diretório raiz, não backend/tests/
 /tests/
 
-# VSCode extension (em desenvolvimento separado)
-vscode-extension/
+# Extensão do VSCode: só o pacote gerado fica fora
+vscode-extension/*.vsix
+vscode-extension/node_modules/
 
 # Python
 __pycache__/

@@ -1,0 +1,92 @@
+/* Usa as cores do tema do VSCode (claro, escuro e alto contraste). */
+html, body { height: 100%; }
+body {
+  margin: 0;
+  padding: 0 8px;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground);
+  background: var(--vscode-sideBar-background);
+}
+#mensagens { flex: 1; overflow-y: auto; padding: 8px 0; }
+.vazio { opacity: .85; line-height: 1.5; }
+.vazio kbd {
+  font-family: var(--vscode-editor-font-family);
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  border-radius: 3px; padding: 0 4px;
+}
+.msg {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.msg.usuario {
+  white-space: pre-wrap;
+  margin-left: 16px;
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  max-height: 14em;
+  overflow-y: auto;
+}
+.msg.jarvis { border-left: 2px solid var(--vscode-focusBorder); padding-left: 10px; }
+.msg.erro { border-left-color: var(--vscode-errorForeground); }
+.msg p { margin: 0 0 6px; }
+.msg p:last-child { margin-bottom: 0; }
+.msg .titulo { font-weight: 600; }
+.msg ul, .msg ol { margin: 0 0 6px; padding-left: 20px; }
+.msg code {
+  font-family: var(--vscode-editor-font-family);
+  font-size: .95em;
+  background: var(--vscode-textCodeBlock-background);
+  padding: 0 3px; border-radius: 3px;
+}
+.msg pre {
+  margin: 6px 0;
+  padding: 8px;
+  overflow-x: auto;
+  background: var(--vscode-textCodeBlock-background);
+  border-radius: 4px;
+}
+.msg pre code { background: none; padding: 0; white-space: pre; }
+.msg a { color: var(--vscode-textLink-foreground); }
+.digitando { opacity: .6; }
+#passo {
+  font-size: .9em;
+  opacity: .75;
+  padding: 2px 0 4px;
+  font-style: italic;
+}
+form { padding: 6px 0 10px; border-top: 1px solid var(--vscode-panel-border); }
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 3px;
+  padding: 6px;
+}
+textarea:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.acoes { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+button {
+  font-family: inherit;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+button:hover { background: var(--vscode-button-hoverBackground); }
+button:disabled { opacity: .5; cursor: default; }
+button.secundario {
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+}

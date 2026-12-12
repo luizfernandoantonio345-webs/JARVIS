@@ -1,0 +1,128 @@
+{
+  "name": "jarvis-vscode",
+  "displayName": "J.A.R.V.I.S.",
+  "description": "Chat com o JARVIS local na barra lateral do VSCode e perguntas sobre o código selecionado.",
+  "version": "0.2.0",
+  "publisher": "luiz",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/luizfernandoantonio345-webs/JARVIS.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "jarvis",
+          "title": "JARVIS",
+          "icon": "media/jarvis.svg"
+        }
+      ]
+    },
+    "views": {
+      "jarvis": [
+        {
+          "type": "webview",
+          "id": "jarvis.chat",
+          "name": "Chat"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "jarvis.perguntarSelecao",
+        "title": "Perguntar ao JARVIS sobre a seleção",
+        "category": "JARVIS"
+      },
+      {
+        "command": "jarvis.novaConversa",
+        "title": "Nova conversa",
+        "category": "JARVIS",
+        "icon": "$(add)"
+      },
+      {
+        "command": "jarvis.abrirInterface",
+        "title": "Abrir a interface completa",
+        "category": "JARVIS",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "jarvis.definirToken",
+        "title": "Definir token de acesso",
+        "category": "JARVIS"
+      },
+      {
+        "command": "jarvis.focar",
+        "title": "Abrir o chat",
+        "category": "JARVIS"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "jarvis.perguntarSelecao",
+          "when": "editorHasSelection",
+          "group": "navigation@100"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "jarvis.novaConversa",
+          "when": "view == jarvis.chat",
+          "group": "navigation@1"
+        },
+        {
+          "command": "jarvis.abrirInterface",
+          "when": "view == jarvis.chat",
+          "group": "navigation@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "jarvis.perguntarSelecao",
+          "when": "editorHasSelection"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "jarvis.perguntarSelecao",
+        "key": "ctrl+alt+j",
+        "when": "editorHasSelection"
+      },
+      {
+        "command": "jarvis.focar",
+        "key": "ctrl+alt+j",
+        "when": "!editorHasSelection"
+      }
+    ],
+    "configuration": {
+      "title": "JARVIS",
+      "properties": {
+        "jarvis.url": {
+          "type": "string",
+          "default": "http://localhost:8000",
+          "description": "Endereço do JARVIS. No próprio PC não precisa de token."
+        },
+        "jarvis.token": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Obsoleto: fica em texto puro no settings.json. Prefira o comando **JARVIS: Definir token de acesso**, que guarda no cofre de senhas.",
+          "deprecationMessage": "Use o comando \"JARVIS: Definir token de acesso\"."
+        },
+        "jarvis.maxCaracteresSelecao": {
+          "type": "number",
+          "default": 6000,
+          "description": "Tamanho máximo do trecho enviado. O modelo local de 7B perde o fio com trechos grandes."
+        }
+      }
+    }
+  }
+}
