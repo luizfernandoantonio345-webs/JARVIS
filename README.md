@@ -35,7 +35,7 @@ JARVIS is a fully local AI assistant inspired by Iron Man's J.A.R.V.I.S. It runs
 
 **Highlights:**
 - Real-time chat via WebSocket with streaming tokens
-- 8 specialized AI agents (Dev, Architect, Debugger, Reviewer, Security, Planner, Executor, System)
+- 12 specialized AI agents (Master Orchestrator, Dev, Architect, Debugger, Reviewer, Security, Planner, Executor, System, Project Manager, Critic, Memory)
 - Voice input (STT via faster-whisper) and output (TTS via edge-tts)
 - Wake word detection ("Hey JARVIS")
 - Semantic memory with RAG (ChromaDB + sentence-transformers)
@@ -157,7 +157,7 @@ JARVIS/
 ├── backend/                  # FastAPI application
 │   ├── main.py               # Entry point, WebSocket, lifecycle
 │   ├── config.py             # Centralized config via Pydantic
-│   ├── agents/               # 8 specialized AI agents
+│   ├── agents/               # 12 specialized AI agents
 │   │   ├── base_agent.py
 │   │   ├── dev_agent.py
 │   │   ├── architect_agent.py
@@ -165,7 +165,12 @@ JARVIS/
 │   │   ├── reviewer_agent.py
 │   │   ├── security_agent.py
 │   │   ├── planner_agent.py
-│   │   └── executor_agent.py
+│   │   ├── executor_agent.py
+│   │   ├── system_agent.py
+│   │   ├── project_manager_agent.py
+│   │   ├── critic_agent.py
+│   │   ├── memory_agent.py
+│   │   └── master_orchestrator.py
 │   ├── routes/               # 11 HTTP routers
 │   │   ├── chat.py           # POST /chat, GET /chat/stream
 │   │   ├── agents.py         # GET /agents/, POST /agents/{role}/run
@@ -325,6 +330,10 @@ JARVIS routes messages automatically to the most appropriate agent:
 | `planner` | Multi-step planning | "planejar", "plan", "steps" |
 | `executor` | Shell command execution | "execute", "run", "executar" |
 | `system` | CPU/RAM/disk monitoring | "sistema", "system", "monitor" |
+| `project_manager` | Tracks project state and suggests the next action | automatic (session context) |
+| `critic` | Scores each step's output and approves or requests a fix | automatic (after each step) |
+| `memory` | Single writer for memory reads/writes, with audit log | automatic (internal) |
+| `master orchestrator` | Routes each message to the right agent | automatic (every message) |
 
 ---
 
