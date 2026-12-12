@@ -63,4 +63,8 @@ def texto() -> str:
         linhas.append("• Melhorias já feitas: " + "; ".join(feitos[-4:]) + ".")
     if fazer:
         linhas.append("• Próximas melhorias planejadas com o Senhor: " + "; ".join(fazer[:5]) + ".")
+    else:
+        linhas.append("• O que ainda melhora: o modelo local (qwen2.5) erra fatos às vezes; cada correção do "
+                      "Senhor vira conhecimento no caderno, e o modelo próprio só passa a responder quando "
+                      "for melhor que o atual na prova fixa.")
     return "\n".join(linhas)

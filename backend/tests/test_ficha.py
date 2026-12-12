@@ -52,3 +52,9 @@ def test_ficha_so_quando_a_pergunta_e_sobre_ele(pergunta, vai):
     msgs = C._compress_for_local([{"role": "system", "content": "x" * 900}, {"role": "user", "content": pergunta}])
     assert ("FICHA REAL" in msgs[0]["content"]) is vai
     assert "Não tenho esse registro" in msgs[0]["content"]
+
+
+def test_rota_concluida_diz_o_que_ainda_melhora(monkeypatch):
+    monkeypatch.setattr(ficha, "rota", lambda: (["Caderno de experiências"], []))
+    t = ficha.texto()
+    assert "O que ainda melhora" in t and "caderno" in t and "Próximas melhorias" not in t
