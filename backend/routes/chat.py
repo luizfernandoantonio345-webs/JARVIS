@@ -283,7 +283,7 @@ _CAMINHO_TURBO = {"instant": ("comando", "regra"), "v6": ("v6", "regra"),
                   "conhecimento": ("conhecimento", "conhecimento")}
 
 
-def _com_caderno(eventos, request, registrar, t0):
+def _com_caderno(eventos, request, registrar, t0, pergunta):
     """Repassa os eventos e, no fim, anota a conversa no caderno (services/caderno.py)."""
     from services import caderno
     if not caderno.ligado():
@@ -318,7 +318,7 @@ def _com_caderno(eventos, request, registrar, t0):
     origem = llm_service.ultima_origem() or origem
     ms = int(time.monotonic() * 1000 - t0)
     # depois do ultimo evento: a tela ja recebeu tudo, o insert nao atrasa a resposta
-    caderno.registrar(request.session_id, request.message, "".join(partes),
+    caderno.registrar(request.session_id, pergunta, "".join(partes),
                       caminho or "modelo", origem, ms)
 
 
@@ -348,8 +348,10 @@ def chat_stream(request: ChatRequest):
             yield f"data: {json.dumps({'type': 'done', 'action': 'turbo', 'tier': 'instant'})}\n\n"
             return
         # "isso esta errado" / "boa resposta": marca a resposta anterior no caderno
-        from services import caderno
-        nota = caderno.retorno(request.message, request.session_id)
+        from services import caderno, habilidades
+        nota = habilidades.comando(request.message)   # "quando eu disser X, faça Y"
+        if not nota:
+            nota = caderno.retorno(request.message, request.session_id)
         if not nota:
             from services import conhecimento
             nota = conhecimento.correcao(request.message, request.session_id)  # "o certo é ..."
@@ -358,6 +360,12 @@ def chat_stream(request: ChatRequest):
             yield f"data: {json.dumps({'type': 'done', 'action': 'turbo', 'tier': 'instant'})}\n\n"
             return
         registrar[0] = True
+        # atalho aprendido: a frase vira o alvo e segue o caminho normal
+        alvo = habilidades.traduzir(request.message)
+        if alvo:
+            nonlocal enriched_message
+            request.message = alvo
+            enriched_message = _with_memory_context(alvo)
         # v6: comando de frase exata (paginas, timers, globo...). Antes dos
         # comandos de PC, que leriam "abrir o globo" como abrir um aplicativo.
         # None (flags desligadas ou frase que nao e da v6) segue igual.
@@ -420,7 +428,7 @@ def chat_stream(request: ChatRequest):
             yield f"data: {json.dumps({'type': 'error', 'detail': str(exc)})}\n\n"
 
     return StreamingResponse(
-        _com_caderno(_generate(), request, registrar, t0),
+        _com_caderno(_generate(), request, registrar, t0, request.message),
         media_type="text/event-stream",
         headers={
             "Cache-Control":               "no-cache",

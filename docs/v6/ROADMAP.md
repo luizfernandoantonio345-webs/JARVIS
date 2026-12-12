@@ -17,7 +17,7 @@ rodando no PC.
 |---|---|---|---|
 | **A. Caderno** | toda conversa: pergunta, caminho, resposta, origem e resultado | ninguém; é a matéria-prima das outras camadas | pronto |
 | **B. Conhecimento** | respostas e fatos aprovados, buscáveis pelo sentido | o próprio JARVIS, sem modelo, quando a pergunta já foi respondida bem | pronto |
-| **C. Habilidades** | frases que caíram no modelo, mas eram comandos, viram regras | o próprio JARVIS, em milissegundos | a fazer |
+| **C. Habilidades** | frases que caíram no modelo, mas eram comandos, viram regras | o próprio JARVIS, em milissegundos | pronto |
 | **D. Modelo próprio** | ajuste fino (LoRA) periódico de um modelo aberto com as conversas aprovadas | um modelo que é dele, local, sem internet | a fazer |
 
 Cada pergunta respondida pelas camadas B e C é uma pergunta a menos que
@@ -89,7 +89,7 @@ de verificado.
 ### Fase 4 — crescer sozinho
 9. ✅ **Conhecimento** (camada B): respostas aprovadas viram respostas locais,
    sem modelo.
-10. **Habilidades** (camada C): falhas repetidas do caderno viram regras novas
+10. ✅ **Habilidades** (camada C): falhas repetidas do caderno viram regras novas
     de comando, propostas para você aprovar.
 11. ✅ **Prova fixa** de perguntas (rotina, comandos, conversa, código) para medir
     cada mudança, inclusive troca de modelo.
