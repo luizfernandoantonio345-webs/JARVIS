@@ -177,7 +177,7 @@ class TestPayloadScan:
     def test_sqli_in_body_blocked(self, guardian):
         tok = guardian.auth.generate_token("scan_device")
         ok, status, _ = guardian.check_request(
-            "100.2.1.1", "/chat", "POST",
+            "100.2.1.1", "/tasks/run", "POST",
             body="SELECT * FROM users WHERE 1=1", token=tok
         )
         assert ok is False
@@ -185,8 +185,35 @@ class TestPayloadScan:
     def test_xss_in_body_blocked(self, guardian):
         tok = guardian.auth.generate_token("scan_device2")
         ok, _, _ = guardian.check_request(
-            "100.2.1.2", "/chat", "POST",
+            "100.2.1.2", "/agents/executor/run", "POST",
             body="<script>alert(1)</script>", token=tok
+        )
+        assert ok is False
+
+    @pytest.mark.parametrize("rota", ["/chat", "/chat/stream", "/chat/process"])
+    def test_codigo_na_conversa_com_token_passa(self, guardian, rota):
+        # pergunta sobre codigo (extensao do VSCode): crase, SQL, shell, ../
+        tok = guardian.auth.generate_token("dev_vscode")
+        corpo = ('{"message": "Explique\\n```python\\ncur.execute(\\"SELECT * FROM users '
+                 'WHERE id = %s\\")\\nos.system(\\"rm -rf ../build\\")\\n```"}')
+        ip = f"100.2.2.{len(rota)}"
+        ok, status, _ = guardian.check_request(ip, rota, "POST", body=corpo, token=tok)
+        assert ok is True
+        assert status == 200
+        assert not guardian.auth.is_ip_blocked(ip)[0]
+
+    def test_codigo_na_conversa_sem_token_continua_401(self, guardian):
+        ok, status, _ = guardian.check_request(
+            "100.2.3.1", "/chat/stream", "POST",
+            body="SELECT * FROM users WHERE 1=1", token=""
+        )
+        assert ok is False
+        assert status == 401
+
+    def test_conversa_nao_libera_path_traversal_na_url(self, guardian):
+        tok = guardian.auth.generate_token("dev_vscode2")
+        ok, _, _ = guardian.check_request(
+            "100.2.3.2", "/chat/../../etc/passwd", "POST", body="{}", token=tok
         )
         assert ok is False
 

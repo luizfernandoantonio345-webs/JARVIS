@@ -26,6 +26,13 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("jarvis.security.guardian")
 
+# Rotas de conversa: o texto vai para o modelo, nao para shell nem SQL. Com
+# token valido o corpo nao passa pela busca de padroes de ataque, que lia
+# qualquer trecho de codigo (crase, SELECT ... FROM, ../, <script>) como
+# injecao e banía o aparelho do proprio dono. Sem token continua 401, e
+# limite de requisicoes, armadilhas e scanner valem igual.
+_ROTAS_CONVERSA = frozenset({"/chat", "/chat/", "/chat/stream", "/chat/process"})
+
 
 class JarvisGuardian:
     """
@@ -157,9 +164,10 @@ class JarvisGuardian:
 
         # 3. Validar token
         token_ok, device_name = self.auth.validate_token(token, ip)
+        corpo = "" if token_ok and path in _ROTAS_CONVERSA else body
         ok, event = self.detector.inspect_request(
             ip=ip, path=path, method=method,
-            body=body, user_agent=user_agent, auth_ok=token_ok
+            body=corpo, user_agent=user_agent, auth_ok=token_ok
         )
 
         if not token_ok:
