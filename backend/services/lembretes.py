@@ -508,6 +508,8 @@ def mensagem_de_disparo(texto: str, quando: float, agora: float | None = None) -
         return "Senhor, o tempo do timer acabou."
     if atraso > 300:
         return f"Senhor, lembrete atrasado (era {_falar_quando(quando, quando - 1).split('às ')[-1]}): {texto}."
+    if "revis" in _norm_txt(texto):
+        return f"Senhor, lembrete: {texto}. Quando quiser, diga: começar revisão."
     return f"Senhor, lembrete: {texto}."
 
 

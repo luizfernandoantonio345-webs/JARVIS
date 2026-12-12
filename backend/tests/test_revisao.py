@@ -95,3 +95,8 @@ def test_conversa_normal_nao_abre_revisao():
     for frase in ("o que é revisão de código", "revisei o texto ontem", "toca uma música"):
         r = ca.entender(frase, "s", usar_llm=False)
         assert not (r and r["intent"].startswith("revisao_")), frase
+
+
+def test_lembrete_de_revisao_convida():
+    assert "começar revisão" in lb.mensagem_de_disparo("revisão de memória do estudo da manhã", time.time())
+    assert "começar revisão" not in lb.mensagem_de_disparo("academia", time.time())
