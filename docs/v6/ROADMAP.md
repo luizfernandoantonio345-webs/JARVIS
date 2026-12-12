@@ -15,8 +15,8 @@ rodando no PC.
 
 | Camada | O que guarda | Quem responde | Status |
 |---|---|---|---|
-| **A. Caderno** | toda conversa: pergunta, caminho, resposta, origem e resultado | ninguém; é a matéria-prima das outras camadas | em construção |
-| **B. Conhecimento** | respostas e fatos aprovados, buscáveis pelo sentido | o próprio JARVIS, sem modelo, quando a pergunta já foi respondida bem | a fazer |
+| **A. Caderno** | toda conversa: pergunta, caminho, resposta, origem e resultado | ninguém; é a matéria-prima das outras camadas | pronto |
+| **B. Conhecimento** | respostas e fatos aprovados, buscáveis pelo sentido | o próprio JARVIS, sem modelo, quando a pergunta já foi respondida bem | pronto |
 | **C. Habilidades** | frases que caíram no modelo, mas eram comandos, viram regras | o próprio JARVIS, em milissegundos | a fazer |
 | **D. Modelo próprio** | ajuste fino (LoRA) periódico de um modelo aberto com as conversas aprovadas | um modelo que é dele, local, sem internet | a fazer |
 
@@ -70,7 +70,7 @@ de verificado.
    - você repete a pergunta logo em seguida.
 
    Você também pode marcar por voz: "isso está errado" ou "boa resposta".
-2. **Responder com dados ou dizer "não sei"**: perguntas sobre a rotina, a
+2. ✅ **Responder com dados ou dizer "não sei"**: perguntas sobre a rotina, a
    memória e o próprio sistema dele respondidas com dados reais. Ele ganha uma
    descrição verdadeira do que sabe fazer.
 3. ✅ **Não ouvir a própria voz**: o que é ouvido por cima da fala dele é descartado, menos "JARVIS, para".
@@ -87,7 +87,7 @@ de verificado.
    nas revisões seguintes.
 
 ### Fase 4 — crescer sozinho
-9. **Conhecimento** (camada B): respostas aprovadas viram respostas locais,
+9. ✅ **Conhecimento** (camada B): respostas aprovadas viram respostas locais,
    sem modelo.
 10. **Habilidades** (camada C): falhas repetidas do caderno viram regras novas
     de comando, propostas para você aprovar.

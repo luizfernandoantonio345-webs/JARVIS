@@ -102,6 +102,13 @@ def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
 
     seeded = _seed_history(session_id)
     messages: list[dict] = [{"role": "system", "content": system}]
+    try:
+        from services import conhecimento
+        dica = conhecimento.dica(user_query) if conhecimento.ligado() else ""
+    except Exception:
+        dica = ""
+    if dica:
+        messages.append({"role": "system", "content": dica})
     if seeded:
         messages.extend(seeded[-4:])  # reduced from 8 to 4 for local model efficiency
     messages.append({"role": "user", "content": user_query})

@@ -6,7 +6,7 @@
    "cat": "comando",
    "pergunta": "que horas são",
    "deve": [
-    "\\b\\d{1,2}h"
+    "\\b\\d{1,2} ?h"
    ],
    "caminho": "comando"
   },

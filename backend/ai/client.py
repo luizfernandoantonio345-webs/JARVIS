@@ -88,7 +88,7 @@ LLM_KEEP_ALIVE = int(_ka) if _ka.lstrip("-").isdigit() else _ka
 _LOCAL_PROMPT_THRESHOLD = 400  # chars; replace any system message longer than this
 # Mensagens de sistema que NUNCA sao trocadas pela persona compacta: os
 # resultados da internet (services.internet.instrucao) sao longos de proposito.
-_KEEP_SYSTEM_PREFIXES = ("RESULTADOS DA INTERNET",)
+_KEEP_SYSTEM_PREFIXES = ("RESULTADOS DA INTERNET", "CONHECIMENTO CONFIRMADO")
 # Contexto fixo: com os resultados da internet o prompt passa de 1500 tokens e
 # o antigo limite cortava o comeco. Fixo (e nao dinamico) porque o Ollama
 # recarrega o modelo a cada mudanca de num_ctx (~5 s medidos com o qwen3:8b).

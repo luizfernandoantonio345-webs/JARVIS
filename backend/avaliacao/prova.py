@@ -25,7 +25,7 @@ import httpx
 
 AQUI = Path(__file__).resolve().parent
 PASTA = AQUI.parent / "data" / "provas"
-_TIER = {"instant": "comando", "v6": "v6"}
+_TIER = {"instant": "comando", "v6": "v6", "conhecimento": "conhecimento"}
 
 
 def normalizar(texto: str) -> str:

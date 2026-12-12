@@ -178,8 +178,8 @@ def retorno(texto: str, sessao: str = "") -> str | None:
             c = _conn()
             try:
                 ant = c.execute(
-                    "SELECT id, ts FROM experiencias WHERE sessao = ? ORDER BY id DESC LIMIT 1",
-                    (sessao or "",)).fetchone()
+                    "SELECT id, ts, pergunta, resposta, caminho, origem FROM experiencias WHERE sessao = ? "
+                    "ORDER BY id DESC LIMIT 1", (sessao or "",)).fetchone()
                 if not ant or time.time() - ant[1] > JANELA_FEEDBACK_S:
                     return None
                 c.execute("UPDATE experiencias SET resultado = ? WHERE id = ?", (marca, ant[0]))
@@ -190,9 +190,23 @@ def retorno(texto: str, sessao: str = "") -> str | None:
         log.warning("[CADERNO] retorno nao gravado: %s", e)
         return None
     from config import get_config
+    from services import conhecimento
     titulo = get_config().user_title
+    _, _, pergunta, resposta, caminho, origem = ant
     if marca == "errado":
+        if conhecimento.ligado():
+            if caminho == "conhecimento":
+                conhecimento.desativar(pergunta)
+            conhecimento.esperar_correcao(sessao, pergunta)
+            return (f"Anotado, {titulo}. Se quiser me ensinar, diga \"o certo é\" "
+                    "e a resposta, que eu guardo.")
         return f"Anotado, {titulo}. Essa resposta fica marcada como errada para eu corrigir."
+    # so resposta que nao envelhece vira conhecimento (nada de hora, rotina, internet)
+    if caminho == "modelo" and conhecimento.ligado():
+        try:
+            conhecimento.aprender(pergunta, resposta, "aprovado:" + (origem or "?"))
+        except Exception as e:
+            log.warning("[CADERNO] conhecimento nao gravado: %s", e)
     return f"Obrigado, {titulo}. Vou guardar essa como uma boa resposta."
 
 

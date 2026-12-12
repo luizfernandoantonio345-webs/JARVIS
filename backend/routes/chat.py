@@ -279,7 +279,8 @@ def _comando_v6(texto: str) -> str | None:
         return None
 
 
-_CAMINHO_TURBO = {"instant": ("comando", "regra"), "v6": ("v6", "regra")}
+_CAMINHO_TURBO = {"instant": ("comando", "regra"), "v6": ("v6", "regra"),
+                  "conhecimento": ("conhecimento", "conhecimento")}
 
 
 def _com_caderno(eventos, request, registrar, t0):
@@ -349,6 +350,9 @@ def chat_stream(request: ChatRequest):
         # "isso esta errado" / "boa resposta": marca a resposta anterior no caderno
         from services import caderno
         nota = caderno.retorno(request.message, request.session_id)
+        if not nota:
+            from services import conhecimento
+            nota = conhecimento.correcao(request.message, request.session_id)  # "o certo é ..."
         if nota:
             yield f"data: {json.dumps({'type': 'turbo', 'tier': 'instant', 'response': nota})}\n\n"
             yield f"data: {json.dumps({'type': 'done', 'action': 'turbo', 'tier': 'instant'})}\n\n"
@@ -377,6 +381,14 @@ def chat_stream(request: ChatRequest):
             yield f"data: {json.dumps(ev)}\n\n"
             yield f"data: {json.dumps({'type': 'done', 'action': 'turbo', 'tier': 'instant'})}\n\n"
             return
+        # conhecimento proprio: resposta aprovada/corrigida pelo Senhor, sem modelo
+        from services import conhecimento
+        if conhecimento.ligado():
+            saber = conhecimento.responder(request.message)
+            if saber:
+                yield f"data: {json.dumps({'type': 'turbo', 'tier': 'conhecimento', 'response': saber})}\n\n"
+                yield f"data: {json.dumps({'type': 'done', 'action': 'turbo', 'tier': 'conhecimento'})}\n\n"
+                return
         try:
             classifier = get_intent_classifier()
             tier = classifier.classify(enriched_message)
@@ -428,7 +440,9 @@ def caderno_resumo(dias: float = Query(7, ge=0.01, le=3650), falhas: int = Query
     from services import caderno
     if not caderno.ligado():
         return {"ligado": False}
-    return {"ligado": True, **caderno.resumo(dias, falhas)}
+    from services import conhecimento
+    saber = conhecimento.resumo() if conhecimento.ligado() else {"ligado": False}
+    return {"ligado": True, **caderno.resumo(dias, falhas), "conhecimento": saber}
 
 
 @router.get("/model-info")
