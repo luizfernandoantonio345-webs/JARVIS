@@ -18,7 +18,7 @@ rodando no PC.
 | **A. Caderno** | toda conversa: pergunta, caminho, resposta, origem e resultado | ninguém; é a matéria-prima das outras camadas | pronto |
 | **B. Conhecimento** | respostas e fatos aprovados, buscáveis pelo sentido | o próprio JARVIS, sem modelo, quando a pergunta já foi respondida bem | pronto |
 | **C. Habilidades** | frases que caíram no modelo, mas eram comandos, viram regras | o próprio JARVIS, em milissegundos | pronto |
-| **D. Modelo próprio** | ajuste fino (LoRA) periódico de um modelo aberto com as conversas aprovadas | um modelo que é dele, local, sem internet | a fazer |
+| **D. Modelo próprio** | ajuste fino (LoRA) periódico de um modelo aberto com as conversas aprovadas | um modelo que é dele, local, sem internet | pronto (desligado nas respostas até superar o modelo atual) |
 
 Cada pergunta respondida pelas camadas B e C é uma pergunta a menos que
 depende de modelo. A camada D faz do modelo que sobra um modelo dele.
@@ -96,5 +96,5 @@ de verificado.
 ### Fase 5 — modelo próprio
 13. ✅ **Conjunto de treino** exportado do caderno: só registros aprovados e com
     origem permitida.
-14. **Ajuste fino LoRA noturno** de um modelo aberto. O modelo novo só
+14. ✅ **Ajuste fino LoRA noturno** de um modelo aberto. O modelo novo só
     substitui o atual se passar na prova fixa (item 11).

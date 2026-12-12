@@ -12,7 +12,7 @@ def test_ficha_diz_o_modelo_e_a_rota():
     assert "Ollama" in t and "Modelo de conversa" in t
     feitos, fazer = ficha.rota()
     assert "Caderno de experiências" in feitos
-    assert fazer and "Caderno de experiências" not in fazer
+    assert "Caderno de experiências" not in fazer
 
 
 def test_persona_sem_promessas_falsas():

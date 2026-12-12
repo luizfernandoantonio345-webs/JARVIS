@@ -348,8 +348,7 @@ def call_llm(
     if USE_FINE_TUNED_MODEL and not force_api:
         try:
             from training.model_manager import get_fine_tuned_model_manager
-            prompt = "\n".join(f"{m.get('role')}: {m.get('content')}" for m in messages)
-            tuned = get_fine_tuned_model_manager().generate(prompt)
+            tuned = get_fine_tuned_model_manager().gerar(messages)
             if tuned:
                 _origem("proprio:lora")
                 _guardar(tuned)

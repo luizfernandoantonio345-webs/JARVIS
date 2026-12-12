@@ -505,6 +505,11 @@ async def _init_voice():
     if _celular.ligado() and os.getenv('JARVIS_NO_DESKTOP') != '1':
         asyncio.create_task(_celular.laco())
 
+    # treino noturno do modelo proprio (as 3h, processo separado)
+    from training import noturno as _noturno
+    if _noturno.ligado() and os.getenv('JARVIS_NO_DESKTOP') != '1':
+        asyncio.create_task(_noturno.laco())
+
 
 _STOP_FALA = re.compile(r"^(para|pare|parar|chega|silencio|silêncio|cala a boca|cala|stop)\W*$", re.I)
 

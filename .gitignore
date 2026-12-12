@@ -147,3 +147,6 @@ test_screen.png
 # Reports internos
 backend/reports/
 backend/data/voice_clips/
+
+# adaptadores LoRA do modelo proprio (training/noturno.py)
+backend/training/runs/
