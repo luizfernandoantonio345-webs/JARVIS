@@ -54,7 +54,6 @@ USE_FINE_TUNED_MODEL = os.getenv("JARVIS_USE_FINE_TUNED_MODEL", "0").lower() in 
 
 # ── External API endpoints (configurable via env) ─────────────────────────────
 OPENAI_API_URL    = os.getenv("OPENAI_API_URL",    "https://api.openai.com/v1/chat/completions")
-ANTHROPIC_API_URL = os.getenv("ANTHROPIC_API_URL", "https://api.anthropic.com/v1/messages")
 
 # Quem respondeu a ultima chamada ("ollama:qwen2.5:7b", "claude:...", ...).
 # O caderno (services/caderno.py) guarda isso: respostas do Claude ficam fora
@@ -224,31 +223,42 @@ def _call_openai(messages: list[dict]) -> str:
     return resp.json()["choices"][0]["message"]["content"]
 
 
+# Claude pelo SDK oficial (anthropic). Recusa do modelo: o proprio servidor
+# tenta o modelo reserva (fallbacks="default"); se ainda falhar, quem chamou
+# cai no modelo local.
+CLAUDE_MAX_TOKENS = int(os.getenv("JARVIS_CLAUDE_MAX_TOKENS", "16000"))
+CLAUDE_EFFORT = os.getenv("JARVIS_CLAUDE_EFFORT", "medium").strip() or "medium"
+CLAUDE_TIMEOUT = float(os.getenv("JARVIS_CLAUDE_TIMEOUT", "120"))
+_BETAS_CLAUDE = ["server-side-fallback-2026-07-01"]
+_claude_cliente = None
+
+
+def _cliente_claude():
+    global _claude_cliente
+    if _claude_cliente is None:
+        import anthropic
+        _claude_cliente = anthropic.Anthropic(api_key=_ANTHROPIC_KEY or None, timeout=CLAUDE_TIMEOUT)
+    return _claude_cliente
+
+
+def _pedido_claude(messages: list[dict]) -> dict:
+    system = "\n\n".join(str(m["content"]) for m in messages if m["role"] == "system")
+    conversa = [{"role": m["role"], "content": str(m["content"])} for m in messages
+                if m["role"] in ("user", "assistant")]
+    while conversa and conversa[0]["role"] != "user":   # a API comeca pelo usuario
+        conversa.pop(0)
+    pedido = {"model": CLAUDE_MODEL, "max_tokens": CLAUDE_MAX_TOKENS, "messages": conversa,
+              "output_config": {"effort": CLAUDE_EFFORT}, "betas": _BETAS_CLAUDE, "fallbacks": "default"}
+    if system:
+        pedido["system"] = system
+    return pedido
+
+
 def _call_claude(messages: list[dict]) -> str:
-    # Claude API uses a separate "system" field
-    system_parts = [m["content"] for m in messages if m["role"] == "system"]
-    user_messages = [m for m in messages if m["role"] != "system"]
-
-    payload: dict = {
-        "model": CLAUDE_MODEL,
-        "max_tokens": 4096,
-        "messages": user_messages,
-    }
-    if system_parts:
-        payload["system"] = "\n\n".join(system_parts)
-
-    resp = httpx.post(
-        ANTHROPIC_API_URL,
-        headers={
-            "x-api-key":         _ANTHROPIC_KEY or "",
-            "anthropic-version": "2023-06-01",
-            "content-type":      "application/json",
-        },
-        json=payload,
-        timeout=API_TIMEOUT,
-    )
-    resp.raise_for_status()
-    return resp.json()["content"][0]["text"]
+    r = _cliente_claude().beta.messages.create(**_pedido_claude(messages))
+    if r.stop_reason == "refusal":
+        raise RuntimeError("Claude recusou o pedido")
+    return "".join(b.text for b in r.content if b.type == "text")
 
 
 # ── Public API ─────────────────────────────────────────────────────────────────
@@ -491,43 +501,10 @@ def _stream_openai(messages: list[dict]):
 
 
 def _stream_claude(messages: list[dict]):
-    """Yield tokens from Anthropic Claude streaming API."""
-    import json as _json
-    system_parts = [m["content"] for m in messages if m["role"] == "system"]
-    user_messages = [m for m in messages if m["role"] != "system"]
-    payload: dict = {
-        "model":      CLAUDE_MODEL,
-        "max_tokens": 4096,
-        "stream":     True,
-        "messages":   user_messages,
-    }
-    if system_parts:
-        payload["system"] = "\n\n".join(system_parts)
-
-    with httpx.stream(
-        "POST",
-        ANTHROPIC_API_URL,
-        headers={
-            "x-api-key":         _ANTHROPIC_KEY or "",
-            "anthropic-version": "2023-06-01",
-            "content-type":      "application/json",
-        },
-        json=payload,
-        timeout=API_TIMEOUT,
-    ) as resp:
-        resp.raise_for_status()
-        for line in resp.iter_lines():
-            if not line or not line.startswith("data: "):
-                continue
-            try:
-                data = _json.loads(line[6:])
-                if data.get("type") == "content_block_delta":
-                    delta = data.get("delta", {}).get("text", "")
-                    if delta:
-                        yield delta
-            except Exception as exc:
-                log.debug("[services.llm_service] suppressed exception", exc_info=exc)
-                continue
+    """Tokens do Claude em streaming (SDK oficial)."""
+    with _cliente_claude().beta.messages.stream(**_pedido_claude(messages)) as stream:
+        for texto in stream.text_stream:
+            yield texto
 
 
 def call_llm_stream(

@@ -1,4 +1,5 @@
 import json
+import logging
 import time
 
 from fastapi import APIRouter, Query
@@ -14,6 +15,8 @@ from services.memory_service import get_memory, clear_memory, get_session_list
 from services.llm_service import get_model_info
 from utils.env import env_flag
 from config import get_config
+
+log = logging.getLogger("jarvis.chat")
 from services.command_agent import try_command
 
 router = APIRouter()
@@ -318,8 +321,15 @@ def _com_caderno(eventos, request, registrar, t0, pergunta):
     origem = llm_service.ultima_origem() or origem
     ms = int(time.monotonic() * 1000 - t0)
     # depois do ultimo evento: a tela ja recebeu tudo, o insert nao atrasa a resposta
-    caderno.registrar(request.session_id, pergunta, "".join(partes),
-                      caminho or "modelo", origem, ms)
+    resposta = "".join(partes)
+    caderno.registrar(request.session_id, pergunta, resposta, caminho or "modelo", origem, ms)
+    # modo professor: o que o Claude respondeu fica para o JARVIS responder sozinho depois
+    if (caminho or "modelo") == "modelo" and origem.startswith("claude:"):
+        try:
+            from services import conhecimento
+            conhecimento.professor(pergunta, resposta, origem)
+        except Exception as e:
+            log.warning("[PROFESSOR] nao guardou: %s", e)
 
 
 @router.post("/stream")

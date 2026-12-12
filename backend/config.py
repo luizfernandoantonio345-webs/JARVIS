@@ -48,7 +48,7 @@ class JarvisConfig(BaseSettings):
     # External APIs
     anthropic_api_key: str   = Field(default="")
     openai_api_key:    str   = Field(default="")
-    claude_model:      str   = Field(default="claude-3-haiku-20240307")
+    claude_model:      str   = Field(default="claude-opus-5-5")
     openai_model:      str   = Field(default="gpt-4o-mini")
     complex_threshold: float = Field(default=0.45)
     llm_api_timeout:   int   = Field(default=45)

@@ -167,6 +167,37 @@ def desativar(pergunta: str) -> bool:
         c.close()
 
 
+# ── modo professor ───────────────────────────────────────────────────────────
+# Com o Claude conectado, cada resposta dele a uma pergunta que se sustenta
+# sozinha vira conhecimento local: na proxima vez, sem internet e sem custo.
+# Fica marcada com a origem "claude:..." e NAO entra no treino do modelo
+# proprio (os termos da Anthropic proibem treinar modelos com as respostas).
+_DEPENDE_DO_CONTEXTO = re.compile(
+    r"\b(isso|isto|esse|essa|esses|essas|aquilo|ele|ela|eles|elas|dele|dela|anterior|acima|antes|"
+    r"hoje|amanha|ontem|agora|agorinha|meu|minha|meus|minhas|aqui|ai|la|continua|continue|mais|outra|outro)\b")
+
+
+def professor_ligado() -> bool:
+    return ligado() and os.getenv("JARVIS_PROFESSOR", "1").strip().lower() not in ("0", "false", "off", "nao")
+
+
+def pergunta_autossuficiente(pergunta: str) -> bool:
+    t = caderno._norm(pergunta)
+    return len(chave(pergunta).split()) >= 1 and len(t.split()) >= 3 and not _DEPENDE_DO_CONTEXTO.search(t)
+
+
+def professor(pergunta: str, resposta: str, origem: str) -> int | None:
+    """Guarda a resposta do modelo externo como conhecimento (se fizer sentido sozinha)."""
+    if not professor_ligado() or not origem.startswith("claude:") or len((resposta or "").strip()) < 2:
+        return None
+    if not pergunta_autossuficiente(pergunta):
+        return None
+    item, sim, igual = buscar(pergunta)
+    if item and igual and item["origem"] == "usuario":
+        return None          # o que o Senhor ensinou vale mais
+    return aprender(pergunta, resposta, origem)
+
+
 # ── correcao pelo Senhor ─────────────────────────────────────────────────────
 _CORRECAO = re.compile(r"^\s*(?:(?:ei |ok )?jarvis[\s,]*)?(?:o certo (?:e|é)|a (?:resposta )?certa (?:e|é)|"
                        r"o correto (?:e|é)|na verdade(?:,)?|a resposta (?:e|é)|corrigindo(?:,)?)[\s:,-]*(.+)$",

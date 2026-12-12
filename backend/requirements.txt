@@ -15,6 +15,8 @@ python-dotenv>=1.0.0
 # ── HTTP & Network ─────────────────────────────────────────────────────────────
 requests>=2.31.0
 httpx>=0.27.0
+# Claude (modo professor, opcional: so com JARVIS_ANTHROPIC_API_KEY)
+anthropic>=2.0
 pywebpush>=2.0.0             # notificacoes no iPhone (Web Push)
 aiohttp>=3.9.0
 websockets>=12.0

@@ -38,11 +38,9 @@ depende de modelo. A camada D faz do modelo que sobra um modelo dele.
 - O que pode ir para o treino: as suas conversas e correções, respostas do
   modelo local que você aprovou (Qwen 2.5 tem licença Apache 2.0) e dados
   públicos com licença aberta.
-- Antes de conectar:
-  - o modelo padrão em `config.py` (`claude-3-haiku-20240307`) foi aposentado
-    e precisa ser trocado;
-  - a chamada em `services/llm_service.py` usa HTTP direto e deve passar a usar
-    o SDK oficial `anthropic`.
+- Pronto para conectar: o modelo padrão é `claude-opus-5-5` e a chamada usa o
+  SDK oficial `anthropic`, com o modelo reserva do próprio servidor em caso de
+  recusa. Para ligar, basta preencher `JARVIS_ANTHROPIC_API_KEY` no `.env`.
 
 ### Hardware (medido)
 
@@ -93,7 +91,7 @@ de verificado.
     de comando, propostas para você aprovar.
 11. ✅ **Prova fixa** de perguntas (rotina, comandos, conversa, código) para medir
     cada mudança, inclusive troca de modelo.
-12. **Modo professor** com o Claude, quando a chave for colocada.
+12. ✅ **Modo professor** com o Claude, quando a chave for colocada.
 
 ### Fase 5 — modelo próprio
 13. **Conjunto de treino** exportado do caderno: só registros aprovados e com
