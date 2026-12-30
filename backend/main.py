@@ -336,6 +336,7 @@ def _mount_routers():
         ('routes.security',     '/security',      False),  # Auth tokens + threat dashboard
         ('routes.saude',        '/status',        False),  # Painel de saude da interface
         ('routes.push',         '/push',          False),  # Notificacoes no iPhone (Web Push)
+        ('routes.obra',         '/obra',          False),  # Obra em andamento (orquestrador local)
     ]
     for module, prefix, required in cfg_map:
         try:
