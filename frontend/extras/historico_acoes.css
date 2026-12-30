@@ -1,0 +1,51 @@
+/* Histórico de ações (historico_acoes.js). Usa as cores do visual novo (--nv-*);
+   no clássico valem os valores de reserva. */
+.ha-fundo{position:fixed;inset:0;z-index:905;display:grid;place-items:center;padding:12px;background:rgba(0,4,10,.62)}
+.ha-fundo[hidden]{display:none}
+.ha-painel{display:flex;flex-direction:column;width:min(640px,100%);max-height:min(82vh,760px);max-height:min(82dvh,760px);
+  color:var(--nv-text,#d9f6ff);background:rgba(4,14,22,.96);border:1px solid var(--nv-line-2,rgba(0,229,255,.34));
+  border-radius:var(--nv-r,14px);box-shadow:0 18px 50px rgba(0,0,0,.55);font:14px/1.45 var(--nv-font,system-ui,sans-serif);
+  cursor:default;outline:none;overflow:hidden}
+.ha-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 10px 8px 16px}
+.ha-topo h2{margin:0;font-size:15px;font-weight:600;letter-spacing:.02em}
+.ha-painel button{font:600 12.5px var(--nv-font,system-ui,sans-serif);color:var(--nv-dim,rgba(175,215,228,.8));background:transparent;
+  border:1px solid var(--nv-line,rgba(0,229,255,.2));border-radius:16px;min-height:34px;padding:0 13px;cursor:pointer;
+  transition:border-color .2s,color .2s}
+.ha-painel button:hover{color:var(--nv-text,#d9f6ff);border-color:var(--nv-line-2,rgba(0,229,255,.34))}
+.ha-painel button:focus-visible,.ha-abrir:focus-visible{outline:2px solid var(--nv-ac,#00e5ff);outline-offset:2px}
+.ha-painel button:disabled{opacity:.5;cursor:progress}
+.ha-painel .ha-fechar{width:34px;padding:0;flex-shrink:0}
+.ha-filtros{display:flex;gap:8px;padding:0 16px 10px}
+.ha-painel .ha-filtro[aria-pressed=true]{color:#00131a;background:var(--nv-ac,#00e5ff);border-color:var(--nv-ac,#00e5ff)}
+.ha-aviso{margin:0 16px 10px;padding:8px 12px;border-left:2px solid var(--nv-ok,#4effa0);background:rgba(0,229,255,.05);user-select:text}
+.ha-aviso:empty{display:none}
+.ha-aviso.ha-ruim{border-color:var(--nv-warn,#ffd166)}
+.ha-lista{list-style:none;margin:0;padding:0 16px 14px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:rgba(0,229,255,.25) transparent;user-select:text}
+.ha-lista[aria-busy]{opacity:.6}
+.ha-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:start;padding:10px 0;
+  border-top:1px solid var(--nv-line,rgba(0,229,255,.14))}
+.ha-hora{min-width:42px;padding-top:1px;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--nv-dim,rgba(175,215,228,.72))}
+.ha-corpo b{font-weight:600}
+.ha-corpo p{margin:1px 0 2px;color:var(--nv-dim,rgba(175,215,228,.85));overflow-wrap:anywhere}
+.ha-corpo p:empty{display:none}
+.ha-estado{font-size:12px;color:var(--nv-ok,#4effa0)}
+.ha-item.ha-ruim .ha-estado{color:var(--nv-err,#ff8a8a)}
+.ha-desfeita .ha-corpo b,.ha-desfeita .ha-corpo p{text-decoration:line-through;opacity:.7}
+.ha-item.ha-desfeita .ha-estado{color:var(--nv-warn,#ffd166)}
+.ha-vazio{padding:22px 0;text-align:center;color:var(--nv-dim,rgba(175,215,228,.72))}
+.ha-abrir{display:none}
+@media (min-width:1000px){
+  html.ui-nova .ha-abrir{display:block;height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--nv-line);
+    background:var(--nv-bg);color:var(--nv-dim);font:600 11px var(--nv-font);letter-spacing:.1em;cursor:pointer;
+    transition:border-color .2s,color .2s}
+  html.ui-nova .ha-abrir:hover{border-color:var(--nv-line-2);color:var(--nv-text)}
+}
+@media (max-width:480px){
+  .ha-painel button{min-height:40px}
+  .ha-painel .ha-fechar{width:40px}
+  .ha-item{grid-template-columns:auto minmax(0,1fr)}
+  .ha-item .ha-btn{grid-column:2;justify-self:start;margin-top:4px}
+}
+@media (prefers-reduced-motion:reduce){.ha-painel button,.ha-abrir{transition:none!important}}
+html.ui-nova.nv-so-rosto .ha-abrir{display:none}
