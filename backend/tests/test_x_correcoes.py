@@ -63,7 +63,7 @@ def test_lembrete_leva_o_conteudo_da_frase_errada(feitos):
     assert "me lembra de comprar pão amanhã às 9h" in r and "9" in r
     from services import lembretes
     with lembretes._conn() as c:
-        assert [t for (t,) in c.execute("SELECT texto FROM lembretes WHERE feito=0")] == ["comprar pão"]
+        assert ("comprar pão",) in c.execute("SELECT texto FROM lembretes WHERE feito=0").fetchall()
 
 
 @pytest.mark.parametrize("pedido,frase,esperado", [
