@@ -264,6 +264,8 @@ class EscutaLocal:
         self.ultimo_texto = ""
         self.voz_desde = 0.0     # intervalo em que a propria Friday esta falando
         self.voz_ate = 0.0
+        self.so_sim_ate = 0.0    # perguntou "o senhor disse ...?": sem o nome, so sim ou nao
+        self.seg: Segmentador | None = None
 
     def pausar(self, s: float) -> None:
         self.pausado_ate = max(self.pausado_ate, time.time() + s)
@@ -298,7 +300,7 @@ class EscutaLocal:
     # thread do microfone -> fila do asyncio
     def _captura(self):
         import sounddevice as sd
-        seg = Segmentador()
+        seg = self.seg = Segmentador()
 
         def cb(indata, frames, t, status):
             trecho = seg.bloco(indata[:, 0].copy())
@@ -344,11 +346,41 @@ class EscutaLocal:
             try:
                 res, com_armado = await tarefa
                 if com_armado == armado:
-                    await asyncio.to_thread(stt_precise._guardar_clipe, _wav(t.audio), res)
-                    return res
+                    return await asyncio.to_thread(self._aproveitar, _wav(t.audio), res, armado)
             except Exception as e:
                 log.debug("[ESCUTA] previa falhou, transcrevendo de novo: %s", e)
         return await asyncio.to_thread(stt_precise.transcrever, _wav(t.audio), True, armado)
+
+    @staticmethod
+    def _aproveitar(dados: bytes, res: dict, armado: bool) -> dict:
+        from voice_v2 import stt_precise
+        res = stt_precise.melhorar(dados, res, armado)
+        stt_precise._guardar_clipe(dados, res)
+        stt_precise.registrar(res, armado)
+        return res
+
+    async def _mal_ouvido(self, texto: str, sobre_voz: bool) -> bool:
+        """Chamou a Friday, mas a confianca e baixa. Acao: pergunta antes de agir.
+        True = tratado; False = ignora (TV, conversa, frase sem pedido)."""
+        chamado, cmd = tem_chamado(texto)
+        if not chamado or not cmd:
+            return False
+        if _PARAR.fullmatch(cmd):                 # calar a voz nunca espera confirmacao
+            if sobre_voz:
+                await self._executar(cmd)
+            return sobre_voz
+        if sobre_voz or incompleta(texto):
+            return False
+        from extras import escuta_melhor
+        if not await asyncio.to_thread(escuta_melhor.duvidar, cmd):
+            return False
+        t0 = time.time()
+        await self._executar(cmd)                 # a conversa responde com a pergunta
+        if self.voz_desde >= t0:
+            # sem janela, a pergunta saiu por aqui e a resposta tambem vem por aqui;
+            # com janela, quem ouve o "sim" e ela
+            self.armado_ate = self.so_sim_ate = max(self.voz_ate, time.time()) + JANELA_COMANDO_S
+        return True
 
     async def _executar(self, cmd: str) -> None:
         log.info("[ESCUTA] comando: %s", cmd)
@@ -386,6 +418,8 @@ class EscutaLocal:
                 continue
             texto = res["text"]
             if (res.get("confidence") or 0) < CONF_MIN:
+                if await self._mal_ouvido(texto, sobre_voz):
+                    continue
                 log.info("[ESCUTA] fala de %.1fs com confianca baixa (%.0f%%), ignorada",
                          len(trecho) / SR, 100 * (res.get("confidence") or 0))
                 continue
@@ -412,16 +446,19 @@ class EscutaLocal:
                 await self._executar(cmd)
                 continue
             chamado, cmd = tem_chamado(texto)
+            if armado and not chamado and time.time() < self.so_sim_ate:
+                from extras import escuta_melhor
+                armado = escuta_melhor.e_resposta(texto)
             if not chamado and not armado:
                 # conversa ambiente / TV: registra so que houve fala, nunca o texto
                 log.info("[ESCUTA] fala de %.1fs sem \"Friday\" (ignorada)", len(trecho) / SR)
                 continue
             if chamado and not cmd:
-                self.armado_ate = time.time() + JANELA_COMANDO_S
+                self.armado_ate, self.so_sim_ate = time.time() + JANELA_COMANDO_S, 0.0
                 log.info("[ESCUTA] chamado — aguardando o comando")
                 await asyncio.to_thread(tocar_wav, bipe_wav())
                 continue
-            self.armado_ate = 0.0
+            self.armado_ate = self.so_sim_ate = 0.0
             cmd = cmd or texto.strip(" ,.!?")
             if incompleta(texto) and not _comando_fechado(cmd):
                 log.info("[ESCUTA] frase parou no meio, aguardando a continuacao")
