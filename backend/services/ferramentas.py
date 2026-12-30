@@ -616,7 +616,7 @@ def ler_arquivo(caminho: str) -> Resultado:
     return Resultado(True, f"{p.name}:\n{texto[:corte]}" + ("\n[... o arquivo continua; li só o começo]" if len(texto) > corte else ""))
 
 
-@ferramenta("nao_consigo", "Use quando NENHUMA outra ferramenta faz o que foi pedido (mandar e-mail ou mensagem, "
+@ferramenta("nao_consigo", "Use quando NENHUMA outra ferramenta faz o que foi pedido (mandar mensagem, "
             "ligar, comprar, apagar ou mover arquivo).",
             {"pedido": {"type": "string", "description": "o que o Senhor pediu, em poucas palavras"}},
             acao=True, rotulo="Conferindo o que sei fazer", obrigatorios=("pedido",))

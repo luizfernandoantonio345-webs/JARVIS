@@ -846,10 +846,11 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
             # Pedido de trabalho vai para o laço com ferramentas (se nenhum
             # comando pronto responder); conversa segue pelo caminho de sempre.
             # Modelo pequeno com 9 schemas na frente de um "bom dia" se perde.
-            usar_agente = False
+            usar_agente, pronto = False, None
             try:
                 from core.agent_bridge import precisa_de_ferramentas
-                usar_agente = precisa_de_ferramentas(data)
+                from services import agir
+                usar_agente = precisa_de_ferramentas(data) and not agir.composto(data)
             except Exception as exc:
                 log.debug('[WS] detector de tarefa indisponível: %s', exc)
             if usar_agente:
@@ -867,7 +868,7 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
                     # Laço indisponível: cai no caminho de conversa sem reclamar.
 
             try:
-                r = await asyncio.wait_for(_responder_ws(ws, data, session_id), timeout=180.0)
+                r = await asyncio.wait_for(_responder_ws(ws, data, session_id, pronto), timeout=180.0)
             except asyncio.TimeoutError:
                 r = {'response': 'A resposta demorou demais, senhor. Tente de novo.', 'fala': None,
                      'action': 'erro'}
@@ -894,9 +895,11 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
         manager.disconnect(ws)
 
 
-async def _responder_ws(ws, texto: str, session_id: str) -> dict:
+async def _responder_ws(ws, texto: str, session_id: str, pronto: tuple | None = None) -> dict:
     """O mesmo caminho do /chat/stream (services.chat_service.eventos), com os
-    tokens repassados ao socket enquanto chegam. Devolve chat_service.coletar()."""
+    tokens repassados ao socket enquanto chegam. Devolve chat_service.coletar().
+    `pronto` = etapas_rapidas ja respondeu (e ja executou): so mostra, senao o
+    comando rodava duas vezes."""
     from services import chat_service
     loop = asyncio.get_running_loop()
     fila: asyncio.Queue = asyncio.Queue()
@@ -904,7 +907,7 @@ async def _responder_ws(ws, texto: str, session_id: str) -> dict:
 
     def _produzir():
         try:
-            for ev in chat_service.eventos(texto, session_id):
+            for ev in (chat_service._pronto(*pronto) if pronto else chat_service.eventos(texto, session_id)):
                 loop.call_soon_threadsafe(fila.put_nowait, ev)
         finally:
             loop.call_soon_threadsafe(fila.put_nowait, fim)

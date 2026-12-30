@@ -612,7 +612,7 @@ def _com_extras(message: str, session_id: str):
         if passo:
             yield {"type": "step", "id": extras.nome(m), "estado": "ok" if r else "erro", "texto": passo}
         if r:
-            _persist_response(session_id, message, r[0], action=extras.nome(m))
+            _persist_response(session_id, message, getattr(m, "HISTORICO", "") or r[0], action=extras.nome(m))
             yield from _pronto("acao", *r)
             return True
     return False

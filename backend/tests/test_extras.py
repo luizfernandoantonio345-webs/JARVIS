@@ -86,3 +86,16 @@ def test_banco_fica_na_pasta_dos_extras(tmp_path, monkeypatch):
     with extras.banco("t", "CREATE TABLE IF NOT EXISTS a (x)") as c:
         c.execute("INSERT INTO a VALUES (1)")
     assert (tmp_path / "t.db").exists()
+
+
+def test_ws_nao_executa_duas_vezes(monkeypatch):
+    """etapas_rapidas ja executou o comando: o socket so mostra a resposta."""
+    import asyncio
+    import main
+
+    class WS:
+        async def send_json(self, m):
+            pass
+    monkeypatch.setattr(cs, "eventos", lambda *a: pytest.fail("rodou de novo"))
+    r = asyncio.run(main._responder_ws(WS(), "abre o spotify", "s1", ("instant", "Abrindo.", None)))
+    assert r["response"] == "Abrindo."

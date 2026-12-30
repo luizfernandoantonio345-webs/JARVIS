@@ -9,6 +9,7 @@ que usa, e um extra com erro nunca derruba a conversa nem os outros:
     def direto(pergunta, sessao)              -> (card, fala) | None   na hora, SEM modelo (< 50 ms)
     PASSO = "Olhando a tela"
     def responder(pergunta, sessao)           -> (card, fala) | None   demorado (modelo, rede)
+    HISTORICO = "Mostrei os e-mails."          o que fica no historico no lugar do texto privado
     def contexto(pergunta, sessao)            -> str   informacao extra para a conversa normal
     def depois(pergunta, resposta, sessao)    -> None  aprende com a conversa (em segundo plano)
     def ao_falar(texto) -> str                muda o texto antes da voz
