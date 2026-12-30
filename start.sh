@@ -25,22 +25,21 @@ echo " ============================================="
 echo
 
 # ── [1] .env ────────────────────────────────────────────────
-[[ -f .env ]] || die ".env nao encontrado." "Crie com: cp .env.example .env  e ajuste JARVIS_MODEL."
+[[ -f .env ]] || die ".env nao encontrado." "Rode: ./scripts/instalar.sh"
 MODEL="$(env_get JARVIS_MODEL)"
 OLLAMA_URL="$(env_get JARVIS_OLLAMA_URL http://127.0.0.1:11434)"
 HOST="$(env_get JARVIS_HOST 127.0.0.1)"
 PORT="$(env_get JARVIS_PORT 8000)"
-[[ -n "$MODEL" ]] || die "JARVIS_MODEL vazio no .env." "Defina um modelo que exista em 'ollama list', ex: JARVIS_MODEL=qwen2.5-coder:7b"
+[[ -n "$MODEL" ]] || die "JARVIS_MODEL vazio no .env." "Defina um modelo que exista em 'ollama list', ex: JARVIS_MODEL=qwen2.5:7b"
 ok ".env carregado (modelo: $MODEL)"
 
 # ── [2] venv ────────────────────────────────────────────────
 [[ -f .venv/bin/activate ]] || die ".venv nao encontrado." \
-    "Crie com: uv venv --python 3.12 .venv" \
-    "Depois:   uv pip install --python .venv/bin/python -r backend/requirements.txt"
+    "Rode: ./scripts/instalar.sh"
 # shellcheck disable=SC1091
 source .venv/bin/activate
 python -c "import fastapi, uvicorn" 2>/dev/null || die "Dependencias do backend ausentes no .venv." \
-    "Rode: uv pip install --python .venv/bin/python -r backend/requirements.txt"
+    "Rode: ./scripts/instalar.sh"
 ok "Python venv ativo ($(python --version 2>&1))"
 
 # ── [3] Ollama ──────────────────────────────────────────────
@@ -93,7 +92,14 @@ export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
 export PYTHONIOENCODING=utf-8
 # Modelos (Whisper, MiniLM) ja baixados: sem consulta ao HuggingFace a cada
 # inicio. Para baixar um modelo novo: JARVIS_HF_ONLINE=1 ./start.sh
-[ "${JARVIS_HF_ONLINE:-0}" = "1" ] || export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+# Na instalacao nova eles ainda nao existem: bloqueada, ela nunca ouviria.
+modelos_baixados() {
+    [[ -d "${HF_HOME:-$HOME/.cache/huggingface}/hub/models--sentence-transformers--all-MiniLM-L6-v2" ]] || return 1
+    [[ "$(env_get JARVIS_VOICE_ENABLED true)" == "false" || -d models/whisper/models--Systran--faster-whisper-small ]]
+}
+if [[ "${JARVIS_HF_ONLINE:-0}" != "1" ]] && modelos_baixados; then
+    export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+fi
 export OLLAMA_KEEP_ALIVE=-1  # LLM sempre carregado (ver backend/ai/client.py)
 
 # ── [7] Backend ─────────────────────────────────────────────
@@ -108,7 +114,7 @@ encerrar() {
     # descarrega, senao 4,6 GB de VRAM ficam presos ate um "ollama stop".
     curl -s --max-time 5 "$OLLAMA_URL/api/generate" \
         -d "{\"model\":\"$MODEL\",\"keep_alive\":0}" >/dev/null 2>&1 || true
-    ok "Friday encerrado (modelo descarregado da GPU)."
+    ok "Friday encerrada (modelo descarregado da GPU)."
     exit 0  # encerramento pedido (Ctrl+C / systemctl stop) nao e falha
 }
 trap encerrar INT TERM
