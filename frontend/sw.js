@@ -8,7 +8,7 @@
  * - WebSocket: ignorado pelo SW.
  */
 
-const CACHE_NAME = 'jarvis-v15';
+const CACHE_NAME = 'friday-v18';
 
 const PRECACHE_ASSETS = ['/', '/manifest.json'];
 

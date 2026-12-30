@@ -439,6 +439,11 @@ function _wsSetStatus(state,color){
   el.textContent='WS: '+state;
   el.style.color=color||'';
 }
+function _assumirVoz(sempre){
+  if((sempre||window._outraJanelaFala)&&ws&&ws.readyState===1)ws.send(JSON.stringify({type:'assumir'}));
+}
+window.addEventListener('focus',()=>_assumirVoz());
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>_assumirVoz(),{capture:true,passive:true}));
 function connectWS(){
   if(wsRetry>_wsMaxRetry){
     _wsSetStatus('ERRO','rgba(255,107,107,0.8)');
@@ -449,6 +454,8 @@ function connectWS(){
     ws=new WebSocket(_wsUrl());
     ws.onopen=()=>{
       _wsSetStatus('ONLINE','rgba(78,255,145,0.85)');wsRetry=0;
+      window._outraJanelaFala=false;   // conexao nova: o backend avisa se outra janela fala
+      if(document.hasFocus())_assumirVoz(true);
       addEvent('ok','WebSocket conectado');
       // Measure ping latency
       _wsPingSent=Date.now();
@@ -458,6 +465,15 @@ function connectWS(){
       try{
         const m=JSON.parse(ev.data);
         if(m.type==='ping'){ws.send(JSON.stringify({type:'pong'}));return;}
+        // Duas janelas abertas no PC: so a que o dono usa fala (ver ConnectionManager)
+        if(m.type==='voz'){
+          window._outraJanelaFala=!m.principal;
+          if(!m.principal){
+            window.JarvisTTS?.calar();window.JarvisIntro?.parar();
+            addEvent('info','VOZ: outra janela do JARVIS está falando');
+          }
+          return;
+        }
         // Comando ouvido pela escuta LOCAL (backend, sem Google): a janela executa
         if(m.type==='comando_voz'){
           const t=(m.texto||'').trim();
@@ -609,7 +625,7 @@ function runCmd(raw){
 }
 // Respostas do chat (SSE) nao passavam pelo TTS: so as que vinham pelo WS
 // com status 'speaking' falavam. Codigo nao e lido em voz alta.
-function _ttsMudo(){return typeof _ttsIsMuted!=='undefined'&&_ttsIsMuted;}
+function _ttsMudo(){return !!window._outraJanelaFala||typeof _ttsIsMuted!=='undefined'&&_ttsIsMuted;}
 function _limparParaFala(texto){
   return texto
     .replace(/```[\s\S]*?```/g,' O código está no painel. ')

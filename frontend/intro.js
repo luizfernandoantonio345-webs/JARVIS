@@ -136,6 +136,7 @@ async function iniciar() {
   } catch (_) { return; }
   if (!cfg || !cfg.ativo) return;
   await rostoPronto(5000);
+  if (window._outraJanelaFala) return;   // outra janela do PC ja faz a abertura
   if (cfg.audio && await tocar(cfg)) return;
   if (cfg.saudacao) setTimeout(() => saudar(cfg.saudacao), 700);
 }

@@ -241,6 +241,7 @@ async function _rodarFila() {
 /** Soma uma frase à fila. A síntese começa já, em paralelo com o que toca. */
 export function enfileirar(texto) {
   if (!texto || !texto.trim()) return Promise.resolve(false);
+  if (window._outraJanelaFala) return Promise.resolve(false);   // ver 'voz' no app.js
   _garantir();
   _avisar('pedido', texto.slice(0, 40));
   return new Promise((resolver) => {

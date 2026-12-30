@@ -248,6 +248,10 @@ class ConnectionManager:
     def __init__(self):
         self.active: List[WebSocket] = []
         self.locais: set = set()
+        # Janela do PC que fala e executa. Com duas abertas, as duas falavam
+        # juntas e cada comando de voz rodava duas vezes.
+        self.principal: WebSocket | None = None
+        self._mudas: set = set()       # janelas ja avisadas de que nao falam
 
     @staticmethod
     def _eh_local(ws: WebSocket) -> bool:
@@ -261,25 +265,53 @@ class ConnectionManager:
         self.active.append(ws)
         if self._eh_local(ws):
             self.locais.add(id(ws))
+            if self.principal is None:
+                self.principal = ws
+            await self._avisar_papeis()
         log.info('[WS] Conectado (%s). Total: %d', 'PC' if id(ws) in self.locais else 'remoto', len(self.active))
 
     def disconnect(self, ws: WebSocket):
         if ws in self.active:
             self.active.remove(ws)
         self.locais.discard(id(ws))
+        self._mudas.discard(id(ws))
+        if ws is self.principal:
+            restantes = self.janelas_locais()
+            self.principal = restantes[-1] if restantes else None
+            if self.principal:
+                asyncio.get_running_loop().create_task(self._avisar_papeis())
+
+    async def assumir(self, ws: WebSocket) -> None:
+        """O dono usou esta janela: ela passa a ser a que fala."""
+        if id(ws) in self.locais and ws is not self.principal:
+            self.principal = ws
+            await self._avisar_papeis()
+
+    async def _avisar_papeis(self) -> None:
+        """Avisa so quem mudou de papel (uma janela sozinha nao recebe nada)."""
+        for w in self.janelas_locais():
+            muda = w is not self.principal
+            if muda == (id(w) in self._mudas):
+                continue
+            (self._mudas.add if muda else self._mudas.discard)(id(w))
+            try:
+                await w.send_json({'type': 'voz', 'principal': not muda})
+            except Exception as e:
+                log.debug('[WS] aviso de papel: %s', e)
 
     def janelas_locais(self) -> List[WebSocket]:
         return [w for w in self.active if id(w) in self.locais]
 
     async def enviar_locais(self, msg: dict) -> int:
-        """Manda so para as janelas do PC; devolve quantas receberam."""
-        alvos = self.janelas_locais()
-        for ws in alvos:
+        """Manda para a janela do PC que fala; devolve 1, ou 0 sem janela."""
+        while self.principal is not None:
+            ws = self.principal
             try:
                 await ws.send_json(msg)
+                return 1
             except Exception:
                 self.disconnect(ws)
-        return len(alvos)
+        return 0
 
     async def broadcast(self, msg: dict):
         dead = []
@@ -736,6 +768,9 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
                     await ws.send_json({'type': 'pong'})
                     continue
                 if _ctl == 'pong':
+                    continue
+                if _ctl == 'assumir':
+                    await manager.assumir(ws)
                     continue
                 if _ctl == 'diag':  # relato da janela (voz), so para o log
                     # so falha de audio interessa no dia a dia; o resto e debug
