@@ -22,6 +22,8 @@ Como funciona (barato: o Whisper so roda quando alguem fala):
      resposta com "Friday" no meio virava comando dele mesmo.
   7. conversa continua: depois da resposta falada, por alguns segundos, a frase
      vale sem o nome se parecer dirigida a ela (extras/conversa_continua).
+  8. com a voz do dono cadastrada (extras/voz_do_dono), outra voz nao entra na
+     conversa sem o nome nem pede ou aprova o que exige confirmacao.
 """
 from __future__ import annotations
 
@@ -39,7 +41,7 @@ from typing import NamedTuple
 import numpy as np
 
 from core.identidade import FRIDAY, JARVIS
-from extras import conversa_continua
+from extras import conversa_continua, voz_do_dono
 
 log = logging.getLogger("jarvis.escuta")
 
@@ -278,6 +280,7 @@ class EscutaLocal:
         self.seg: Segmentador | None = None
         self.som_ate = 0.0       # som pela caixa (aviso sem janela), que voz() nao ve
         self.conversa = conversa_continua.Conversa()
+        self._locutor: asyncio.Task | None = None    # de quem e a ultima fala
 
     def pausar(self, s: float) -> None:
         self.pausado_ate = max(self.pausado_ate, time.time() + s)
@@ -403,7 +406,60 @@ class EscutaLocal:
             self.armado_ate = self.so_sim_ate = max(self.voz_ate, time.time()) + JANELA_COMANDO_S
         return True
 
+    def _ouvir_quem(self, audio: np.ndarray) -> None:
+        """Confere a voz junto com a transcricao: quando ela acaba, isto ja acabou."""
+        self._locutor = (self.loop.create_task(asyncio.to_thread(voz_do_dono.conferir, audio))
+                         if voz_do_dono.cadastrado() else None)
+
+    async def _estranho(self) -> bool:
+        v = await self._locutor if self._locutor else None
+        return v is not None and v.quem == "outra"
+
+    async def _permitido(self, cmd: str) -> str:
+        """O comando, ou "" se exige o dono e a voz nao e a dele (ela ja explicou)."""
+        if not self._locutor:
+            return cmd
+        try:
+            tipo = voz_do_dono.sensivel(cmd)
+            if not tipo:
+                return cmd
+            cmd_ok, recusa = voz_do_dono.decidir(cmd, tipo, await self._locutor)
+        except Exception as e:
+            log.warning("[ESCUTA] nao conferi a voz: %s", e)
+            return cmd
+        if recusa:
+            await self._dizer(recusa)
+        return cmd_ok
+
+    async def _dizer(self, texto: str) -> None:
+        """Fala daqui mesmo: na janela, se aberta; senao na caixa de som. Sem a
+        notificacao no celular que extras.avisar manda."""
+        try:
+            import main
+            if await main.manager.enviar_locais(main.speaking_msg(texto)):
+                return
+            from routes.jarvis_tts import sintetizar_wav
+            if (audio := await sintetizar_wav(texto)):
+                self.voz("tocando", texto)
+                try:
+                    await asyncio.to_thread(tocar_wav, audio)
+                finally:
+                    self.voz("fim")
+        except Exception as e:
+            log.warning("[ESCUTA] nao consegui falar: %s", e)
+
+    async def _cadastrar(self, t: Trecho, inicio: float) -> None:
+        """As frases do "aprende a minha voz" nao sao comandos."""
+        if inicio + INICIO_FALA_S < max(self.voz_ate, self.som_ate):
+            return                                # a voz dela nunca entra no cadastro
+        res = await self._transcrever(t, True)
+        if res.get("text") and (msg := await asyncio.to_thread(
+                voz_do_dono.receber, t.audio, res["text"], inicio + INICIO_FALA_S)):
+            await self._dizer(msg)
+
     async def _executar(self, cmd: str) -> None:
+        if not (cmd := await self._permitido(cmd)):
+            return
         log.info("[ESCUTA] comando: %s", cmd)
         self.conversa.entregou()
         t0 = time.time()
@@ -436,8 +492,16 @@ class EscutaLocal:
             silencio = PAUSA_FIM_S if t.silencio is None else t.silencio
             inicio = fim - len(trecho) / SR
             sobre_voz = self.sobre_a_voz(inicio, max(inicio, fim - silencio))
+            if voz_do_dono.cadastrando():
+                pendente = ""
+                try:
+                    await self._cadastrar(t, inicio)
+                except Exception as e:
+                    log.warning("[ESCUTA] cadastro da voz: %s", e)
+                continue
             armado = time.time() < self.armado_ate
             conversa = self._em_conversa(inicio)
+            self._ouvir_quem(trecho)
             res = await self._transcrever(t, armado)
             if not res.get("accepted"):
                 log.info("[ESCUTA] fala de %.1fs ignorada (%s)", len(trecho) / SR, res.get("reason"))
@@ -487,6 +551,9 @@ class EscutaLocal:
                 else:
                     armado = ((res.get("confidence") or 0) >= conversa_continua.CONF_MIN
                               and conversa_continua.dirigida(texto, self.voz_texto))
+                if armado and await self._estranho():
+                    armado = False
+                    log.info("[ESCUTA] fala de %.1fs de outra voz (ignorada)", len(trecho) / SR)
             if armado and not chamado and time.time() < self.so_sim_ate:
                 from extras import escuta_melhor
                 armado = escuta_melhor.e_resposta(texto)
