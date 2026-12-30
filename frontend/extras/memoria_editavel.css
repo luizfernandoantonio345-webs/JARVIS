@@ -1,0 +1,59 @@
+/* Memória editável (memoria_editavel.js), no mesmo estilo do histórico de ações. */
+.me-fundo{position:fixed;inset:0;z-index:905;display:grid;place-items:center;padding:12px;background:rgba(0,4,10,.62)}
+.me-fundo[hidden],.me-aviso[hidden]{display:none}
+.me-painel{display:flex;flex-direction:column;width:min(700px,100%);max-height:min(86vh,820px);max-height:min(86dvh,820px);box-sizing:border-box;
+  color:var(--nv-text,#d9f6ff);background:rgba(4,14,22,.96);border:1px solid var(--nv-line-2,rgba(0,229,255,.34));
+  border-radius:var(--nv-r,14px);box-shadow:0 18px 50px rgba(0,0,0,.55);font:14px/1.45 var(--nv-font,system-ui,sans-serif);
+  cursor:default;outline:none;overflow:hidden}
+.me-topo{display:flex;align-items:center;gap:8px;padding:12px 10px 8px 16px}
+.me-topo h2{flex:1;margin:0;font-size:15px;font-weight:600;letter-spacing:.02em}
+.me-painel button{font:600 12.5px var(--nv-font,system-ui,sans-serif);color:var(--nv-dim,rgba(175,215,228,.8));background:transparent;
+  border:1px solid var(--nv-line,rgba(0,229,255,.2));border-radius:16px;min-height:34px;padding:0 13px;cursor:pointer;
+  transition:border-color .2s,color .2s}
+.me-painel button:hover{color:var(--nv-text,#d9f6ff);border-color:var(--nv-line-2,rgba(0,229,255,.34))}
+.me-painel :focus-visible,.me-abrir:focus-visible{outline:2px solid var(--nv-ac,#00e5ff);outline-offset:2px}
+.me-painel:focus-visible{outline:none}
+.me-painel button:disabled{opacity:.5;cursor:progress}
+.me-painel .me-fechar{width:34px;padding:0;flex-shrink:0}
+.me-painel .me-perigo{color:var(--nv-err,#ff8a8a)}
+.me-painel .me-forte{border-color:currentColor}
+.me-abas{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 10px}
+.me-painel .me-abas [aria-pressed=true]{color:#00131a;background:var(--nv-ac,#00e5ff);border-color:var(--nv-ac,#00e5ff)}
+.me-painel input,.me-painel textarea{box-sizing:border-box;width:100%;min-height:38px;padding:8px 12px;color:inherit;background:rgba(0,229,255,.05);
+  border:1px solid var(--nv-line,rgba(0,229,255,.2));border-radius:10px;font:16px/1.4 var(--nv-font,system-ui,sans-serif);user-select:text}
+.me-painel .me-busca{width:auto;margin:0 16px 10px}
+.me-aviso{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 16px 10px;padding:8px 12px;
+  border-left:2px solid var(--nv-ok,#4effa0);background:rgba(0,229,255,.05);user-select:text}
+.me-aviso.me-ruim{border-color:var(--nv-warn,#ffd166)}
+.me-meio{padding:0 16px 14px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(0,229,255,.25) transparent}
+.me-meio summary{padding:6px 0;cursor:pointer;color:var(--nv-dim,rgba(175,215,228,.85))}
+.me-assunto{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:4px 2px 10px}
+.me-plano{grid-column:1/-1}
+.me-plano ul{margin:0;padding-left:18px;overflow-wrap:anywhere}
+.me-plano p{margin:8px 0}
+.me-plano button{margin-right:8px}
+.me-conta{margin:4px 0;font-size:12px;color:var(--nv-dim,rgba(175,215,228,.72))}
+.me-lista{list-style:none;margin:0;padding:0;user-select:text}
+.me-lista[aria-busy]{opacity:.6}
+.me-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start;padding:10px 2px;
+  border-top:1px solid var(--nv-line,rgba(0,229,255,.14))}
+.me-corpo b{font-weight:600;overflow-wrap:anywhere}
+.me-corpo p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap;max-height:9em;overflow-y:auto}
+.me-corpo .me-resposta,.me-origem{color:var(--nv-dim,rgba(175,215,228,.72))}
+.me-origem{font-size:12px}
+.me-acoes{display:flex;gap:6px}
+.me-edicao{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.me-abrir{display:none}
+@media (min-width:1000px){
+  html.ui-nova .me-abrir{display:block;height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--nv-line);
+    background:var(--nv-bg);color:var(--nv-dim);font:600 11px var(--nv-font);letter-spacing:.1em;cursor:pointer;
+    transition:border-color .2s,color .2s}
+  html.ui-nova .me-abrir:hover{border-color:var(--nv-line-2);color:var(--nv-text)}
+}
+@media (max-width:480px){
+  .me-painel button{min-height:40px}
+  .me-painel .me-fechar{width:40px}
+  .me-item{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.me-painel button,.me-abrir{transition:none!important}}
+html.ui-nova.nv-so-rosto .me-abrir{display:none}
