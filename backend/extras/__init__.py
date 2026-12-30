@@ -11,7 +11,8 @@ que usa, e um extra com erro nunca derruba a conversa nem os outros:
     def responder(pergunta, sessao)           -> (card, fala) | None   demorado (modelo, rede)
     def contexto(pergunta, sessao)            -> str   informacao extra para a conversa normal
     def depois(pergunta, resposta, sessao)    -> None  aprende com a conversa (em segundo plano)
-    def ao_falar(texto) -> str                muda o texto antes da voz
+    def fala_inteira(texto) -> str            muda a fala toda, antes de virar frases
+    def ao_falar(texto) -> str                muda o texto antes da voz ("" = nao fala)
     def voz(perfil: dict) -> dict             muda ritmo/volume/voz antes de sintetizar
     router = APIRouter()                      vira /x/<nome>/...
     async def laco()                          tarefa de fundo, iniciada com a Friday
@@ -125,9 +126,18 @@ def depois(pergunta: str, resposta: str, sessao: str) -> None:
 
 # ── Usados pela voz (routes/jarvis_tts) ──────────────────────────────────────
 
+def fala_inteira(texto: str) -> str:
+    for m, f in _cada("fala_inteira"):
+        texto = _chamar(m, f, texto) or texto
+    return texto
+
+
 def ao_falar(texto: str) -> str:
     for m, f in _cada("ao_falar"):
-        texto = _chamar(m, f, texto) or texto
+        novo = _chamar(m, f, texto)
+        if novo == "":
+            return ""                       # modo silencioso: so a tela mostra
+        texto = novo or texto
     return texto
 
 

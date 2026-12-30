@@ -605,7 +605,8 @@ async def _executar_comando_voz(cmd: str):
         return
     from services import chat_service
     r = await asyncio.to_thread(lambda: chat_service.coletar(chat_service.eventos(cmd, 'voz_local')))
-    resposta = r.get('fala') or r['response']
+    import extras
+    resposta = extras.fala_inteira(r.get('fala') or r['response'] or '')
     log.info('[ESCUTA] resposta (sem janela): %s', (resposta or '')[:120])
     # sem janela nao ha tela: fala ate ~3 frases
     frases = re.split(r'(?<=[.!?])\s+', (resposta or '').strip())
@@ -671,8 +672,9 @@ async def _init_headset_pipeline():
 async def _speak_boot():
     await asyncio.sleep(1)
     try:
+        from routes.intro import saudacao
         from voice_v2.output import speak
-        await speak('All systems online. Good evening, Sir. F.R.I.D.A.Y. is ready.')
+        await speak(saudacao())
     except Exception as e:
         log.debug('[BOOT_TTS] %s', e)
 

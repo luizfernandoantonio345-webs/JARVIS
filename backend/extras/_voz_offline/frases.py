@@ -126,7 +126,7 @@ async def preparar(gerar, pausa: float = PAUSA_S) -> int:
             continue
         if novas:
             await asyncio.sleep(pausa)
-        novas += guardar(frase, vp, await gerar(extras.ao_falar(frase), vp))
+        novas += guardar(frase, vp, await gerar(extras.ao_falar(frase) or frase, vp))
     if novas:
         _limpar(vp)
     return novas

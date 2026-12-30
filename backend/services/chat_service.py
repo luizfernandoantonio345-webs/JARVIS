@@ -733,6 +733,11 @@ def eventos(message: str, session_id: str = "default") -> Iterator[Evento]:
             partes.clear()
         elif ev["type"] == "turbo":
             partes = [ev.get("response") or ""]
+            if not (session_id or "").startswith(PREFIXO_PROVA):
+                import extras
+                fala = ev.get("fala") or partes[0]
+                if (curta := extras.fala_inteira(fala)) != fala:
+                    ev = {**ev, "fala": curta}      # copia: o caderno guarda a resposta inteira
         yield ev
     if not (session_id or "").startswith(PREFIXO_PROVA):
         import extras
