@@ -224,7 +224,7 @@ def test_pasta_lista_busca_le_e_nao_sai_da_raiz(conn):
     s, k = conn["service"], conn["kinds"]
     root = conn["tmp"] / "docs"
     (root / "sub").mkdir(parents=True)
-    (root / "notas.txt").write_text("olá mundo")
+    (root / "notas.txt").write_text("olá mundo", encoding="utf-8")
     (root / "sub" / "plano-notas.md").write_text("# plano")
     (root / "bin.dat").write_bytes(b"\x00\x01")
     (conn["tmp"] / "fora.txt").write_text("segredo")
