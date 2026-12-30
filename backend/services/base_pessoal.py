@@ -26,7 +26,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from services.ferramentas import _IGNORAR, _SEGREDO, _norm
+from services.ferramentas import _IGNORAR, _SEGREDO, _norm, sem_ordens
 
 log = logging.getLogger("jarvis.base")
 
@@ -554,7 +554,7 @@ def responder(pergunta: str) -> tuple[str, str] | None:
         achados = buscar("", p["nome"] if p else nome)
     if not achados:
         return _nao_tenho(nome) if nome else None
-    trechos = "\n\n".join(f"[{i}] {a['arquivo']}:\n{a['texto'][:TRECHO]}" for i, a in enumerate(achados, 1))
+    trechos = "\n\n".join(f"[{i}] {a['arquivo']}:\n{sem_ordens(a['texto'][:TRECHO])}" for i, a in enumerate(achados, 1))
     from services.llm_service import call_llm
     r = call_llm([
         {"role": "system", "content":
