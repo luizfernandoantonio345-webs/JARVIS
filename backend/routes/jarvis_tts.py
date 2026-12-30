@@ -33,7 +33,7 @@ def sem_internet() -> bool:
 
 
 def _chave(texto: str, vp: dict) -> tuple:
-    return texto, vp["voice"], vp["rate"], vp["pitch"]
+    return texto, vp["voice"], vp["rate"], vp["pitch"], vp.get("volume", "+0%")
 
 
 def _do_cache(texto: str, vp: dict) -> bytes | None:
@@ -54,7 +54,8 @@ def _para_o_cache(texto: str, vp: dict, mp3: bytes) -> None:
 async def _edge_pedacos(texto: str, vp: dict):
     """Pedacos do MP3 do edge-tts; TimeoutError se o servico nao responde ou trava."""
     import edge_tts
-    fluxo = edge_tts.Communicate(texto, vp["voice"], rate=vp["rate"], pitch=vp["pitch"]).stream()
+    fluxo = edge_tts.Communicate(texto, vp["voice"], rate=vp["rate"], pitch=vp["pitch"],
+                                  volume=vp.get("volume", "+0%")).stream()
     total = 0
     inicio = time.monotonic()
     try:
@@ -133,7 +134,7 @@ async def _perfil_de_voz(perfil: str | None) -> dict:
             vp = await asyncio.wait_for(parametros_de_fala(nome), EDGE_PRIMEIRO_S)
         except asyncio.TimeoutError:              # a lista de vozes vem da rede, que pode estar travada
             p = achar(nome)
-            vp = {"voice": p.voice, "rate": p.rate, "pitch": p.pitch}
+            vp = {"voice": p.voice, "rate": p.rate, "pitch": p.pitch, "volume": p.volume}
         return extras.voz(vp)
     except Exception:
         return {"voice": cfg.tts_voice, "rate": cfg.tts_rate, "pitch": cfg.tts_pitch}
@@ -154,6 +155,15 @@ async def _resposta_sem_rede(original: str, texto: str, perfil: str | None) -> R
         raise HTTPException(503, "Nenhuma voz disponivel (edge-tts fora do ar e Piper ausente)")
     return Response(content=dados, media_type="audio/wav",
                     headers={"Cache-Control": "no-cache", "X-JARVIS-TTS": "piper"})
+
+
+def _mudo() -> bytes:
+    import io
+    import wave
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(bytes(2400))   # 50 ms
+    return out.getvalue()
 
 
 def _para_wav(mp3: bytes) -> bytes:
@@ -207,6 +217,10 @@ async def tts(
     import extras
     original = text.strip()
     text = extras.ao_falar(original.replace("FRIDAY", "Friday"))[:500]   # em maiusculas pode sair soletrado
+    if not text:
+        # modo silencioso: audio mudo, porque resposta vazia viraria "VOZ FALHOU" na tela
+        return Response(content=_mudo(), media_type="audio/wav",
+                        headers={"Cache-Control": "no-store", "X-JARVIS-TTS": "silencio"})
 
     # O edge-tts e um servico online da Microsoft: travou varias vezes com
     # 20-40 s de espera e 500 -> Friday mudo. Prazo curto e voz local (Piper)

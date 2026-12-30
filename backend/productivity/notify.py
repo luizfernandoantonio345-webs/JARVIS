@@ -61,6 +61,12 @@ def notify(title: str, body: str, *, speak: bool = True, level: str = "info",
            extra: dict | None = None) -> None:
     """Avisa no SO e na interface (toast, notificacao do navegador e voz)."""
     native(title, body)
+    if speak and title in ("Lembrete", "Timer", "Pomodoro"):
+        try:
+            from extras import tom
+            tom.sempre_falar(body)               # fala ate no modo silencioso
+        except Exception as exc:
+            log.debug("[NOTIFY] tom: %s", exc)
     try:
         from features.hub import hub
         hub.publish_threadsafe("ui", "notify", {
