@@ -1,0 +1,30 @@
+/* Tarefas em segundo plano (segundo_plano.js). Cores do visual novo (--nv-*), com reserva para o clássico. */
+.sp-caixa{position:fixed;z-index:120;right:14px;top:calc(var(--nv-top,60px) + 10px + env(safe-area-inset-top,0px));
+  width:min(320px,calc(100vw - 28px));color:var(--nv-text,#d9f6ff);font:13px/1.4 var(--nv-font,system-ui,sans-serif);cursor:default}
+.sp-caixa[hidden],.sp-caixa [hidden]{display:none!important}
+.sp-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:70vh;max-height:70dvh;overflow-y:auto;scrollbar-width:thin}
+.sp-ficha{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:start;padding:10px 8px 11px 13px;
+  background:rgba(4,14,22,.95);border:1px solid var(--nv-line-2,rgba(0,229,255,.34));border-radius:var(--nv-r,14px);box-shadow:0 8px 26px rgba(0,0,0,.45)}
+.sp-pronta{border-color:var(--nv-ok,#4effa0)}
+.sp-ruim{border-color:var(--nv-warn,#ffd166)}
+.sp-titulo{font-weight:600;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sp-passo{grid-column:1;margin:0;color:var(--nv-dim,rgba(175,215,228,.85));overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.sp-caixa button{font:600 12.5px var(--nv-font,system-ui,sans-serif);color:var(--nv-text,#d9f6ff);background:transparent;
+  border:1px solid var(--nv-line,rgba(0,229,255,.2));border-radius:16px;cursor:pointer}
+.sp-caixa button:hover{border-color:var(--nv-ac,#00e5ff)}
+.sp-caixa button:focus-visible,.sp-card:focus-visible{outline:2px solid var(--nv-ac,#00e5ff);outline-offset:2px}
+.sp-caixa button:disabled{opacity:.5;cursor:progress}
+.sp-caixa .sp-sair{grid-column:2;grid-row:1/span 2;width:34px;height:34px;padding:0}
+.sp-ver{grid-column:1/-1;justify-self:start;min-height:32px;padding:0 14px;margin-top:5px}
+.sp-barra{grid-column:1/-1;height:4px;margin-top:6px;border-radius:2px;background:rgba(0,229,255,.14);overflow:hidden}
+.sp-barra i{display:block;height:100%;border-radius:2px;background:var(--nv-ac,#00e5ff);transition:width .4s}
+.sp-card{grid-column:1/-1;margin-top:8px;padding-top:8px;border-top:1px solid var(--nv-line,rgba(0,229,255,.2));max-height:48vh;overflow-y:auto;
+  white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;cursor:text;overscroll-behavior:contain}
+.sp-ficha:has(.sp-card:not([hidden])){box-shadow:0 14px 40px rgba(0,0,0,.6)}
+.sp-falado{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (max-width:999px){
+  .sp-caixa{left:14px;right:14px;width:auto;top:calc(54px + env(safe-area-inset-top,0px))}
+  .sp-caixa .sp-sair{width:44px;height:44px}
+  .sp-ver{min-height:40px}
+}
+@media (prefers-reduced-motion:reduce){.sp-barra i{transition:none}}
