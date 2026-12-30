@@ -395,10 +395,10 @@ function sendMessage(msg){
             removeThinking();showResponse(ev.response);setSpeaking(true,3500);
             // card maior que a fala (relatorio, specs): abre o painel de detalhes
             window.JarvisDetalhes?.fim(ev.response,{forcar:!!(ev.fala&&ev.fala!==ev.response)});
-            addConvEntry('jarvis',ev.response);_falarResposta(_fala,ev.tier==='instant');spoke=true;
+            addConvEntry('jarvis',ev.response);_falarResposta(_fala,ev.tier==='instant'||ev.tier==='acao');spoke=true;
             // Pergunta de volta ("Qual musica, senhor?"): ouve a resposta sem
             // precisar de "Friday" de novo, como a Alexa.
-            if(porVoz&&ev.tier==='instant'&&/\?\s*$/.test(_fala))_ouvirResposta();
+            if(porVoz&&(ev.tier==='instant'||ev.tier==='acao')&&/\?\s*$/.test(_fala))_ouvirResposta();
             addEvent('ok',`RESP [${ev.tier||'turbo'}]: ${_fala.substring(0,60)}…`);
           }else if(ev.type==='step'){
             // passos ao vivo (pesquisando, lendo cada site, escrevendo)
