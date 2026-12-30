@@ -139,6 +139,12 @@ Conversa, memória, arquivos e áudio são processados pelo modelo e pelo Whispe
 - É feita para uma pessoa: não há contas separadas.
 - A voz do dono ajuda a ignorar a TV e as visitas, mas não é senha.
 
+## Como este projeto foi construído
+
+**O código deste repositório foi escrito por agentes de IA, a partir das minhas especificações.** O que é meu é a arquitetura, as decisões de projeto, as especificações de cada parte, os critérios de aceite e a validação do que os agentes entregaram. Eu dirijo os agentes, reviso o que volta e recuso o que não atende.
+
+Digo isso com clareza por dois motivos: quem lê merece o retrato correto, e especificar sistemas e dirigir agentes de código é justamente a habilidade que estou construindo.
+
 ## Licença
 
 [MIT](LICENSE)
