@@ -1,5 +1,5 @@
 """
-Rate limiting middleware for JARVIS.
+Rate limiting middleware for Friday.
 Prevents abuse of API endpoints.
 """
 import time

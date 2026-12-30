@@ -68,13 +68,14 @@ async def generate_tts_file(text: str, output_path: str | None = None) -> str | 
     try:
         from config import get_config
         cfg = get_config()
-        voice = cfg.tts_voice
-        rate  = cfg.tts_rate
-        pitch = cfg.tts_pitch
+        from core.identidade import perfil_de_voz
+        from voice_v2.voice_profiles import parametros_de_fala
+        vp = await parametros_de_fala(perfil_de_voz(cfg.tts_profile))
+        voice, rate, pitch = vp["voice"], vp["rate"], vp["pitch"]
     except Exception:
-        voice = "en-GB-RyanNeural"
-        rate  = "-5%"
-        pitch = "-8Hz"
+        voice = "pt-BR-FranciscaNeural"
+        rate  = "+4%"
+        pitch = "+0Hz"
 
     if output_path is None:
         output_path = tempfile.mktemp(suffix=".mp3")

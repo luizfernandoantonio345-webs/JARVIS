@@ -1,5 +1,5 @@
 """
-SystemAgent — OS and browser automation agent for JARVIS.
+SystemAgent — OS and browser automation agent for Friday.
 
 Capabilities:
   - OS-level file operations (via FSController — workspace-scoped)
@@ -33,7 +33,7 @@ class SystemAgent(BaseAgent):
     ROLE = "system"
 
     SYSTEM_PROMPT = """\
-You are the System Agent inside the JARVIS multi-agent system.
+You are the System Agent inside the Friday multi-agent system.
 
 ## Role
 Interact with the local OS and browser environment in a CONTROLLED, SAFE manner.

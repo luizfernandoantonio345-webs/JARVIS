@@ -1,5 +1,5 @@
 """
-Code Analyzer Route — JARVIS v7.0
+Code Analyzer Route — Friday v7.0
 Analisa arquivos de qualquer linguagem: erros, bugs, qualidade, solução + explicação
 """
 from __future__ import annotations

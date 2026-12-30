@@ -1,4 +1,4 @@
-# JARVIS CHANGELOG
+# Friday CHANGELOG
 
 Auto-generated log of all agent actions.
 

@@ -6,10 +6,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="JARVIS">
+<meta name="apple-mobile-web-app-title" content="FRIDAY">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="J.A.R.V.I.S. — Personal AI Assistant">
-<title>J.A.R.V.I.S.</title>
+<meta name="description" content="F.R.I.D.A.Y. — Personal AI Assistant">
+<title>F.R.I.D.A.Y.</title>
 <link rel="manifest" href="/static/manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' fill='%23000'/%3E%3Ccircle cx='96' cy='96' r='70' fill='none' stroke='%2300e5ff' stroke-width='3'/%3E%3Ccircle cx='96' cy='96' r='18' fill='%2300e5ff'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' fill='%23000'/%3E%3Ccircle cx='96' cy='96' r='70' fill='none' stroke='%2300e5ff' stroke-width='3'/%3E%3Ccircle cx='96' cy='96' r='18' fill='%2300e5ff'/%3E%3C/svg%3E">
@@ -38,7 +38,7 @@
 <div class="dstream" id="ds-r"></div>
 <div id="lring"></div>
 <div id="lbl">
-  <div id="jt">JARVIS</div>
+  <div id="jt">FRIDAY</div>
   <div id="sbar">
     <div class="sb"></div><div class="sb"></div><div class="sb"></div>
     <div class="sb"></div><div class="sb"></div><div class="sb"></div>
@@ -98,7 +98,7 @@
 <!-- RESPONSE PANEL -->
 <div id="respanel">
   <div id="resheader">
-    <div id="reswho">JARVIS ›</div>
+    <div id="reswho">FRIDAY ›</div>
     <div class="res-actions">
       <span id="elapsed" class="res-meta"></span>
       <span id="latencyBadge" style="display:none"></span>
@@ -117,7 +117,7 @@
 </div>
 <canvas id="waveCanvas"></canvas>
 <div id="cmdinput" style="position:relative">
-  <span id="cmdprompt">JARVIS ›</span>
+  <span id="cmdprompt">FRIDAY ›</span>
   <input id="cmdtext" type="text" autocomplete="off" spellcheck="false" placeholder="Fale ou digite um comando…  (↑↓ histórico)">
   <span id="charCounter">0</span>
   <button id="inputHistBtn" title="Histórico de comandos">⟳</button>
@@ -208,7 +208,7 @@
 <div id="memModal" onclick="if(event.target===this)closeMemModal()">
   <div id="memBox">
     <div class="mem-title">
-      <span>MEMÓRIAS DO JARVIS</span>
+      <span>MEMÓRIAS DA FRIDAY</span>
       <button class="sbtn" onclick="closeMemModal()">✕ FECHAR</button>
     </div>
     <div style="display:flex;gap:5px;flex-wrap:wrap">
@@ -290,7 +290,7 @@
 <!-- SCROLL TO TOP -->
 <button id="scrollTopBtn" onclick="document.getElementById('w0')?.scrollTo({top:0,behavior:'smooth'})" title="Topo">▲</button>
 
-<!-- RICH PANEL — JARVIS v7.0 -->
+<!-- RICH PANEL — FRIDAY v7.0 -->
 <div id="richPanelBackdrop" onclick="closeRichPanel()"></div>
 <div id="richPanel">
   <div id="rpHeader">
@@ -341,7 +341,7 @@
 
 <!-- PERSONA SELECT PANEL -->
 <div id="personaSelect">
-  <div class="pt-title" style="margin-bottom:6px;font-size:10px;color:rgba(212,168,30,0.45)">PERSONALIDADE DO JARVIS</div>
+  <div class="pt-title" style="margin-bottom:6px;font-size:10px;color:rgba(212,168,30,0.45)">PERSONALIDADE DA FRIDAY</div>
   <div class="persona-opt active" onclick="setPersona('tecnico')" data-persona="tecnico">
     <span class="persona-icon">🔬</span>
     <div><div class="persona-name">TÉCNICO</div><div class="persona-desc">Preciso, direto, código-focado</div></div>

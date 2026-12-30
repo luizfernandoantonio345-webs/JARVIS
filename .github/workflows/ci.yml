@@ -1,4 +1,4 @@
-name: JARVIS CI
+name: Friday CI
 
 on:
   push:

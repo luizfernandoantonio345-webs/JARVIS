@@ -1,5 +1,5 @@
 """
-J.A.R.V.I.S. Complete Voice Pipeline v3
+F.R.I.D.A.Y. Complete Voice Pipeline v3
 Headset → STT → Orchestrator → TTS
 """
 import asyncio

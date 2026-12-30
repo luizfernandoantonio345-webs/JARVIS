@@ -1,5 +1,5 @@
 """
-JARVIS Security Routes — Dashboard e controle de segurança.
+Friday Security Routes — Dashboard e controle de segurança.
 
 Endpoints:
   GET  /security/status          — status do health middleware (coexiste)

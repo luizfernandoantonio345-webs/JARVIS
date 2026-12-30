@@ -142,7 +142,7 @@ def test_flag_desligada_nao_monta(monkeypatch):
 
 
 def test_voz(office):
-    r = commands.interceptar("Jarvis, o que os agentes estão fazendo?")
+    r = commands.interceptar("Friday, o que os agentes estão fazendo?")
     assert r.comando == "escritorio_status" and r.ui == {"type": "navigate", "page": "office"}
     assert r.texto.startswith("Todos os") and "livres" in r.texto
     office.apply(ev("dev", "tool_call", name="run_tests"))

@@ -27,6 +27,8 @@ from typing import Callable
 
 from . import enabled
 
+from core.identidade import FRIDAY
+
 log = logging.getLogger("jarvis.features.commands")
 
 # Trechos que o CMDS do app.js captura por substring (cmd.includes(key)).
@@ -44,7 +46,7 @@ SAUDACOES_V5: tuple[str, ...] = ("oi", "ola", "bom dia", "boa tarde", "boa noite
 
 @dataclass
 class Resposta:
-    texto: str                       # o que o JARVIS fala/escreve
+    texto: str                       # o que a Friday fala/escreve
     ui: dict | None = None           # comando para a interface (via /ws/v6)
     comando: str = ""                # nome do comando que atendeu
 
@@ -96,7 +98,7 @@ def normalizar_par(texto: str) -> tuple[str, str]:
     """
     orig = (texto or "").strip()
     t = "".join(_sem_acento(_lower1(c)) for c in orig)
-    t, orig = _sub2(r"^(?:hey|ei|oi|ok)?\s*jarvis[\s,:!.-]*", "", t, orig)
+    t, orig = _sub2(rf"^(?:hey|ei|oi|ok)?\s*(?:{FRIDAY}|jarvis)\b[\s,:!.-]*", "", t, orig)
     t, orig = _sub2(r"[\s.!?;,]+$", "", t, orig)
     t, orig = _sub2(r"[,;!?]\s+", " ", t, orig)  # "bom dia, jarvis" (mas "1,5 minutos" fica)
     t, orig = _sub2(r"\s+", " ", t, orig)
@@ -206,7 +208,7 @@ def entregar(resposta: Resposta) -> None:
             log.debug("[V6-CMD] ui nao entregue: %s", exc)
 
 
-# Comandos que os pontos de entrada deixam para o entendedor do JARVIS
+# Comandos que os pontos de entrada deixam para o entendedor da Friday
 # (services.command_agent): os lembretes de la mandam push para o celular e
 # entram na rotina de bom dia. Pela pagina de Lembretes a v6 continua igual.
 CEDIDOS = frozenset({"lembrete_em", "lembrete_as"})

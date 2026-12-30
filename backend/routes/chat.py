@@ -101,7 +101,7 @@ class RAGIndexRequest(BaseModel):
 
 @router.post("/rag/index")
 async def rag_index(req: RAGIndexRequest):
-    """Indexa conteúdo na base RAG do JARVIS."""
+    """Indexa conteúdo na base RAG da Friday."""
     from services.rag_service import index_document
     count = await index_document(req.content, {"source": req.source, "type": req.doc_type})
     return {"status": "ok", "chunks_indexed": count, "source": req.source}

@@ -135,7 +135,7 @@ def test_cache_tem_teto():
 # ── interceptador ─────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("entrada,esperado", [
-    ("Jarvis, modo foco!", "modo foco"),
+    ("Friday, modo foco!", "modo foco"),
     ("ei jarvis  Começar   POMODORO.", "comecar pomodoro"),
     ("ok jarvis: como está meu PC?", "como esta meu pc"),
 ])

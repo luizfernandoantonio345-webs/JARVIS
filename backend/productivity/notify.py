@@ -29,7 +29,7 @@ _PS_SCRIPT = (
 
 def native(title: str, body: str) -> bool:
     """Notificacao do SO. Nunca levanta excecao; False se nao deu."""
-    title = (title or "JARVIS")[:120]
+    title = (title or "Friday")[:120]
     body = (body or "")[:500]
     system = platform.system()
     try:
@@ -37,7 +37,7 @@ def native(title: str, body: str) -> bool:
             exe = shutil.which("notify-send")
             if not exe:
                 return False
-            subprocess.Popen([exe, "--app-name=JARVIS", title, body],
+            subprocess.Popen([exe, "--app-name=Friday", title, body],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return True
         if system == "Darwin":

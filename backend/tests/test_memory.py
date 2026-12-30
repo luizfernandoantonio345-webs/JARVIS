@@ -61,7 +61,7 @@ class TestSessionStore:
     def test_system_prompt_mentions_jarvis(self):
         try:
             from services.session_store import SYSTEM_PROMPT
-            assert "JARVIS" in SYSTEM_PROMPT or "jarvis" in SYSTEM_PROMPT.lower()
+            assert "Friday" in SYSTEM_PROMPT or "jarvis" in SYSTEM_PROMPT.lower()
         except ImportError:
             pytest.skip()
 

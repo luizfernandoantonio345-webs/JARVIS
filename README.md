@@ -1,10 +1,12 @@
 <div align="center">
 
-# J.A.R.V.I.S.
+# F.R.I.D.A.Y.
 
-**Just A Rather Very Intelligent System**
+**Assistente pessoal de IA, local e em português**
 
 Personal AI assistant — 100% local, offline-first, no cloud required.
+
+<sub>Antes chamada de JARVIS. O repositório, as variáveis `JARVIS_*` e o serviço mantêm o nome antigo por compatibilidade.</sub>
 
 [![Python](https://img.shields.io/badge/Python-3.11-blue?logo=python)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi)](https://fastapi.tiangolo.com)
@@ -15,7 +17,7 @@ Personal AI assistant — 100% local, offline-first, no cloud required.
 
 **1,800+ automated tests** · runs on a 6 GB GPU · voice, agents, RAG · VS Code extension · private remote access over Tailscale
 
-<img src="docs/v6/img/clima.jpg" alt="JARVIS main screen: animated orb, weather, system and agent panels" width="100%">
+<img src="docs/v6/img/clima.jpg" alt="Friday main screen: animated orb, weather, system and agent panels" width="100%">
 
 <table>
 <tr>
@@ -29,15 +31,15 @@ Personal AI assistant — 100% local, offline-first, no cloud required.
 
 ---
 
-## What is JARVIS?
+## What is Friday?
 
-JARVIS is a fully local AI assistant inspired by Iron Man's J.A.R.V.I.S. It runs entirely on your machine — no data leaves your computer, no subscriptions, no API keys required (unless you choose to enable them). It uses [Ollama](https://ollama.com) to run large language models locally and exposes a full API via FastAPI.
+Friday is a fully local AI assistant inspired by Iron Man's F.R.I.D.A.Y. It runs entirely on your machine — no data leaves your computer, no subscriptions, no API keys required (unless you choose to enable them). It uses [Ollama](https://ollama.com) to run large language models locally and exposes a full API via FastAPI.
 
 **Highlights:**
 - Real-time chat via WebSocket with streaming tokens
 - 12 specialized AI agents (Master Orchestrator, Dev, Architect, Debugger, Reviewer, Security, Planner, Executor, System, Project Manager, Critic, Memory)
 - Voice input (STT via faster-whisper) and output (TTS via edge-tts)
-- Wake word detection ("Hey JARVIS")
+- Wake word detection ("Hey Friday")
 - Semantic memory with RAG (ChromaDB + sentence-transformers)
 - Hardened security system (threat detection, IP blocking, token auth, audit log)
 - Modern SPA frontend (no framework — pure HTML/CSS/JS)
@@ -109,10 +111,10 @@ and the token stays in the browser. `scripts/seguranca.py --listar` / `--revogar
 
 ### VS Code extension
 
-A small local extension (not on the Marketplace) puts JARVIS in the VS Code sidebar:
+A small local extension (not on the Marketplace) puts Friday in the VS Code sidebar:
 chat panel (same `/chat/stream` as the web UI, so memory, notebook and taught shortcuts work),
 **Ctrl+Alt+J** on a selection to ask about that code (Control+Option+J on macOS), and a status bar
-item showing whether JARVIS is up and which model is active.
+item showing whether Friday is up and which model is active.
 
 ```bash
 python3 vscode-extension/empacotar.py                        # builds the .vsix (no npm needed)
@@ -121,7 +123,7 @@ code --install-extension vscode-extension/jarvis-vscode-*.vsix
 
 **From another machine** (e.g. a Mac on the same Tailscale account): issue a token with
 `scripts/seguranca.py <device>`, install the `.vsix` there and run
-**JARVIS: Conectar com o link de acesso**, pasting the link from `~/.config/jarvis/tokens/<device>.txt`.
+**Friday: Conectar com o link de acesso**, pasting the link from `~/.config/jarvis/tokens/<device>.txt`.
 The address goes to settings and the token to the OS keychain, never to `settings.json`.
 Details: [vscode-extension/README.md](vscode-extension/README.md).
 
@@ -140,7 +142,7 @@ Details: [vscode-extension/README.md](vscode-extension/README.md).
 ./scripts/isolamento_bwrap.sh   # AppArmor profile so bubblewrap can cut network access (needs sudo)
 ```
 
-Without it, Ubuntu 24.04+ blocks the network namespace when JARVIS runs as a service, and tests
+Without it, Ubuntu 24.04+ blocks the network namespace when Friday runs as a service, and tests
 of code written by the local programmer run with internet access.
 
 ### Windows
@@ -194,7 +196,7 @@ JARVIS/
 │   ├── voice_v2/             # Voice pipeline
 │   │   ├── input.py          # STT via faster-whisper
 │   │   ├── output.py         # TTS via edge-tts (4 fallback backends)
-│   │   └── wake_word.py      # "Hey JARVIS" detection
+│   │   └── wake_word.py      # "Hey Friday" detection
 │   ├── memory/               # Persistent + semantic memory
 │   ├── middleware/           # Security headers, rate limiting, audit
 │   └── tests/                # 1800+ passing tests (pytest)
@@ -208,7 +210,7 @@ JARVIS/
 ├── scripts/                  # service, Tailscale, tokens, sandbox, backup
 ├── vscode-extension/         # VS Code sidebar chat + ask about selection
 ├── deploy/linux/             # systemd units and desktop entries
-├── stop_jarvis.bat           # Stop all JARVIS processes
+├── stop_jarvis.bat           # Stop all Friday processes
 ├── check_jarvis.py           # Pre-flight diagnostics
 └── docker-compose.yml        # Docker deployment
 ```
@@ -226,7 +228,7 @@ Copy `.env.example` to `.env` and adjust as needed. All variables are optional �
 | `JARVIS_VOICE_ENABLED` | `true` | Enable TTS voice output |
 | `JARVIS_TTS_VOICE` | `pt-BR-AntonioNeural` | Edge-TTS voice |
 | `JARVIS_LANG` | `pt-BR` | Interface language |
-| `JARVIS_SECRET_KEY` | *(empty)* | Enables the Guardian (device tokens). Set it before exposing JARVIS beyond the PC |
+| `JARVIS_SECRET_KEY` | *(empty)* | Enables the Guardian (device tokens). Set it before exposing Friday beyond the PC |
 | `JARVIS_API_KEY` | *(empty)* | Legacy single bearer key (superseded by the Guardian) |
 | `JARVIS_SAFE_MODE` | `true` | Restrict high-risk shell operations |
 | `JARVIS_SAFETY_LEVEL` | `trusted` | How much the agent loop may do without asking |
@@ -235,7 +237,7 @@ Copy `.env.example` to `.env` and adjust as needed. All variables are optional �
 
 ---
 
-## JARVIS v6 (feature flags)
+## Friday v6 (feature flags)
 
 Tudo da v6 vem **desligado**: sem nenhuma flag, o app é a v5. Ligue no `.env` só o que quiser (`FEATURE_X=true` ou `JARVIS_FEATURE_X=true`) e reinicie. Detalhes em [docs/v6/CHANGELOG.md](docs/v6/CHANGELOG.md) e checklist em [docs/v6/REGRESSAO.md](docs/v6/REGRESSAO.md).
 
@@ -318,7 +320,7 @@ Do celular, com `JARVIS_ACTIONS_TOKEN` definido: `Authorization: Bearer <token>`
 
 ## AI Agents
 
-JARVIS routes messages automatically to the most appropriate agent:
+Friday routes messages automatically to the most appropriate agent:
 
 | Agent | Role | Trigger keywords |
 |-------|------|-----------------|
@@ -339,7 +341,7 @@ JARVIS routes messages automatically to the most appropriate agent:
 
 ## Security
 
-JARVIS includes a production-grade security layer:
+Friday includes a production-grade security layer:
 
 - **11 attack pattern detectors**: SQLi, XSS, Path Traversal, CMD Injection, LDAP, XXE, SSRF, SSTI, NoSQL, Log4Shell, Prototype Pollution
 - **Progressive auto-ban**: 5min → 1h → 24h → permanent

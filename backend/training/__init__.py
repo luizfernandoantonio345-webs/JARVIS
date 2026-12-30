@@ -1,2 +1,2 @@
-"""Local LoRA fine-tuning pipeline for JARVIS."""
+"""Local LoRA fine-tuning pipeline for Friday."""
 

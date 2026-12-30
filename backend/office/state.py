@@ -34,7 +34,7 @@ STATUS_PT = {"idle": "livre", "thinking": "pensando", "working": "trabalhando", 
              "meeting": "em reunião", "error": "com erro"}
 
 _BUILTIN = {
-    "jarvis": ("JARVIS", "Laço principal: entende o pedido e usa as ferramentas do sistema."),
+    "jarvis": ("Friday", "Laço principal: entende o pedido e usa as ferramentas do sistema."),
     "orchestrator": ("Orquestrador", "Divide objetivos grandes entre os agentes e revisa o resultado."),
 }
 _NOMES = {"dev": "Desenvolvedor", "architect": "Arquiteto", "security": "Segurança", "debugger": "Depurador",

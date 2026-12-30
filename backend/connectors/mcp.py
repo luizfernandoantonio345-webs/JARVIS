@@ -3,7 +3,7 @@ Cliente MCP minimo por HTTP (transporte "streamable HTTP", JSON-RPC 2.0).
 
 So o necessario para o conector personalizado: initialize, tools/list e
 tools/call. A resposta pode vir como JSON ou como SSE (text/event-stream).
-Sem stdio de proposito: o JARVIS nao executa comando arbitrario para isso.
+Sem stdio de proposito: a Friday nao executa comando arbitrario para isso.
 """
 from __future__ import annotations
 

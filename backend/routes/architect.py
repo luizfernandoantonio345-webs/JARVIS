@@ -1,5 +1,5 @@
 """
-System Architect Route — JARVIS v7.0
+System Architect Route — Friday v7.0
 Gera planos arquiteturais completos: tech stack, telas, módulos, banco, monetização
 """
 from __future__ import annotations
@@ -183,7 +183,7 @@ Regras:
     if not plan or "title" not in plan:
         plan = {
             "title": req.description.title()[:60],
-            "tagline": "Sistema desenvolvido com JARVIS",
+            "tagline": "Sistema desenvolvido com Friday",
             "niche": "geral",
             "description": f"Sistema completo para {req.description}.",
             "complexity": "medium",

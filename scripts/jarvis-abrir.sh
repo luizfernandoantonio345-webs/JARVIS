@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Abre a interface do JARVIS numa janela propria do Chrome.
+# Abre a interface da Friday numa janela propria do Chrome.
 # Se o servico (systemd --user) nao estiver rodando, inicia e espera ficar pronto.
 # Usado pelo icone do menu e pelo autostart (--ao-entrar).
 set -uo pipefail
@@ -9,7 +9,7 @@ PORTA="$(grep -E '^JARVIS_PORT=' "$RAIZ/.env" 2>/dev/null | tail -n1 | cut -d= -
 URL="http://localhost:${PORTA:-8000}"
 AO_ENTRAR=0; [[ "${1:-}" == "--ao-entrar" ]] && AO_ENTRAR=1
 
-avisar() { command -v notify-send >/dev/null && notify-send -i "$RAIZ/deploy/linux/jarvis.svg" "JARVIS" "$1"; }
+avisar() { command -v notify-send >/dev/null && notify-send -i "$RAIZ/deploy/linux/jarvis.svg" "Friday" "$1"; }
 online() { curl -s --connect-timeout 2 "$URL/health" >/dev/null; }
 
 if ! online; then
@@ -30,12 +30,13 @@ fi
 #    deixa o microfone/bipe suspensos ate um clique NA pagina, e o Super+J
 #    apertado com outra janela na frente nao funcionava.
 # Na 1a vez o Chrome pergunta se o localhost pode usar o microfone.
+# ?v=: pagina sempre nova, nunca uma copia antiga do cache do Chrome.
 PERFIL="$HOME/.local/share/jarvis/chrome"
 mkdir -p "$PERFIL"
 for nav in google-chrome google-chrome-stable chromium chromium-browser; do
     if command -v "$nav" >/dev/null; then
         exec "$nav" --user-data-dir="$PERFIL" --no-first-run --no-default-browser-check \
-            --autoplay-policy=no-user-gesture-required --class=JARVIS --app="$URL" >/dev/null 2>&1
+            --autoplay-policy=no-user-gesture-required --class=JARVIS --app="$URL/?v=$(date +%s)" >/dev/null 2>&1
     fi
 done
 exec xdg-open "$URL"

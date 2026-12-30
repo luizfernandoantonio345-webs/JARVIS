@@ -1,4 +1,4 @@
-// Cliente da API do JARVIS, sem dependência do VSCode (dá para testar com node).
+// Cliente da API da Friday, sem dependência do VSCode (dá para testar com node).
 'use strict';
 
 function cabecalhos(token) {
@@ -39,9 +39,9 @@ async function conversar({ url, token, mensagem, sessao, sinal, aoEvento }) {
     signal: sinal,
   });
   if (r.status === 401 || r.status === 403) {
-    throw new Error('o JARVIS recusou o acesso: rode o comando "JARVIS: Conectar com o link de acesso" (Ctrl+Shift+P)');
+    throw new Error('a Friday recusou o acesso: rode o comando "Friday: Conectar com o link de acesso" (Ctrl+Shift+P)');
   }
-  if (!r.ok || !r.body) throw new Error(`o JARVIS respondeu HTTP ${r.status}`);
+  if (!r.ok || !r.body) throw new Error(`a Friday respondeu HTTP ${r.status}`);
 
   const leitor = r.body.getReader();
   const dec = new TextDecoder();

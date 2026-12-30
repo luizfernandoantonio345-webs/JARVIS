@@ -1,13 +1,13 @@
-"""Backup do JARVIS: historico, memoria e configuracoes.
+"""Backup da Friday: historico, memoria e configuracoes.
 
     .venv/bin/python scripts/backup.py            faz o backup de hoje
     .venv/bin/python scripts/backup.py --listar   mostra os backups
 
 Destino: ~/.local/share/jarvis/backups/jarvis-AAAA-MM-DD.tar.gz (so voce le).
 Guarda os ultimos 14. Bancos SQLite sao copiados pela API de backup do proprio
-SQLite: copia consistente mesmo com o JARVIS gravando no arquivo.
+SQLite: copia consistente mesmo com a Friday gravando no arquivo.
 Roda todo dia pelo timer jarvis-backup (scripts/instalar_servico.sh).
-Restaurar: tar -xzf <arquivo> -C ~/projetos/JARVIS   (com o JARVIS parado)
+Restaurar: tar -xzf <arquivo> -C ~/projetos/JARVIS   (com a Friday parada)
 """
 import datetime
 import os

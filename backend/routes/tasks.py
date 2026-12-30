@@ -1,5 +1,5 @@
 """
-Tasks Route — JARVIS v8.0
+Tasks Route — Friday v8.0
 Fila de tarefas assíncronas em background com status tracking.
 POST /tasks → cria tarefa
 GET  /tasks → lista todas
@@ -271,7 +271,7 @@ async def _handle_custom_task(task_id: str, payload: dict) -> Any:
     from ai.client import get_ai_client
     msgs = payload.get("messages", [])
     if not msgs:
-        system = payload.get("system", "Você é JARVIS, assistente IA sênior.")
+        system = payload.get("system", "Você é Friday, assistente IA sênior.")
         user = payload.get("prompt", "Olá")
         msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     t["progress"] = 50; t["progress_msg"] = "LLM respondendo..."

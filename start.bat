@@ -1,12 +1,12 @@
 @echo off
-title J.A.R.V.I.S. v10.0
+title F.R.I.D.A.Y. v10.0
 color 0B
 cd /d "%~dp0"
 
 echo.
 echo  =============================================
-echo   J.A.R.V.I.S. v10.0 -- Neural Core
-echo   Just A Rather Very Intelligent System
+echo   F.R.I.D.A.Y. v10.0 -- Neural Core
+echo   Assistente pessoal de IA
 echo   Powered by Ollama + FastAPI
 echo  =============================================
 echo.
@@ -89,9 +89,9 @@ timeout /t 1 /nobreak >nul
 :: ── [6] Create required directories ─────────────────────
 if not exist "data" mkdir "data"
 
-:: ── [7] Start JARVIS backend ─────────────────────────────
-echo [..] Iniciando backend JARVIS...
-start "JARVIS" cmd /k ^
+:: ── [7] Start Friday backend ─────────────────────────────
+echo [..] Iniciando backend Friday...
+start "Friday" cmd /k ^
     "cd /d "%~dp0" && ^
      set KMP_DUPLICATE_LIB_OK=TRUE && ^
      set OMP_NUM_THREADS=2 && ^
@@ -117,14 +117,14 @@ start "" "http://localhost:8000"
 
 echo.
 echo  =============================================
-echo   JARVIS ONLINE -- Good day, Sir.
+echo   FRIDAY ONLINE -- Good day, Sir.
 echo.
 echo   Interface : http://localhost:8000
 echo   API Docs  : http://localhost:8000/docs
 echo   Health    : http://localhost:8000/health
 echo   Model     : %JARVIS_MODEL%
 echo.
-echo   Press any key to stop JARVIS.
+echo   Press any key to stop Friday.
 echo  =============================================
 echo.
 pause
@@ -133,4 +133,4 @@ pause
 for /f "tokens=5" %%a in ('netstat -ano 2^>nul ^| findstr ":8000 " ^| findstr "LISTENING"') do (
     taskkill /PID %%a /F >nul 2>&1
 )
-echo [OK] JARVIS encerrado.
+echo [OK] FRIDAY encerrado.

@@ -41,7 +41,7 @@ async def process_audio_pipeline(
 
     # 1. STT — o mesmo caminho preciso da interface (Whisper com vocabulario,
     # filtro de ruido e de confianca). O antigo gravava 12 s e aceitava
-    # qualquer coisa: "JARVIS, toca musica" virou "Ja, so ta a musica".
+    # qualquer coisa: "Friday, toca musica" virou "Ja, so ta a musica".
     stt = await asyncio.to_thread(transcrever, audio_bytes)
     transcript = stt.get("text") if stt.get("accepted") else None
     if not transcript:

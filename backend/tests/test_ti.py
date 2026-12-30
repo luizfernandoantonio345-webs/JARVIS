@@ -14,7 +14,7 @@ from services import ti                    # noqa: E402
 
 
 @pytest.mark.parametrize("msg,intent,alvo", [
-    ("JARVIS, verifica a segurança do PC", "ti_auditoria", None),
+    ("Friday, verifica a segurança do PC", "ti_auditoria", None),
     ("meu computador está seguro?", "ti_auditoria", None),
     ("quem está na minha rede?", "ti_rede", None),
     ("quais aparelhos estão conectados no wifi", "ti_rede", None),

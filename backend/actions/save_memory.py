@@ -8,7 +8,7 @@ from pathlib import Path
 import os
 
 # Ancorado no arquivo: "backend/data/..." relativo so achava a memoria quando o
-# JARVIS era iniciado da raiz do repo (de outra pasta, o nome do dono sumia).
+# Friday era iniciado da raiz do repo (de outra pasta, o nome do dono sumia).
 MEMORY_PATH = Path(os.getenv("JARVIS_USER_MEMORY") or Path(__file__).resolve().parent.parent / "data" / "jarvis_memory.json")
 
 

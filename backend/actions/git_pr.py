@@ -53,7 +53,7 @@ def execute(input_str: str) -> str:
         gh_repo = g.get_repo(f"{owner}/{repo_name}")
         pr = gh_repo.create_pull(
             title=commit_msg[:100],
-            body="Automated PR by JARVIS",
+            body="Automated PR by Friday",
             head=f"{owner}:{branch}",
             base=base
         )

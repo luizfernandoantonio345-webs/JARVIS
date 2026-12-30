@@ -1,5 +1,5 @@
 /*
- * Visual novo do JARVIS (padrao). Nao muda a logica do app.js: so reposiciona
+ * Visual novo da Friday (padrao). Nao muda a logica do app.js: so reposiciona
  * os elementos que ja existem (mesmos ids) em colunas, barra superior e dock.
  *
  *   ?ui=classica / ?ui=nova  escolhe e lembra (localStorage jarvis_ui)
@@ -60,7 +60,7 @@
     // barra superior: marca | relogio | sessao, foco, escuta
     const topo = div('nv-top');
     const marca = div('nv-marca');
-    marca.innerHTML = '<i></i><b>J.A.R.V.I.S.</b><span>assistente pessoal</span>';
+    marca.innerHTML = '<i></i><b>F.R.I.D.A.Y.</b><span>assistente pessoal</span>';
     const hora = div('nv-hora');
     relogio(hora);
     setInterval(() => relogio(hora), 15000);

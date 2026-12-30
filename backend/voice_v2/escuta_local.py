@@ -1,9 +1,9 @@
-"""Escuta local da palavra "JARVIS": 100% no PC, sem o Chrome/Google.
+"""Escuta local da palavra "Friday": 100% no PC, sem o Chrome/Google.
 
-Antes o "JARVIS" falado dependia do reconhecimento do Chrome (o audio ia para
+Antes o "Friday" falado dependia do reconhecimento do Chrome (o audio ia para
 o Google) e so funcionava com a janela aberta. O modelo pronto "hey jarvis"
 do openWakeWord foi testado nos audios reais do dono e nao serve (notas
-0,00-0,41 para "JARVIS" com sotaque brasileiro). O Whisper acerta.
+0,00-0,41 para "Friday" com sotaque brasileiro). O Whisper acerta.
 
 Como funciona (barato: o Whisper so roda quando alguem fala):
   1. microfone continuo, 16 kHz, blocos de 30 ms;
@@ -11,15 +11,15 @@ Como funciona (barato: o Whisper so roda quando alguem fala):
   3. trecho de fala terminado (pausa de 1,1 s) -> Whisper na GPU (~0,2 s),
      com os mesmos filtros de ruido/eco/confianca do stt_precise. Com 0,45 s
      de pausa o Whisper ja adianta uma previa: se a pessoa nao voltar a falar,
-     ela e o resultado, e "JARVIS, pausa" ou uma pergunta completa nao esperam
+     ela e o resultado, e "Friday, pausa" ou uma pergunta completa nao esperam
      a pausa inteira (ver pausa_para);
-  4. comeca com "JARVIS"?  "JARVIS, toca X" -> comando X;
-                            so "JARVIS" -> bipe e o proximo trecho e o comando.
+  4. comeca com "Friday"?  "Friday, toca X" -> comando X;
+                            so "Friday" -> bipe e o proximo trecho e o comando.
   5. entrega: com a janela aberta, a janela executa e fala (mesmo caminho do
      Super+J); sem janela, o backend executa e fala pela caixa de som.
-  6. enquanto o proprio JARVIS fala, o microfone ouve a voz dele: o que foi
-     dito por cima da fala dele so vale se for "JARVIS, para". Sem isso uma
-     resposta com "JARVIS" no meio virava comando dele mesmo.
+  6. enquanto a propria Friday fala, o microfone ouve a voz dele: o que foi
+     dito por cima da fala dele so vale se for "Friday, para". Sem isso uma
+     resposta com "Friday" no meio virava comando dele mesmo.
 """
 from __future__ import annotations
 
@@ -35,6 +35,8 @@ import wave
 from typing import NamedTuple
 
 import numpy as np
+
+from core.identidade import FRIDAY, JARVIS
 
 log = logging.getLogger("jarvis.escuta")
 
@@ -61,19 +63,18 @@ CONF_ANTECIPA = 0.6
 MAX_S = 20.0
 # Frase que termina em "e", "que", "para"... nao acabou: espera a continuacao.
 CONTINUA_S = _env_s("JARVIS_CONTINUA_S", 2.5)
-JANELA_COMANDO_S = 7.0      # depois de so "JARVIS"
+JANELA_COMANDO_S = 7.0      # depois de so "Friday"
 PRE_ROLL_S = 0.4
 # Microfone aberto o tempo todo ouve TV/conversa: abaixo disso o Whisper
-# inventa ("JARVIS, VESHO, VIAMOIRO" a 43% virou comando no teste real).
+# inventa ("Friday, VESHO, VIAMOIRO" a 43% virou comando no teste real).
 CONF_MIN = 0.5
-# Depois do fim da fala do JARVIS: eco da sala e o atraso do aviso da janela.
+# Depois do fim da fala da Friday: eco da sala e o atraso do aviso da janela.
 ECO_S = 0.4
 # Teto da fala, caso o aviso de fim nunca chegue (janela fechada no meio).
 VOZ_MAX_S = 60.0
 _PARAR = re.compile(r"(para|pare|parar|chega|silencio|silêncio|cala a boca|cala|stop|cancela)\W*", re.I)
 
-_WAKE = re.compile(r"^\W*(?:(?:ei|hey|oi|ok)\W+)?(jarvis|jarves|jarvas|jervis|javis|djarvis|jarvi|jarbis|"
-                   r"charvis|garvis|harvis|javascript|jax)\b\W*", re.I)
+_WAKE = re.compile(rf"^\W*(?:(?:ei|hey|oi|ok)\W+)?({FRIDAY}|{JARVIS})\b\W*", re.I)
 
 
 _INCOMPLETA = re.compile(
@@ -88,7 +89,7 @@ def incompleta(texto: str) -> bool:
 
 
 def tem_chamado(texto: str) -> tuple[bool, str]:
-    """("JARVIS, toca X") -> (True, "toca X")."""
+    """("Friday, toca X") -> (True, "toca X")."""
     m = _WAKE.match(texto or "")
     if not m:
         return False, ""
@@ -115,7 +116,7 @@ def pausa_para(res: dict, armado: bool) -> float:
     chamado, cmd = tem_chamado(texto)
     if not chamado and not armado:
         return PAUSA_FIM_S
-    if chamado and not cmd:                       # so "JARVIS": bipe logo
+    if chamado and not cmd:                       # so "Friday": bipe logo
         return min(PREVIA_S, PAUSA_FIM_S)
     cmd = cmd or texto.strip(" ,.!?")
     if _comando_fechado(cmd):                     # antes: "para" tambem e preposicao
@@ -127,12 +128,21 @@ def pausa_para(res: dict, armado: bool) -> float:
     return PAUSA_FIM_S
 
 
+# "diga: Friday, autorizo" e fala da propria assistente: nunca vale por cima dela.
+_AUTORIZA = re.compile(r"\b(autoriz|confirm|pode executar)", re.I)
+
+
+def _palavras(t: str) -> set[str]:
+    return set(re.findall(r"\w+", (t or "").lower()))
+
+
 class Trecho(NamedTuple):
     """Uma fala pronta para transcrever."""
     audio: np.ndarray
     fim: float                       # hora em que o trecho foi entregue
     silencio: float | None = None    # pausa no fim do audio (None = PAUSA_FIM_S)
     pausa_id: int = -1               # pausa que encerrou a fala (acha a previa)
+    inicio_id: int = -1              # pausa_id de quando a fala comecou
 
 
 def _wav(x: np.ndarray) -> bytes:
@@ -182,6 +192,7 @@ class Segmentador:
         self.silencio = 0.0
         self.dur = 0.0
         self.pausa_id = 0        # muda a cada pausa: previa de outra pausa nao vale
+        self.inicio_id = 0
         self.previa: tuple[int, np.ndarray] | None = None
         self.encerrou = 0.0      # silencio no fim do ultimo trecho devolvido
         self._antecipada = (-1, 0.0)
@@ -216,6 +227,7 @@ class Segmentador:
             if self.seguidos >= 4:        # ~120 ms seguidos acima do ruido
                 self.falando, self.buf, self.dur, self.silencio = True, list(self.pre), len(self.pre) * dt, 0.0
                 self.pre = []
+                self.inicio_id = self.pausa_id
             return None
 
         self.buf.append(x)
@@ -244,29 +256,44 @@ class EscutaLocal:
         self.ativo = False
         self.armado_ate = 0.0
         self.pausado_ate = 0.0   # a janela esta gravando (Super+J): nao duplica
-        # Trecho: a hora em que terminou diz se caiu sobre a voz do JARVIS
+        # Trecho: a hora em que terminou diz se caiu sobre a voz da Friday
         self.fila: "asyncio.Queue[Trecho]" = asyncio.Queue()
         self._previa: tuple[int, asyncio.Task] | None = None
+        self._chamado_em = -1    # pausa em que uma previa ouviu "Friday"
+        self.voz_texto = ""      # o que ela esta dizendo
         self.ultimo_texto = ""
-        self.voz_desde = 0.0     # intervalo em que o proprio JARVIS esta falando
+        self.voz_desde = 0.0     # intervalo em que a propria Friday esta falando
         self.voz_ate = 0.0
 
     def pausar(self, s: float) -> None:
         self.pausado_ate = max(self.pausado_ate, time.time() + s)
 
-    def voz(self, estado: str) -> None:
-        """Aviso da fala do JARVIS: 'tocando' (comecou) ou 'fim'/'erro'/'bloqueado'."""
+    def voz(self, estado: str, texto: str = "") -> None:
+        """Aviso da fala da Friday: 'tocando' (comecou) ou 'fim'/'erro'/'bloqueado'."""
         agora = time.time()
         if estado == "tocando":
             if agora >= self.voz_ate:
-                self.voz_desde = agora
+                self.voz_desde, self.voz_texto = agora, ""
+            self.voz_texto += " " + texto
             self.voz_ate = agora + VOZ_MAX_S
         elif estado in ("fim", "erro", "bloqueado"):
             self.voz_ate = min(self.voz_ate, agora + ECO_S)
 
     def sobre_a_voz(self, inicio: float, fim: float) -> bool:
-        """O trecho [inicio, fim] cruzou a fala do JARVIS?"""
+        """O trecho [inicio, fim] cruzou a fala da Friday?"""
         return inicio < self.voz_ate and fim > self.voz_desde
+
+    def _propria_voz(self, cmd: str) -> bool:
+        """O microfone ouviu a propria assistente? Sem saber o que ela dizia, sim."""
+        p = _palavras(cmd)
+        if _AUTORIZA.search(cmd) or not p or not self.voz_texto.strip():
+            return True
+        return len(p & _palavras(self.voz_texto)) / len(p) >= 0.5
+
+    def _chamou_antes(self, inicio_id: int, pausa_id: int) -> bool:
+        """"Friday. O que e Python?": o Whisper ouviu o nome na previa e o perdeu
+        na transcricao inteira. O chamado desta mesma fala continua valendo."""
+        return 0 <= inicio_id <= self._chamado_em <= pausa_id
 
     # thread do microfone -> fila do asyncio
     def _captura(self):
@@ -281,11 +308,11 @@ class EscutaLocal:
                     self.loop.call_soon_threadsafe(self.adiantar, seg, *previa)
             if trecho is not None:
                 self.loop.call_soon_threadsafe(
-                    self.fila.put_nowait, Trecho(trecho, time.time(), seg.encerrou, seg.pausa_id))
+                    self.fila.put_nowait, Trecho(trecho, time.time(), seg.encerrou, seg.pausa_id, seg.inicio_id))
                 seg.pausa_id += 1
 
         with sd.InputStream(samplerate=SR, channels=1, dtype="float32", blocksize=BLOCO, callback=cb):
-            log.info("[ESCUTA] microfone aberto: diga \"JARVIS\" (100% local)")
+            log.info("[ESCUTA] microfone aberto: diga \"Friday\" (100% local)")
             while self.ativo:
                 time.sleep(0.2)
 
@@ -297,10 +324,14 @@ class EscutaLocal:
         if not stt_precise.rapido():
             return
         armado = time.time() < self.armado_ate
+        inicio_id = seg.inicio_id
 
         async def _rodar():
             res = await asyncio.to_thread(stt_precise.transcrever, _wav(audio), True, armado, False)
-            seg.antecipar(pausa_id, pausa_para(res, armado))
+            if (res.get("accepted") and (res.get("confidence") or 0) >= CONF_MIN
+                    and tem_chamado(res.get("text", ""))[0]):
+                self._chamado_em = pausa_id
+            seg.antecipar(pausa_id, pausa_para(res, armado or self._chamou_antes(inicio_id, pausa_id)))
             return res, armado
         self._previa = (pausa_id, self.loop.create_task(_rodar()))
 
@@ -358,17 +389,21 @@ class EscutaLocal:
                 log.info("[ESCUTA] fala de %.1fs com confianca baixa (%.0f%%), ignorada",
                          len(trecho) / SR, 100 * (res.get("confidence") or 0))
                 continue
+            if not tem_chamado(texto)[0] and self._chamou_antes(t.inicio_id, t.pausa_id):
+                texto = f"Friday, {texto}"
             if sobre_voz:
                 chamado, cmd = tem_chamado(texto)
                 if chamado and _PARAR.fullmatch(cmd or ""):
                     pendente = ""
                     await self._executar(cmd)
-                else:
-                    # a propria voz do JARVIS (ou alguem falando por cima): nunca o texto no log
-                    log.info("[ESCUTA] fala de %.1fs durante a voz do JARVIS (ignorada)", len(trecho) / SR)
-                continue
+                    continue
+                if not (chamado and cmd) or self._propria_voz(cmd):
+                    # a propria voz (ou alguem falando por cima): nunca o texto no log
+                    log.info("[ESCUTA] fala de %.1fs durante a voz da Friday (ignorada)", len(trecho) / SR)
+                    continue
+                # chamou por cima da fala dela: e uma pergunta nova
             if pendente:
-                # continuacao da frase anterior: nao precisa dizer "JARVIS" de novo
+                # continuacao da frase anterior: nao precisa dizer "Friday" de novo
                 cmd = f"{pendente} {texto.strip(' ,.!?')}".strip()
                 if incompleta(cmd) and len(cmd) < 400:
                     pendente, pendente_ate = cmd, time.time() + CONTINUA_S
@@ -379,7 +414,7 @@ class EscutaLocal:
             chamado, cmd = tem_chamado(texto)
             if not chamado and not armado:
                 # conversa ambiente / TV: registra so que houve fala, nunca o texto
-                log.info("[ESCUTA] fala de %.1fs sem \"JARVIS\" (ignorada)", len(trecho) / SR)
+                log.info("[ESCUTA] fala de %.1fs sem \"Friday\" (ignorada)", len(trecho) / SR)
                 continue
             if chamado and not cmd:
                 self.armado_ate = time.time() + JANELA_COMANDO_S

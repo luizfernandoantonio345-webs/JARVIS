@@ -1,7 +1,7 @@
 """
-Prova fixa do JARVIS (docs/v6/ROADMAP.md, item 11).
+Prova fixa da Friday (docs/v6/ROADMAP.md, item 11).
 
-Faz as perguntas de prova.json ao /chat/stream de um JARVIS rodando, confere
+Faz as perguntas de prova.json ao /chat/stream de uma Friday rodando, confere
 cada resposta com regras fixas (sem modelo julgando modelo) e salva o
 resultado em backend/data/provas/. Sessoes "prova-..." nao viram memoria,
 historico nem caderno.

@@ -1,4 +1,4 @@
-"""Duas janelas do JARVIS no PC: so uma fala e executa o comando de voz."""
+"""Duas janelas da Friday no PC: so uma fala e executa o comando de voz."""
 LOCAL = {"origin": "http://localhost:8000", "host": "localhost:8000"}
 
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deixa o bubblewrap (isolamento do codigo que o JARVIS escreve) criar a rede
-# isolada tambem quando roda pelo servico do JARVIS.
+# Deixa o bubblewrap (isolamento do codigo que a Friday escreve) criar a rede
+# isolada tambem quando roda pelo servico da Friday.
 #
 # Por que: no Ubuntu 24.04 o AppArmor so deixa programas com perfil proprio
 # criarem "user namespaces". No terminal do VS Code funciona (o perfil do VS
@@ -29,6 +29,6 @@ profile bwrap /usr/bin/bwrap flags=(unconfined) {
 }
 PERFIL
 sudo apparmor_parser -r "$PERFIL"
-echo "  ✔ bubblewrap autorizado; reiniciando o JARVIS..."
+echo "  ✔ bubblewrap autorizado; reiniciando a Friday..."
 systemctl --user restart jarvis.service 2>/dev/null || true
 echo "  ✔ pronto: os testes do codigo gerado voltam a rodar sem internet"

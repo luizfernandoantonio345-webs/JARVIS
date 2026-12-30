@@ -1,4 +1,4 @@
-"""JARVIS Backend — FastAPI v9.0"""
+"""Friday Backend — FastAPI v9.0"""
 import asyncio
 import json
 import logging
@@ -31,12 +31,12 @@ logging.basicConfig(
         ),
     ]
 )
-log = logging.getLogger('JARVIS')
+log = logging.getLogger('Friday')
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from config import get_config
@@ -65,9 +65,9 @@ CORS_ORIGINS: List[str] = (
 )
 
 app = FastAPI(
-    title='JARVIS v8.0',
+    title='Friday v8.0',
     version='8.0.0',
-    description='J.A.R.V.I.S. — Just A Rather Very Intelligent System. Personal AI Backend.',
+    description='F.R.I.D.A.Y. — assistente pessoal. Personal AI Backend.',
     docs_url='/docs',
     redoc_url='/redoc',
 )
@@ -206,15 +206,28 @@ if _API_KEY:
 # ── Static frontend ────────────────────────────────────────────────────────────
 FRONTEND_DIR = os.path.join(os.path.dirname(BACKEND_DIR), 'frontend')
 if os.path.exists(FRONTEND_DIR):
-    app.mount('/static', StaticFiles(directory=FRONTEND_DIR), name='static')
+    class _Estaticos(StaticFiles):
+        """Sempre conferidos no servidor (304 se nao mudou). Sem isto o Chrome
+        guardava um app.js velho por dias e o misturava com os arquivos novos."""
+        def file_response(self, *a, **k):
+            r = super().file_response(*a, **k)
+            r.headers['Cache-Control'] = 'no-cache'
+            return r
+    app.mount('/static', _Estaticos(directory=FRONTEND_DIR), name='static')
 
 
 @app.get('/', include_in_schema=False)
 async def serve_frontend():
     index = os.path.join(FRONTEND_DIR, 'index.html')
     if os.path.exists(index):
-        return FileResponse(index)
-    return {'message': 'JARVIS API v9.0'}
+        # ?v= muda a cada edicao: nem um cache antigo mistura versoes
+        def _versao(m):
+            arq = os.path.join(FRONTEND_DIR, m.group(1))
+            return f'/static/{m.group(1)}?v={int(os.path.getmtime(arq))}' if os.path.exists(arq) else m.group(0)
+        with open(index, encoding='utf-8') as f:
+            html = re.sub(r'/static/([\w./-]+\.(?:js|css))(?=")', _versao, f.read())
+        return HTMLResponse(html, headers={'Cache-Control': 'no-cache'})
+    return {'message': 'Friday API v9.0'}
 
 
 @app.get('/sw.js', include_in_schema=False)
@@ -357,14 +370,14 @@ def _mount_routers():
         ('routes.intro',        '/intro',         False),  # musica de abertura + saudacao
         ('routes.memory',       '/memory',        False),
         ('routes.voice',        '/voice',         False),
-        # ── JARVIS v7.0: Power routes ──────────────────────────────────────
+        # ── Friday v7.0: Power routes ──────────────────────────────────────
         ('routes.investigate',  '/investigate',   False),  # OSINT: phone/IP/email
         ('routes.analyze',      '/analyze',       False),  # Code analysis + errors
         ('routes.architect',    '/architect',     False),  # System architecture planner
-        # ── JARVIS v8.0: Generation + Task queue ───────────────────────────
+        # ── Friday v8.0: Generation + Task queue ───────────────────────────
         ('routes.generate',     '/generate',      False),  # Code/docs/diagrams/tests generation
         ('routes.tasks',        '/tasks',         False),  # Background task queue
-        # ── JARVIS v9.0: Security dashboard ───────────────────────────────────
+        # ── Friday v9.0: Security dashboard ───────────────────────────────────
         ('routes.security',     '/security',      False),  # Auth tokens + threat dashboard
         ('routes.saude',        '/status',        False),  # Painel de saude da interface
         ('routes.push',         '/push',          False),  # Notificacoes no iPhone (Web Push)
@@ -399,7 +412,7 @@ except Exception as _v6e:
 @app.on_event('startup')
 async def startup():
     log.info('=' * 50)
-    log.info('JARVIS v8.0 iniciando...')
+    log.info('Friday v8.0 iniciando...')
     log.info('Ollama: %s', _cfg.ollama_url)
 
     # Seleciona modelo por RAM (JARVIS_MODEL manual sempre tem prioridade)
@@ -440,8 +453,8 @@ async def startup():
     asyncio.create_task(_prewarm_ollama())
     asyncio.create_task(_check_model_health())
 
-    await manager.broadcast(idle_msg('JARVIS online. Ready, Sir.'))
-    log.info('JARVIS pronto.')
+    await manager.broadcast(idle_msg('Friday online. Ready, Sir.'))
+    log.info('Friday pronta.')
     log.info('=' * 50)
 
 
@@ -463,7 +476,7 @@ async def _falar_ao_dono(msg: str):
     if not falou_no_celular:
         try:
             from services import notificacoes
-            titulo = 'Lembrete' if msg.lower().startswith(('lembrete', 'senhor, lembrete', 'senhor, o tempo', 'hora de')) else 'JARVIS'
+            titulo = 'Lembrete' if msg.lower().startswith(('lembrete', 'senhor, lembrete', 'senhor, o tempo', 'hora de')) else 'Friday'
             notificacoes.enviar_em_segundo_plano(titulo, msg)
         except Exception as e:
             log.debug('[PUSH] %s', e)
@@ -514,7 +527,7 @@ async def _init_voice():
         log.info('[VOICE] desligada (JARVIS_VOICE_ENABLED=false)')
         return
     await asyncio.sleep(2)
-    # Whisper do comando de voz ja carregado: o primeiro "JARVIS, ..." nao
+    # Whisper do comando de voz ja carregado: o primeiro "Friday, ..." nao
     # paga a carga do modelo.
     if os.getenv('JARVIS_NO_DESKTOP') != '1':
         try:
@@ -579,11 +592,11 @@ async def _executar_comando_voz(cmd: str):
     sinteses = [asyncio.create_task(sintetizar_wav(f)) for f in frases[:3] if f]
     from voice_v2.escuta_local import instancia as _escuta
     try:
-        for tarefa in sinteses:
+        for frase, tarefa in zip([f for f in frases[:3] if f], sinteses):
             audio = await tarefa
             if audio:
                 if _escuta():
-                    _escuta().voz('tocando')
+                    _escuta().voz('tocando', frase)
                 await asyncio.to_thread(tocar_wav, audio)
     finally:
         for tarefa in sinteses:
@@ -629,7 +642,7 @@ async def _init_headset_pipeline():
 
             loop = asyncio.get_event_loop()
             start_wake_word(on_wake=_on_wake, loop=loop)
-            log.info('[WAKE_WORD] Engine ativo — diga "Hey JARVIS" para ativar')
+            log.info('[WAKE_WORD] Engine ativo — diga "Hey Friday" para ativar')
         except Exception as e:
             log.warning('[WAKE_WORD] Não foi possível iniciar: %s', e)
 
@@ -638,7 +651,7 @@ async def _speak_boot():
     await asyncio.sleep(1)
     try:
         from voice_v2.output import speak
-        await speak('All systems online. Good evening, Sir. J.A.R.V.I.S. is ready.')
+        await speak('All systems online. Good evening, Sir. F.R.I.D.A.Y. is ready.')
     except Exception as e:
         log.debug('[BOOT_TTS] %s', e)
 
@@ -727,7 +740,7 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
         session_id = f'ws_{uuid.uuid4().hex[:16]}'
 
     try:
-        init_msg = idle_msg('JARVIS online. Awaiting your command, Sir.')
+        init_msg = idle_msg('Friday online. Awaiting your command, Sir.')
         init_msg['session_id'] = session_id
         await ws.send_json(init_msg)
 
@@ -776,13 +789,14 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
                     # so falha de audio interessa no dia a dia; o resto e debug
                     _nivel = logging.INFO if ('"voz:erro"' in data or '"voz:bloqueado"' in data) else logging.DEBUG
                     log.log(_nivel, '[DIAG-UI] %s', data[:400])
-                    # a escuta local nao toma a voz do JARVIS por comando
+                    # a escuta local nao toma a voz da Friday por comando
                     try:
-                        _ev = str(json.loads(data).get('ev') or '')
+                        _diag = json.loads(data)
+                        _ev = str(_diag.get('ev') or '')
                         if _ev.startswith('voz:'):
                             from voice_v2.escuta_local import instancia as _escuta
                             if _escuta():
-                                _escuta().voz(_ev[4:])
+                                _escuta().voz(_ev[4:], str(_diag.get('info') or ''))
                     except Exception:
                         pass
                     continue

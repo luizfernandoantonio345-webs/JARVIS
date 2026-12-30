@@ -1,11 +1,11 @@
 """TI e seguranca do ambiente do dono, por voz.
 
-    "JARVIS, verifica a segurança do PC"      auditoria (firewall, portas expostas,
+    "Friday, verifica a segurança do PC"      auditoria (firewall, portas expostas,
                                               atualizacoes de seguranca, SSH...)
-    "JARVIS, quem está na minha rede?"        aparelhos na rede de casa (avisa os novos)
-    "JARVIS, quais portas estão abertas no 192.168.0.1?"
-    "JARVIS, verifica a segurança do site exemplo.com.br"
-    "JARVIS, como está a saúde do sistema?"   servicos com falha, erros, disco, memoria
+    "Friday, quem está na minha rede?"        aparelhos na rede de casa (avisa os novos)
+    "Friday, quais portas estão abertas no 192.168.0.1?"
+    "Friday, verifica a segurança do site exemplo.com.br"
+    "Friday, como está a saúde do sistema?"   servicos com falha, erros, disco, memoria
 
 Defensivo e sem filtro para o que e do dono: varredura de portas so em
 enderecos dele (este PC, rede de casa, Tailscale). Site de terceiros: so o que
@@ -230,7 +230,7 @@ def auditoria() -> tuple[list[dict], dict]:
     if re.search(r"^ENABLED=no", ufw, re.M):
         achados.append(_achado(ALTO, "o firewall está desligado",
                                "Sem firewall, qualquer serviço que escute na rede fica alcançável por outros aparelhos do "
-                               "Wi-Fi. O JARVIS escuta só neste PC; o acesso do iPhone vem pelo Tailscale, que precisa ser "
+                               "Wi-Fi. A Friday escuta só neste PC; o acesso do iPhone vem pelo Tailscale, que precisa ser "
                                "liberado antes de ligar o firewall.",
                                "sudo ufw default deny incoming\nsudo ufw default allow outgoing\n"
                                "sudo ufw allow in on tailscale0   # mantém o acesso do iPhone pelo Tailscale\nsudo ufw enable"))
@@ -501,7 +501,7 @@ def varrer_portas(alvo: str) -> tuple[list[dict], dict]:
         try:
             return socket.getservbyport(p)
         except OSError:
-            return {11434: "ollama", 8000: "jarvis/http", 8010: "criacoes do jarvis", 62078: "iphone-sync",
+            return {11434: "ollama", 8000: "jarvis/http", 8010: "criacoes da jarvis", 62078: "iphone-sync",
                     8008: "chromecast", 8009: "chromecast", 32400: "plex"}.get(p, "?")
     return [{"porta": p, "servico": servico(p)} for p in abertas], {"ip": ip, "alvo": alvo}
 

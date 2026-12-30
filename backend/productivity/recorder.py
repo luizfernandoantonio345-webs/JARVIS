@@ -33,7 +33,7 @@ _started: float | None = None
 
 def output_dir() -> Path:
     raw = os.getenv("JARVIS_RECORDINGS_DIR", "").strip()
-    return Path(raw).expanduser() if raw else Path.home() / "Videos" / "JARVIS"
+    return Path(raw).expanduser() if raw else Path.home() / "Videos" / "Friday"
 
 
 def ffmpeg_path() -> str | None:

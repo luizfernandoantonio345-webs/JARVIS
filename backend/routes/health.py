@@ -1,4 +1,4 @@
-"""Rotas de health check, métricas e capacidades — JARVIS v8.0."""
+"""Rotas de health check, métricas e capacidades — Friday v8.0."""
 import logging
 import time
 
@@ -51,7 +51,7 @@ async def health_check():
 
     return {
         "status":   "ok" if not degraded else "degraded",
-        "service":  "JARVIS API",
+        "service":  "Friday API",
         "version":  "6.0",
         "uptime":   f"{h:02d}:{m:02d}:{s:02d}",
         "uptime_seconds": uptime_s,
@@ -304,7 +304,7 @@ async def ready():
 
 @router.get("/capabilities")
 async def get_capabilities():
-    """Lista todas as capacidades do JARVIS v8.0 — endpoints, agentes, power modes."""
+    """Lista todas as capacidades da Friday v8.0 — endpoints, agentes, power modes."""
     model = _modelo()
     return {
         "version": _JARVIS_VERSION,
@@ -477,7 +477,7 @@ async def top_processes(limit: int = 10):
 
 @router.get("/env")
 async def safe_env():
-    """Variáveis de ambiente JARVIS (sem secrets) — para diagnóstico."""
+    """Variáveis de ambiente Friday (sem secrets) — para diagnóstico."""
     import os
     safe_keys = [
         "JARVIS_MODEL", "JARVIS_OLLAMA_URL", "JARVIS_HOST", "JARVIS_PORT",

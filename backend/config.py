@@ -1,5 +1,5 @@
 """
-config.py -- JARVIS OMEGA v6.0
+config.py -- Friday OMEGA v6.0
 Configuracao centralizada via pydantic-settings.
 Todos os campos sobrescriveis via env JARVIS_<CAMPO>.
 """
@@ -75,15 +75,15 @@ class JarvisConfig(BaseSettings):
     max_message_len: int = Field(default=8000)
 
     # TTS
-    tts_voice:        str  = Field(default="pt-BR-AntonioNeural")
-    tts_rate:         str  = Field(default="-12%")
-    tts_pitch:        str  = Field(default="-15Hz")
+    tts_voice:        str  = Field(default="pt-BR-FranciscaNeural")
+    tts_rate:         str  = Field(default="+4%")
+    tts_pitch:        str  = Field(default="+0Hz")
     voice_enabled:    bool = Field(default=True)
-    tts_profile:      str  = Field(default="jarvis")
+    tts_profile:      str  = Field(default="friday")
     # onde a voz toca: "browser" (orb reage), "server" (alto-falante local)
     # ou "both" (ouve em dobro — so para depurar)
     tts_output:       str  = Field(default="browser")
-    wake_word:        str  = Field(default="jarvis")
+    wake_word:        str  = Field(default="friday")
     voice_language:   str  = Field(default="pt-BR")
     voice_tts_engine: str  = Field(default="edge_tts")
     stm_model:        str  = Field(default="small")

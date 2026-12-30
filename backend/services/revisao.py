@@ -1,7 +1,7 @@
 """
 Revisao falada com perguntas (docs/v6/ROADMAP.md, item 8).
 
-"JARVIS, comecar a revisao" -> tres perguntas do tema estudado hoje (lido dos
+"Friday, comecar a revisao" -> tres perguntas do tema estudado hoje (lido dos
 lembretes "estudar ...: tema"); as que o Senhor errou antes vem primeiro.
 Cada resposta e corrigida por palavras-chave (sem modelo: rapido e previsivel)
 e a pergunta entra na repeticao espacada (caixas de Leitner): errou -> volta
@@ -132,7 +132,7 @@ def ativa(sessao: str) -> bool:
 
 
 def entender(t: str, sessao: str) -> dict | None:
-    t = re.sub(r"^(?:(?:ei|ok|oi)\s+)?jarvis\b\W*", "", (t or "").strip()).strip(" .!?,")
+    t = re.sub(r"^(?:(?:ei|ok|oi)\s+)?(?:friday|jarvis)\b\W*", "", (t or "").strip()).strip(" .!?,")
     if ativa(sessao):
         if _PARAR.fullmatch(t):
             return {"intent": "revisao_parar", "sessao": sessao}

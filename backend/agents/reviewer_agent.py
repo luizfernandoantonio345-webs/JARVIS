@@ -23,7 +23,7 @@ class ReviewerAgent(BaseAgent):
     ROLE = "reviewer"
 
     SYSTEM_PROMPT = """\
-You are the Reviewer Agent — a senior code reviewer inside the JARVIS multi-agent system.
+You are the Reviewer Agent — a senior code reviewer inside the Friday multi-agent system.
 
 ## Primary Responsibilities
 - Review code for correctness, logic errors, and completeness

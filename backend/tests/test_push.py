@@ -96,7 +96,7 @@ def test_aparelho_que_saiu_e_removido(push, iphone, monkeypatch):
     sub, _, _ = iphone
     push.inscrever(sub, "iPhone")
     monkeypatch.setattr("requests.post", lambda *a, **k: _Resp(410))
-    assert push.enviar("JARVIS", "oi") == 0
+    assert push.enviar("Friday", "oi") == 0
     assert push.aparelhos() == []
 
 
@@ -119,7 +119,7 @@ def test_rotas(push, iphone, monkeypatch, client):
 
 
 def test_outra_origem_nao_inscreve(push, iphone, client):
-    """Um site qualquer aberto no navegador nao pode inscrever aparelho no JARVIS."""
+    """Um site qualquer aberto no navegador nao pode inscrever aparelho na Friday."""
     sub, _, _ = iphone
     r = client.post("/push/inscrever", json={"subscription": sub}, headers={"origin": "https://site-malicioso.com"})
     assert r.status_code == 403

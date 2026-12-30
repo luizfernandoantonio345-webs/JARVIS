@@ -1,7 +1,7 @@
-"""Notificacoes no iPhone (Web Push), mesmo com o app do JARVIS fechado.
+"""Notificacoes no iPhone (Web Push), mesmo com o app da Friday fechado.
 
 Como funciona:
-  - o iPhone (JARVIS na Tela de Inicio, iOS 16.4+) pede permissao e se
+  - o iPhone (Friday na Tela de Inicio, iOS 16.4+) pede permissao e se
     inscreve com a chave publica VAPID deste PC;
   - o PC assina cada aviso com a chave privada e entrega ao servico de push da
     Apple, que acorda o iPhone. O conteudo vai cifrado de ponta a ponta (so o
@@ -64,7 +64,7 @@ def chave_publica() -> str:
 
 def _contato() -> str:
     """'sub' do VAPID: a Apple exige mailto: ou https. Usa o endereco do
-    proprio JARVIS no Tailscale (nenhum dado pessoal sai daqui)."""
+    propria Friday no Tailscale (nenhum dado pessoal sai daqui)."""
     for o in (os.getenv("JARVIS_CORS_ORIGINS") or "").split(","):
         o = o.strip()
         if o.startswith("https://"):

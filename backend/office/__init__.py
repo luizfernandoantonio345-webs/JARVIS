@@ -1,1 +1,1 @@
-"""Escritorio 3D (FEATURE_OFFICE3D): os agentes do JARVIS trabalhando em tempo real."""
+"""Escritorio 3D (FEATURE_OFFICE3D): os agentes da Friday trabalhando em tempo real."""

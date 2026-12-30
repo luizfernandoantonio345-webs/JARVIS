@@ -1,5 +1,5 @@
 /*
- * Abertura do JARVIS: ao abrir a janela, um trecho da musica do proprio
+ * Abertura da Friday: ao abrir a janela, um trecho da musica do proprio
  * usuario (data/intro/, fora do git; ver routes/intro.py) entra com fade, o
  * rosto pulsa no ritmo e a saudacao falada entra no fim, sobre o fade, como
  * no filme. Sem arquivo, so a saudacao.

@@ -1,11 +1,11 @@
 @echo off
-title J.A.R.V.I.S. — Status Check
+title F.R.I.D.A.Y. — Status Check
 color 0B
 cd /d "%~dp0"
 
 echo.
 echo  =============================================
-echo   J.A.R.V.I.S. — STATUS DO SISTEMA
+echo   F.R.I.D.A.Y. — STATUS DO SISTEMA
 echo  =============================================
 echo.
 
@@ -25,12 +25,12 @@ if "%TAILSCALE_IP%"=="" set TAILSCALE_IP=nao_configurado
 echo  Verificando servicos...
 echo.
 
-:: Backend JARVIS
+:: Backend Friday
 curl -s --connect-timeout 3 http://localhost:8000/ping >nul 2>&1
 if errorlevel 1 (
-    echo  [OFFLINE] JARVIS Backend       http://localhost:8000
+    echo  [OFFLINE] FRIDAY Backend       http://localhost:8000
 ) else (
-    echo  [ONLINE ] JARVIS Backend       http://localhost:8000
+    echo  [ONLINE ] FRIDAY Backend       http://localhost:8000
 )
 
 :: Ollama

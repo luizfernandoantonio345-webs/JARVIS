@@ -1,4 +1,4 @@
-"""Escuta local da palavra JARVIS (sem Chrome/Google)."""
+"""Escuta local da palavra Friday (sem Chrome/Google)."""
 from __future__ import annotations
 
 import asyncio
@@ -11,10 +11,10 @@ from voice_v2 import escuta_local as el
 
 
 @pytest.mark.parametrize("texto,chamado,cmd", [
-    ("JARVIS, toca Coldplay.", True, "toca Coldplay"),
-    ("Jarvis.", True, ""),
-    ("Ei, Jarvis, que horas são?", True, "que horas são"),
-    ("JavaScript, abre o Visual Studio.", True, "abre o Visual Studio"),   # Whisper ouvindo "JARVIS"
+    ("Friday, toca Coldplay.", True, "toca Coldplay"),
+    ("Friday.", True, ""),
+    ("Ei, Friday, que horas são?", True, "que horas são"),
+    ("JavaScript, abre o Visual Studio.", True, "abre o Visual Studio"),   # Whisper ouvindo "Friday"
     ("E agora vamos para as notícias do esporte.", False, ""),
     ("O que é JavaScript?", False, ""),
 ])
@@ -117,32 +117,32 @@ def _rodar_com(monkeypatch, falas, espera=0.6, antes=None):
 
 
 def test_frase_completa_executa_na_hora(monkeypatch):
-    assert _rodar_com(monkeypatch, ["JARVIS, abre o spotify"]) == ["abre o spotify"]
+    assert _rodar_com(monkeypatch, ["Friday, abre o spotify"]) == ["abre o spotify"]
 
 
 def test_continuacao_junta_sem_repetir_o_nome(monkeypatch):
-    feitos = _rodar_com(monkeypatch, ["JARVIS, pesquisa pra mim o preço do", "dólar hoje"])
+    feitos = _rodar_com(monkeypatch, ["Friday, pesquisa pra mim o preço do", "dólar hoje"])
     assert feitos == ["pesquisa pra mim o preço do dólar hoje"]
 
 
 def test_sem_continuacao_executa_o_que_ouviu(monkeypatch):
-    assert _rodar_com(monkeypatch, ["JARVIS, me fala sobre o"]) == ["me fala sobre o"]
+    assert _rodar_com(monkeypatch, ["Friday, me fala sobre o"]) == ["me fala sobre o"]
 
 
-# ── a propria voz do JARVIS ──────────────────────────────────────────────────
+# ── a propria voz da Friday ──────────────────────────────────────────────────
 
 def _falando(e):
     e.voz("tocando")
     e.voz_desde -= 5   # comecou a falar antes do trecho
 
 def test_voz_do_jarvis_nao_vira_comando(monkeypatch):
-    feitos = _rodar_com(monkeypatch, ["JARVIS, seu assistente, às suas ordens."],
+    feitos = _rodar_com(monkeypatch, ["Friday, seu assistente, às suas ordens."],
                         antes=_falando)
     assert feitos == []
 
 
 def test_jarvis_para_interrompe_a_fala(monkeypatch):
-    assert _rodar_com(monkeypatch, ["JARVIS, para!"], antes=_falando) == ["para"]
+    assert _rodar_com(monkeypatch, ["Friday, para!"], antes=_falando) == ["para"]
 
 
 def test_depois_do_fim_volta_ao_normal(monkeypatch):
@@ -151,7 +151,7 @@ def test_depois_do_fim_volta_ao_normal(monkeypatch):
         e.voz("fim")
         e.voz_ate = time.time() - 5   # o eco ja passou
         e.voz_desde = e.voz_ate - 3
-    assert _rodar_com(monkeypatch, ["JARVIS, abre o spotify"], antes=antes) == ["abre o spotify"]
+    assert _rodar_com(monkeypatch, ["Friday, abre o spotify"], antes=antes) == ["abre o spotify"]
 
 
 def test_intervalo_da_voz(monkeypatch):

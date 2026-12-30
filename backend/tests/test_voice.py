@@ -50,7 +50,7 @@ class TestTTSOutput:
         import asyncio
         try:
             from voice_v2.output import speak
-            asyncio.run(speak("Olá JARVIS! 🤖"))
+            asyncio.run(speak("Olá Friday! 🤖"))
         except (ImportError, Exception):
             pytest.skip()
 

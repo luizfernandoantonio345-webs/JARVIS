@@ -184,7 +184,7 @@ def test_processos_protegidos(pc):
     import psutil
 
     from pc_health import processes
-    assert processes.preview(os.getpid())["protected"]            # o proprio JARVIS
+    assert processes.preview(os.getpid())["protected"]            # a propria Friday
     if psutil.pid_exists(1):
         p1 = processes.preview(1)
         assert p1["protected"] and p1["token"] is None
@@ -370,7 +370,7 @@ def test_api_local_sem_autenticacao(pc, child):
 # ── voz, ferramentas, stream ─────────────────────────────────────────────────
 
 @pytest.mark.parametrize("frase,nome", [
-    ("Jarvis, como está meu PC?", "pc_status"), ("saúde do computador", "pc_status"),
+    ("Friday, como está meu PC?", "pc_status"), ("saúde do computador", "pc_status"),
     ("o pc está lento", "pc_status"), ("o que está pesando o PC?", "pc_top"),
     ("quais programas estão consumindo mais memória", "pc_top"),
     ("limpar arquivos temporários", "pc_limpar"), ("limpa o PC", "pc_limpar"),

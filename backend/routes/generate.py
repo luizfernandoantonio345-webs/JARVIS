@@ -1,5 +1,5 @@
 """
-Generate Route — JARVIS v8.0
+Generate Route — Friday v8.0
 15 sub-endpoints: código, testes, docs, regex, diagrams, API spec, Dockerfile,
 README, refactor, convert, explain, fix, review, optimize, summarize.
 """

@@ -22,7 +22,7 @@ def _limpo():
 
 @pytest.mark.parametrize("frase,esperado", [
     ("feito", {"intent": "lembrete_feito"}),
-    ("Jarvis, já fiz", {"intent": "lembrete_feito"}),
+    ("Friday, já fiz", {"intent": "lembrete_feito"}),
     ("tô indo", {"intent": "lembrete_feito"}),
     ("hoje não", {"intent": "lembrete_pulado"}),
     ("pula hoje", {"intent": "lembrete_pulado"}),

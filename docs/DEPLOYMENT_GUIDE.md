@@ -1,7 +1,7 @@
 
-# JARVIS v6.0 — Deployment Guide
+# Friday v6.0 — Deployment Guide
 
-Complete step-by-step guide to deploy JARVIS v6.0 to production.
+Complete step-by-step guide to deploy Friday v6.0 to production.
 
 **Estimated time**: 30-45 minutes (including Ollama setup)
 
@@ -32,7 +32,7 @@ Complete step-by-step guide to deploy JARVIS v6.0 to production.
 ```bash
 cd c:\Users\YourUsername  # or /home/username
 git clone https://github.com/cibernetico/JARVIS.git
-cd JARVIS
+cd Friday
 ```
 
 ---
@@ -295,13 +295,13 @@ sudo journalctl -u jarvis -f
 choco install nssm
 
 # Register service
-nssm install JARVIS "C:\Users\cibernetico\JARVIS\venv311\Scripts\python.exe" "-m uvicorn backend.main:app --host 0.0.0.0 --port 8000"
+nssm install Friday "C:\Users\cibernetico\JARVIS\venv311\Scripts\python.exe" "-m uvicorn backend.main:app --host 0.0.0.0 --port 8000"
 
 # Start
-nssm start JARVIS
+nssm start Friday
 
 # Check status
-nssm status JARVIS
+nssm status Friday
 ```
 
 ### Option C: Docker Compose

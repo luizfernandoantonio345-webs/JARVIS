@@ -68,12 +68,12 @@ async def test_index_document_returns_chunk_count():
 async def test_get_rag_context_after_index():
     from services.rag_service import index_document, get_rag_context
     await index_document(
-        "JARVIS usa Ollama para rodar modelos de linguagem localmente. "
+        "Friday usa Ollama para rodar modelos de linguagem localmente. "
         "O modelo padrão para desenvolvimento é qwen2:0.5b. "
         "Para a escola é usado mistral:7b com 32GB de RAM.",
         metadata={"source": "jarvis_docs.txt"}
     )
-    result = await get_rag_context("qual modelo o JARVIS usa?")
+    result = await get_rag_context("qual modelo a Friday usa?")
     # Pode ser vazio se relevância abaixo do threshold, mas deve ser string
     assert isinstance(result, str)
 

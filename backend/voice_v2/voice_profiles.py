@@ -1,5 +1,5 @@
 """
-Perfis de voz do JARVIS.
+Perfis de voz da Friday.
 
 O que faz uma voz soar como o JARVIS do Stark não é a identidade de quem fala
 — é o CARÁTER dela: grave, pausada, articulada, sem entusiasmo. Uma voz que
@@ -77,6 +77,14 @@ PERFIS: dict[str, PerfilVoz] = {
         pitch="-12Hz",
         alternativas=("en-GB-ThomasNeural", "en-US-GuyNeural"),
     ),
+    "friday": PerfilVoz(
+        nome="friday",
+        descricao="Assistente feminina: clara, próxima e ágil.",
+        voice="pt-BR-FranciscaNeural",
+        rate="+4%",
+        pitch="+0Hz",
+        alternativas=("pt-BR-ThalitaMultilingualNeural", "pt-PT-RaquelNeural"),
+    ),
     "ultron": PerfilVoz(
         nome="ultron",
         descricao=(
@@ -106,7 +114,7 @@ PERFIS: dict[str, PerfilVoz] = {
     ),
 }
 
-PERFIL_PADRAO = "jarvis"
+PERFIL_PADRAO = "friday"
 
 # Cache da lista real de vozes: a consulta é de rede e não muda durante a sessão.
 _vozes_disponiveis: set[str] | None = None

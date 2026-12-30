@@ -1,6 +1,6 @@
-# JARVIS v6.0 — API Documentation
+# Friday v6.0 — API Documentation
 
-Complete REST & WebSocket API reference for JARVIS v6.0.
+Complete REST & WebSocket API reference for Friday v6.0.
 
 **Base URL**: `http://localhost:8000`  
 **WebSocket URL**: `ws://localhost:8000/ws/jarvis`
@@ -78,7 +78,7 @@ curl http://localhost:8000/metrics
 
 ### POST /chat
 
-Send a message to JARVIS and get a response.
+Send a message to Friday and get a response.
 
 **Request**:
 ```bash
@@ -164,7 +164,7 @@ Convert text to speech (PT-BR).
 ```bash
 curl -X POST http://localhost:8000/tts \
   -H "Content-Type: application/json" \
-  -d '{"text": "Olá, bem-vindo ao JARVIS"}' \
+  -d '{"text": "Olá, bem-vindo à Friday"}' \
   --output audio.mp3
 ```
 
@@ -210,7 +210,7 @@ Synthesize speech with "Iron Man" voice profile (faster, lower pitch).
 ```bash
 curl -X POST http://localhost:8000/tts-iron/tts \
   -H "Content-Type: application/json" \
-  -d '{"text": "I am JARVIS"}'
+  -d '{"text": "I am Friday"}'
 ```
 
 **Response**: Same as `/tts` endpoint (MP3 audio)
@@ -448,7 +448,7 @@ Connect to WebSocket for real-time communication:
 const ws = new WebSocket('ws://localhost:8000/ws/jarvis');
 
 ws.onopen = () => {
-    console.log('Connected to JARVIS');
+    console.log('Connected to Friday');
 };
 
 ws.onmessage = (event) => {
@@ -461,7 +461,7 @@ ws.onerror = (error) => {
 };
 
 ws.onclose = () => {
-    console.log('Disconnected from JARVIS');
+    console.log('Disconnected from Friday');
 };
 ```
 
@@ -472,7 +472,7 @@ ws.onclose = () => {
 ```json
 {
   "type": "message",
-  "data": "Hello JARVIS",
+  "data": "Hello Friday",
   "session_id": "user-session-123"
 }
 ```
@@ -582,7 +582,7 @@ All errors follow this format:
 
 ## Authentication
 
-Currently, JARVIS uses session-based authentication via `session_id`.
+Currently, Friday uses session-based authentication via `session_id`.
 
 For future OAuth integration, include Authorization header:
 

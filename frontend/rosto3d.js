@@ -1,5 +1,5 @@
 /*
- * Rosto 3D holografico do JARVIS (visual novo, no lugar do nucleo).
+ * Rosto 3D holografico da Friday (visual novo, no lugar do nucleo).
  *
  * Adaptado do componente JarvisFace.tsx (React) para o frontend sem build:
  *   - malha facial com 52 blendshapes ARKit (vendor/rosto/facecap.glb);
@@ -67,7 +67,7 @@ function lerAudio(a) {
     return s / ((i1 - i0 + 1) * 255);
   };
   // gate de ruido + curva de resposta: a boca nao "treme" no silencio.
-  // Calibrado na voz do JARVIS (com o efeito "voz de IA"): RMS ~0,03-0,12.
+  // Calibrado na voz da Friday (com o efeito "voz de IA"): RMS ~0,03-0,12.
   const level = Math.min(1, Math.max(0, (rms - 0.015) * 9));
   return { level, low: banda(80, 500), mid: banda(500, 2000), high: banda(2000, 6000) };
 }

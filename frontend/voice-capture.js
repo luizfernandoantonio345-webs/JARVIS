@@ -3,10 +3,10 @@
  *
  * Camada 1 de ruido: o microfone abre com noiseSuppression, echoCancellation
  * e autoGainControl do WebRTC (o mesmo processamento do Meet), que limpa
- * ventilador, teclado e o eco da propria voz do JARVIS saindo da caixa.
+ * ventilador, teclado e o eco da propria voz da Friday saindo da caixa.
  *
  * O audio corre o tempo todo num buffer circular dos ultimos 6 s. Quando o
- * reconhecimento do Chrome percebe "JARVIS", a gravacao comeca com os segundos
+ * reconhecimento do Chrome percebe "Friday", a gravacao comeca com os segundos
  * anteriores ja incluidos (pre-roll) — a frase inteira chega ao Whisper, mesmo
  * que a deteccao tenha atrasado. O fim e decidido por silencio: o nivel de
  * ruido de fundo e medido continuamente e "fala" e o que passa dele.
@@ -29,7 +29,7 @@
   const SURDO_APOS_BIPE_MS = 450; // o proprio bipe nao conta como fala
   const FALA_MIN_BLOCOS = 3;      // ~130 ms seguidos acima do ruido = fala (estalo nao conta)
   let _surdoAte = 0;
-  const PAUSA_WAKE_MS = 450;     // pausa depois de so "JARVIS": hora do bipe
+  const PAUSA_WAKE_MS = 450;     // pausa depois de so "Friday": hora do bipe
   const ESPERA_POS_WAKE_MS = 7000; // depois do bipe, tempo para comecar a falar
   const MAX_MS = 20000;          // comando mais longo que isto e cortado
   const ESPERA_FALA_MS = 6000;   // armado, sem ninguem falar: desiste
@@ -115,8 +115,8 @@
     if (fala) { cap.ultimaFala = agora; cap.ouviuFala = true; cap.pico = Math.max(cap.pico, rms); }
     const dur = agora - cap.inicio;
     const pausa = agora - cap.ultimaFala;
-    // Disse so "JARVIS" e parou: bipe na hora e continua gravando o comando
-    // na MESMA captura (o Whisper recebe "Jarvis ... o que e Python").
+    // Disse so "Friday" e parou: bipe na hora e continua gravando o comando
+    // na MESMA captura (o Whisper recebe "Friday ... o que e Python").
     if (cap.ouviuFala && !cap.estendida && cap.soWake && pausa > PAUSA_WAKE_MS && cap.soWake()) {
       cap.estendida = true;
       cap.ouviuFala = false;

@@ -1,4 +1,4 @@
-# JARVIS — MINIMAL REQUIREMENTS (Only essentials to run backend)
+# Friday — MINIMAL REQUIREMENTS (Only essentials to run backend)
 fastapi==0.115.0
 uvicorn[standard]==0.32.0
 pydantic==2.8.2

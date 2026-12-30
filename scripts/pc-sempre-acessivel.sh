@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deixa o notebook ACESSÍVEL de qualquer lugar mesmo com a tampa fechada:
-# na tomada, fechar a tampa NÃO suspende -> continua no Tailscale e o JARVIS
+# na tomada, fechar a tampa NÃO suspende -> continua no Tailscale e a Friday
 # responde de onde você estiver. (A tela apaga; o consumo é baixo.)
 # Rode UMA vez, no PC:  sudo ./scripts/pc-sempre-acessivel.sh
 set -euo pipefail
@@ -13,7 +13,7 @@ fi
 install -d /etc/systemd/logind.conf.d
 cat > /etc/systemd/logind.conf.d/jarvis-ficar-acordado.conf <<'CONF'
 [Login]
-# JARVIS: com a tampa fechada o notebook continua ligado (na tomada),
+# Friday: com a tampa fechada o notebook continua ligado (na tomada),
 # pra ficar acessível pelo Tailscale de qualquer lugar.
 HandleLidSwitch=ignore
 HandleLidSwitchExternalPower=ignore
@@ -31,5 +31,5 @@ fi
 systemctl restart systemd-logind
 echo
 echo "Pronto. Agora, NA TOMADA, você pode fechar a tampa e o notebook continua"
-echo "ligado e acessível pelo Tailscale. (Tela apaga, mas o JARVIS segue de pé.)"
+echo "ligado e acessível pelo Tailscale. (Tela apaga, mas a Friday segue de pé.)"
 echo "Confira com: systemctl status systemd-logind --no-pager | head"

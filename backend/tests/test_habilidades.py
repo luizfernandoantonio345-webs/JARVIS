@@ -18,7 +18,7 @@ def hab(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("frase,gatilho,alvo", [
-    ("Jarvis, quando eu disser modo foco, toca lo-fi no YouTube", "modo foco", "toca lo-fi no YouTube"),
+    ("Friday, quando eu disser modo foco, toca lo-fi no YouTube", "modo foco", "toca lo-fi no YouTube"),
     ("quando eu falar bom dia é pra tocar minha playlist Bom Dia", "bom dia", "tocar minha playlist Bom Dia"),
     ("quando eu disser academia quer dizer qual a minha rotina de hoje", "academia", "qual a minha rotina de hoje"),
     ("quando eu disser hora do inglês, faça abrir o Duolingo", "hora do inglês", "abrir o Duolingo"),
@@ -26,7 +26,7 @@ def hab(tmp_path, monkeypatch):
 def test_ensinar_por_voz(hab, frase, gatilho, alvo):
     fala = hab.comando(frase)
     assert fala and gatilho in fala
-    assert hab.traduzir(f"Jarvis, {gatilho}!") == alvo
+    assert hab.traduzir(f"Friday, {gatilho}!") == alvo
 
 
 def test_frase_normal_nao_e_atalho(hab):
@@ -73,9 +73,9 @@ def test_rota_usa_o_atalho_e_anota_a_frase_original(client, hab, monkeypatch):
     monkeypatch.setattr(chat_mod, "try_command", lambda m, s: vistos.append(m) or {"reply": "ok"})
     monkeypatch.setattr(chat_mod, "_instant_para_resposta", lambda i: ("Tocando lo-fi.", "Tocando lo-fi."))
     client.post("/chat/stream", json={"message": "quando eu disser modo foco, toca lo-fi", "session_id": "s"})
-    r = client.post("/chat/stream", json={"message": "Jarvis, modo foco", "session_id": "s"})
+    r = client.post("/chat/stream", json={"message": "Friday, modo foco", "session_id": "s"})
     assert vistos == ["toca lo-fi"]
     assert json.loads(r.text.splitlines()[0][6:])["response"] == "Tocando lo-fi."
     c = caderno._conn()
-    assert c.execute("SELECT pergunta FROM experiencias").fetchall() == [("Jarvis, modo foco",)]
+    assert c.execute("SELECT pergunta FROM experiencias").fetchall() == [("Friday, modo foco",)]
     c.close()

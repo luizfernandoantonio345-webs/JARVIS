@@ -1,5 +1,5 @@
 """
-Canonical WebSocket message schemas for JARVIS v5.0.
+Canonical WebSocket message schemas for Friday v5.0.
 
 SINGLE SOURCE OF TRUTH — import from here everywhere.
 Never send raw dict over WebSocket; always use JarvisWSMessage.model_dump().

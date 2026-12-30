@@ -19,7 +19,7 @@ class PlannerAgent(BaseAgent):
     ROLE = "planner"
 
     SYSTEM_PROMPT = """\
-You are the Planner Agent inside the JARVIS multi-agent system.
+You are the Planner Agent inside the Friday multi-agent system.
 
 ## Role
 Decompose a high-level user goal into an ordered, structured execution plan.

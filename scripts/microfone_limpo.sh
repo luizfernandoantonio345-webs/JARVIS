@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Microfone limpo para o JARVIS: supressao de ruido + cancelamento de eco
+# Microfone limpo para a Friday: supressao de ruido + cancelamento de eco
 # (WebRTC, modulo que ja vem no PipeWire do Ubuntu; nada para instalar).
 #
 #   ./scripts/microfone_limpo.sh            liga e vira o microfone padrao
@@ -7,7 +7,7 @@
 #
 # Por que: o microfone digital do notebook tem chiado constante (~-34 dBFS,
 # medido em 28/11) e a voz baixa some no chiado -- nem o Whisper entende.
-# E a voz do JARVIS pela caixa de som volta pelo microfone.
+# E a voz da Friday pela caixa de som volta pelo microfone.
 set -euo pipefail
 CONF="$HOME/.config/pipewire/pipewire.conf.d/60-jarvis-mic-limpo.conf"
 
@@ -26,7 +26,7 @@ fi
 
 mkdir -p "$(dirname "$CONF")"
 cat > "$CONF" <<'EOF'
-# JARVIS: microfone com supressao de ruido + cancelamento de eco (WebRTC).
+# Friday: microfone com supressao de ruido + cancelamento de eco (WebRTC).
 # monitor.mode: usa o que toca na saida padrao como referencia do eco, sem
 # trocar a saida de som do sistema. Desfazer: scripts/microfone_limpo.sh desligar
 context.modules = [
@@ -41,7 +41,7 @@ context.modules = [
         webrtc.gain_control = false
       }
       capture.props = { node.name = "capture.jarvis_ec" node.passive = true }
-      source.props  = { node.name = "jarvis_mic_limpo" node.description = "Microfone limpo (JARVIS)" }
+      source.props  = { node.name = "jarvis_mic_limpo" node.description = "Microfone limpo (Friday)" }
     }
   }
 ]
@@ -53,9 +53,9 @@ if [[ -z "$ID" ]]; then
     echo "  ✘ o microfone limpo nao apareceu; desfazendo"; rm -f "$CONF"; reiniciar_audio; exit 1
 fi
 wpctl set-default "$ID"
-echo "  ✔ 'Microfone limpo (JARVIS)' e agora o microfone padrao"
+echo "  ✔ 'Microfone limpo (Friday)' e agora o microfone padrao"
 if systemctl --user is-active --quiet jarvis.service; then
     systemctl --user restart jarvis.service
-    echo "  ✔ JARVIS reiniciado com o microfone novo"
+    echo "  ✔ Friday reiniciada com o microfone novo"
 fi
 echo "  Se piorar algo (chamadas, gravacoes):  ./scripts/microfone_limpo.sh desligar"

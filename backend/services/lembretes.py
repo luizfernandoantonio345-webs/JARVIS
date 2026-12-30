@@ -540,7 +540,7 @@ JANELA_RESPOSTA_S = 1800
 ADIAR_PADRAO_S = 600
 _disparado: dict = {}
 
-_FIM = r"(?:\s+(?:jarvis|senhor|obrigado|valeu))*"
+_FIM = r"(?:\s+(?:(?:friday|jarvis)|senhor|obrigado|valeu))*"
 _FEITO = re.compile(r"(?:ja\s+)?(?:feito|fiz|ja fiz|fui|ja fui|terminei|conclui|concluido|pronto|to indo|estou indo|"
                     r"indo|ja estou indo|ja to indo|ok feito|feito ja|cumprido)" + _FIM)
 _PULAR = re.compile(r"(?:hoje nao|hoje nao vai dar|nao vou(?: hoje)?|pula(?:r)?(?: hoje| essa| esse| esta)?|"
@@ -563,7 +563,7 @@ def _ativo_disparo() -> dict | None:
 def resposta_ao_disparo(t: str) -> dict | None:
     if not _ativo_disparo():
         return None
-    t = re.sub(r"^(?:(?:ei|ok|oi)\s+)?jarvis\b\W*", "", t.strip()).strip(" .!,")
+    t = re.sub(r"^(?:(?:ei|ok|oi)\s+)?(?:friday|jarvis)\b\W*", "", t.strip()).strip(" .!,")
     if _FEITO.fullmatch(t):
         return {"intent": "lembrete_feito"}
     if _PULAR.fullmatch(t):
@@ -670,7 +670,7 @@ async def laco(falar) -> None:
                 marcar_disparo(texto)
                 msg = mensagem_de_disparo(texto, quando)
                 log.info("[LEMBRETE] %s", msg)
-                _notificar("JARVIS — lembrete", msg)
+                _notificar("Friday — lembrete", msg)
                 await falar(msg)
         except Exception as e:
             log.warning("[LEMBRETE] falha no disparo: %s", e)

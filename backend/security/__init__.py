@@ -1,1 +1,1 @@
-# JARVIS Security Module — autenticação, detecção de ameaças, defesa ativa
+# Friday Security Module — autenticação, detecção de ameaças, defesa ativa

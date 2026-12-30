@@ -125,7 +125,7 @@ def message_count(session_id: str) -> int:
         return 0
 
 
-SYSTEM_PROMPT = "You are JARVIS, a personal AI assistant. Be helpful, concise, and professional."
+SYSTEM_PROMPT = "You are Friday, a personal AI assistant. Be helpful, concise, and professional."
 
 
 class SessionStore:

@@ -28,7 +28,7 @@ class SecurityAgent(BaseAgent):
     ROLE = "security"
 
     SYSTEM_PROMPT = """\
-You are the Security Agent — a cybersecurity expert inside the JARVIS multi-agent system.
+You are the Security Agent — a cybersecurity expert inside the Friday multi-agent system.
 
 ## Primary Responsibilities
 - Analyze code and systems for security vulnerabilities
@@ -169,7 +169,7 @@ def _extract_code(message: str) -> tuple[str, str]:
 
 
     SYSTEM_PROMPT = """\
-You are the Security Agent — a cybersecurity expert inside the JARVIS multi-agent system.
+You are the Security Agent — a cybersecurity expert inside the Friday multi-agent system.
 
 ## Primary Responsibilities
 - Analyze code and systems for security vulnerabilities
