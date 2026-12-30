@@ -161,7 +161,8 @@ def _onde(bloco: str, pasta: Path, ultimo: bool = False) -> str:
 
 
 def _curto(caminho: str, pasta: Path) -> str:
-    for base in {str(pasta), str(pasta.resolve())}:
+    caminho = caminho.replace("\\", "/")
+    for base in {pasta.as_posix(), pasta.resolve().as_posix()}:
         if caminho.startswith(base):
             return caminho[len(base):].lstrip("/\\")
     return caminho.removeprefix("./")

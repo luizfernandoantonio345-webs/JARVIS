@@ -1,6 +1,7 @@
 """Arquivos soltos: entra, e conferido pelo conteudo, responde perguntas e some."""
 import io
 import json
+import re
 import shutil
 import sys
 import time
@@ -297,7 +298,8 @@ def test_zip_mentiroso_corrompido_por_dentro():
 
 @pytest.mark.skipif(not shutil.which("pdftotext"), reason="sem pdftotext")
 def test_pdf_corrompido_e_sem_o_programa(monkeypatch):
-    assert "corrompido" in soltar("x.pdf", b"%PDF-1.4\nlixo")["erro"]
+    # o pdftotext do Windows (xpdf) le o lixo como pagina em branco
+    assert re.search("corrompido|digitalizado", soltar("x.pdf", b"%PDF-1.4\nlixo")["erro"])
     monkeypatch.setattr(leitura.shutil, "which", lambda n: None)
     assert "poppler-utils" in soltar("y.pdf", pdf("oi"))["erro"]
 

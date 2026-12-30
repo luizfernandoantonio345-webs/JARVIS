@@ -180,3 +180,12 @@ def pytest_collection_modifyitems(items):
     for item in items:
         if "slow" in item.nodeid or "llm" in item.nodeid.lower():
             item.add_marker(pytest.mark.slow)
+
+
+@pytest.fixture(autouse=True)
+def _disjuntor_fechado():
+    """Um teste que ve o Ollama fora do ar abria o disjuntor para os seguintes:
+    o resultado dependia da ordem dos arquivos."""
+    from ai import client
+    client._fechar_disjuntor()
+    yield

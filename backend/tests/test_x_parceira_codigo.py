@@ -204,7 +204,9 @@ def test_erro_de_importacao_e_pasta_sem_testes(raiz):
 
 
 def test_demorado_segue_no_fundo_avisa_e_e_um_por_vez(raiz, monkeypatch):
-    escreve(raiz / "sistema-acai", test_lento_py="import time\n\n\ndef test_a():\n    time.sleep(3)\n")
+    escreve(raiz / "sistema-acai", test_lento_py=(
+        "import time\nfrom pathlib import Path\n\n\ndef test_a():\n    fim = time.time() + 60\n"
+        "    while not Path(__file__).with_name('solta').exists() and time.time() < fim:\n        time.sleep(0.05)\n"))
     avisos = []
     monkeypatch.setattr(extras, "avisar", lambda t: avisos.append(t) or True)
     monkeypatch.setattr(pc, "ESPERA_S", 0.2)
@@ -212,6 +214,7 @@ def test_demorado_segue_no_fundo_avisa_e_e_um_por_vez(raiz, monkeypatch):
     r = testes.rodando()
     assert "Ainda estou rodando" in diz("roda os testes do açaí") and "ainda estão rodando" in diz("resultado dos testes")
     assert "rodando agora" in diz("como está o projeto açaí?")
+    (raiz / "sistema-acai" / "solta").touch()
     assert r.pronto.wait(40)
     for _ in range(50):
         if avisos:

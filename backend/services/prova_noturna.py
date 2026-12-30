@@ -119,7 +119,7 @@ def juntar_correcoes(desde: float) -> int:
     casos = casos_das_correcoes()
     if not casos:
         return 0
-    arq = max(arqs, key=lambda a: a.stat().st_mtime)
+    arq = max(arqs, key=lambda a: (a.stat().st_mtime, a.name))      # no Windows duas gravacoes podem ter a mesma hora
     p = json.loads(arq.read_text(encoding="utf-8"))
     certos = sum(c["ok"] for c in casos)
     p["casos"] = [c for c in p.get("casos", []) if c.get("cat") != "correcao"] + casos
