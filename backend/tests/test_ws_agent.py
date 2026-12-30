@@ -100,22 +100,6 @@ def app():
     return main.app
 
 
-@pytest.fixture(autouse=True)
-def sem_rede(monkeypatch):
-    """
-    O caminho de conversa tenta o Ollama e espera 120s por tentativa. Nenhum
-    teste aqui quer exercitar isso: o alvo é o protocolo do socket.
-    """
-    import agents.master_orchestrator as mo
-
-    class _Orquestrador:
-        async def execute(self, texto, session_id, on_token=None):
-            resposta = "Bom dia, Sir."
-            if on_token:
-                await on_token(resposta)
-            return resposta
-
-    monkeypatch.setattr(mo, "get_orchestrator", lambda: _Orquestrador())
 
 
 def _pedido(comando: str = "rm -rf build", motivo: str = "apaga arquivos recursivamente, sem lixeira"):
@@ -236,17 +220,16 @@ async def test_confirmacao_orfa_recebe_ack_negativo(app):
 async def test_heartbeat_json_nao_vira_chat(app, monkeypatch):
     """O frontend manda {"type":"ping"} a cada 30s e {"type":"pong"} em resposta
     ao ping do servidor. Nenhum dos dois pode chegar ao modelo como mensagem."""
-    import agents.master_orchestrator as mo
+    from services import chat_service as cs
     textos = []
 
-    class _Orq:
-        async def execute(self, texto, session_id, on_token=None):
-            textos.append(texto)
-            if on_token:
-                await on_token("Bom dia, Sir.")
-            return "Bom dia, Sir."
+    def _modelo(texto, session_id):
+        textos.append(texto)
+        yield {"type": "token", "content": "Bom dia, Sir."}
+        yield {"type": "done", "action": "chat_fast", "task_id": None}
 
-    monkeypatch.setattr(mo, "get_orchestrator", lambda: _Orq())
+    monkeypatch.setattr(cs, "etapas_rapidas", lambda m, s="default", r=None: (None, m))
+    monkeypatch.setattr(cs, "process_message_stream", _modelo)
 
     async with SocketFalso(app) as ws:
         await ws.receber()
@@ -265,16 +248,16 @@ def test_tokens_pelo_ws_chegam_sem_repeticao_e_sem_cortar_o_fim(monkeypatch, cli
     """Antes: tokens[-3:] tambem no gatilho por tempo (duplicava) e o resto
     depois do ultimo envio nunca saia."""
     import time as _t
-    from agents import master_orchestrator as mo
+    from services import chat_service as cs
 
-    class _Orq:
-        async def execute(self, data, sid, on_token=None):
-            for tok in ["Bom", " dia", ",", " senhor", "."]:
-                await on_token(tok)
-                _t.sleep(0.1)  # forca o gatilho por tempo
-            return "Bom dia, senhor."
+    def _modelo(data, sid):
+        for tok in ["Bom", " dia", ",", " senhor", "."]:
+            yield {"type": "token", "content": tok}
+            _t.sleep(0.1)
+        yield {"type": "done", "action": "chat_fast", "task_id": None}
 
-    monkeypatch.setattr(mo, "get_orchestrator", lambda: _Orq())
+    monkeypatch.setattr(cs, "etapas_rapidas", lambda m, s="default", r=None: (None, m))
+    monkeypatch.setattr(cs, "process_message_stream", _modelo)
     with client.websocket_connect("/ws/jarvis") as ws:
         ws.receive_json()
         ws.send_text("me conta uma curiosidade")

@@ -131,20 +131,11 @@ def _eventos(r):
 
 @pytest.fixture
 def rota(cad, monkeypatch):
-    from routes import chat as chat_mod
-    monkeypatch.setattr(chat_mod, "_with_memory_context", lambda m: m)
-    monkeypatch.setattr(chat_mod, "_comando_v6", lambda m: None)
+    from services import chat_service as chat_mod
+    monkeypatch.setattr(chat_mod, "_comando_v6", lambda m, s="": None)
     monkeypatch.setattr(chat_mod, "try_command", lambda m, s: None)
     monkeypatch.setattr(chat_mod, "_try_instant_agent", lambda m: None)
     monkeypatch.setattr(chat_mod, "_modo_dono", lambda m: None)
-
-    class Cls:
-        def classify(self, msg):
-            return "complex"
-
-        def get_simple_response(self, msg, sid):
-            return None
-    monkeypatch.setattr(chat_mod, "get_intent_classifier", lambda: Cls())
     return chat_mod
 
 

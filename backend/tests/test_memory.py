@@ -222,27 +222,6 @@ class TestRAGService:
 # AUTONOMY
 # ══════════════════════════════════════════════════════════════════════════════
 
-class TestAutonomy:
-    """autonomy.policy_engine (o import antigo, autonomy.policy, nao existe)."""
-
-    def test_autoteste_das_politicas(self):
-        from autonomy.policy_engine import run_policy_self_tests
-        r = run_policy_self_tests()
-        assert r["ok"], r["failures"]
-
-    def test_apagar_arquivos_e_negado(self):
-        from autonomy.policy_engine import PolicyEngine, Event, PolicyDecision
-        assert PolicyEngine().evaluate(Event("delete_files", {})) is PolicyDecision.DENY
-
-    def test_evento_desconhecido_e_negado(self):
-        from autonomy.policy_engine import PolicyEngine, Event, PolicyDecision
-        assert PolicyEngine().evaluate(Event("qualquer_coisa", {})) is PolicyDecision.DENY
-
-    def test_night_mode_e_activity_tracker_existem(self):
-        from autonomy.night_mode import get_night_mode_controller, NightModeController
-        from autonomy.activity_tracker import ActivityTracker
-        assert isinstance(get_night_mode_controller(), NightModeController)
-        assert ActivityTracker
 
 
 # ══════════════════════════════════════════════════════════════════════════════

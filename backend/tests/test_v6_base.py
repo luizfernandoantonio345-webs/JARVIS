@@ -222,9 +222,10 @@ def test_v6_vem_antes_do_command_agent(flags, monkeypatch):
     from fastapi.testclient import TestClient
     import globe.voice  # noqa: F401  registra os comandos do globo
     from routes import chat as rchat
+    from services import chat_service
     flags("globe")
     chamado = []
-    monkeypatch.setattr(rchat, "try_command", lambda *a, **k: chamado.append(a) or "abri o app")
+    monkeypatch.setattr(chat_service, "try_command", lambda *a, **k: chamado.append(a) or "abri o app")
     app = FastAPI()
     app.include_router(rchat.router, prefix="/chat")
     r = TestClient(app).post("/chat/stream", json={"message": "abrir o globo", "session_id": "t"})

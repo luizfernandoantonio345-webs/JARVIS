@@ -475,6 +475,11 @@ async def _aquecer_rag():
 
 
 async def _init_voice():
+    # JARVIS_VOICE_ENABLED=false desliga tudo (antes a opcao so aparecia no
+    # /health e o Whisper subia na GPU mesmo assim).
+    if os.getenv('JARVIS_VOICE_ENABLED', 'true').strip().lower() in ('false', '0', 'no', 'off'):
+        log.info('[VOICE] desligada (JARVIS_VOICE_ENABLED=false)')
+        return
     await asyncio.sleep(2)
     # Whisper do comando de voz ja carregado: o primeiro "JARVIS, ..." nao
     # paga a carga do modelo.
@@ -505,6 +510,11 @@ async def _init_voice():
     if _celular.ligado() and os.getenv('JARVIS_NO_DESKTOP') != '1':
         asyncio.create_task(_celular.laco())
 
+    # prova fixa toda noite (as 2h): avisa se um erro corrigido voltou
+    from services import prova_noturna as _prova_noturna
+    if _prova_noturna.ligado() and os.getenv('JARVIS_NO_DESKTOP') != '1':
+        asyncio.create_task(_prova_noturna.laco())
+
     # treino noturno do modelo proprio (as 3h, processo separado)
     from training import noturno as _noturno
     if _noturno.ligado() and os.getenv('JARVIS_NO_DESKTOP') != '1':
@@ -519,15 +529,13 @@ async def _executar_comando_voz(cmd: str):
     painel, pergunta de volta); sem janela, o backend executa e fala sozinho."""
     if await manager.enviar_locais({'type': 'comando_voz', 'texto': cmd}):
         return
-    from services.command_agent import try_command
     from voice_v2.escuta_local import tocar_wav
     from routes.jarvis_tts import sintetizar_wav
     if _STOP_FALA.match(cmd):
         return
-    resposta = await _comando_v6(cmd) or await asyncio.to_thread(try_command, cmd, 'voz_local')
-    if not resposta:
-        from services.chat_service import process_message
-        resposta = await asyncio.to_thread(process_message, cmd, 'voz_local')
+    from services import chat_service
+    r = await asyncio.to_thread(lambda: chat_service.coletar(chat_service.eventos(cmd, 'voz_local')))
+    resposta = r.get('fala') or r['response']
     log.info('[ESCUTA] resposta (sem janela): %s', (resposta or '')[:120])
     # sem janela nao ha tela: fala ate ~3 frases
     frases = re.split(r'(?<=[.!?])\s+', (resposta or '').strip())
@@ -558,10 +566,8 @@ async def _init_headset_pipeline():
     await asyncio.sleep(4)
     try:
         from voice_v2.voice_pipeline_v3 import get_voice_pipeline
-        from agents.master_orchestrator import get_orchestrator
         import main as _main_mod
         pipeline = get_voice_pipeline()
-        pipeline.orchestrator = get_orchestrator()
         pipeline.manager = _main_mod.manager
         await pipeline.initialize()
         log.info('[HEADSET_PIPELINE] Hands-free mode active')
@@ -598,26 +604,29 @@ async def _speak_boot():
 
 
 async def _prewarm_ollama():
-    await asyncio.sleep(5)
-    try:
-        from ai.client import get_ai_client
-        get_ai_client().call([{'role': 'user', 'content': 'respond with: ready'}])
-        log.info('[PREWARM] Ollama pre-carregado')
-    except Exception as e:
-        log.warning('[PREWARM] %s', e)
+    """Modelo de conversa carregado na GPU antes da primeira pergunta. Roda
+    numa thread: na versao antiga a chamada sincrona travava o servidor
+    inteiro (WebSocket e rotas) enquanto o modelo carregava. O Whisper so
+    sobe depois do modelo (stt_precise._esperar_llm_na_gpu)."""
+    from ai.client import carregar_modelo
+    await carregar_modelo()
+    log.info('[PREWARM] modelo carregado')
 
 
 async def _check_model_health():
-    """Check if configured model is available in Ollama."""
+    """Avisa no log se o modelo configurado nao esta no Ollama."""
     await asyncio.sleep(3)
     try:
         from ai.client import get_ai_client
         client = get_ai_client()
-        result = client.health_check()
-        if result.get("ok"):
-            log.info("[STARTUP] Modelo '%s' disponível", result.get("model", result.get("models", ["?"])[0] if result.get("models") else "?"))
-        else:
+        result = await asyncio.to_thread(client.health_check)
+        if not result.get("ok"):
             log.warning("[STARTUP] Ollama não disponível — modo offline")
+        elif not any(m == client.model or m.split(":")[0] == client.model for m in result.get("models", [])):
+            log.warning("[STARTUP] Modelo '%s' não está no Ollama: rode 'ollama pull %s'",
+                        client.model, client.model)
+        else:
+            log.info("[STARTUP] Modelo '%s' disponível", client.model)
     except Exception as e:
         log.warning("[STARTUP] Health check do modelo falhou: %s", e)
 
@@ -754,131 +763,50 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
 
             log.info('[WS] Input (%s): %s', session_id, data[:60])
             await ws.send_json(thinking_msg('Processing...'))
+            t0 = time.time()
 
-            # v6: comandos de frase exata (rotinas, timers, globo...). Com as
-            # flags desligadas devolve None e nada aqui muda.
-            v6 = await _comando_v6(data)
-            if v6 is not None:
-                await ws.send_json({'type': 'token', 'content': v6})
-                await ws.send_json({'type': 'done', 'action': 'v6', 'full_response': v6[:300]})
-                asyncio.create_task(_speak_bg(v6))
-                continue
-
-            # Comandos de PC (musica, midia, volume, apps, hora) pelo mesmo
-            # entendimento da caixa de texto: antes este caminho usava um agente
-            # antigo do Windows (notepad, calc, wt) e a mesma frase dava outro
-            # resultado aqui.
-            try:
-                from services.command_agent import try_command
-                pronto = await asyncio.to_thread(try_command, data, session_id)
-            except Exception as e:
-                log.warning('[WS] comando falhou: %s', e)
-                pronto = None
-            if pronto:
-                await ws.send_json({'type': 'done', 'action': 'command', 'full_response': pronto})
-                await manager.broadcast(speaking_msg(pronto))
-                continue
-
-            # Pedido de trabalho vai para o laço com ferramentas; conversa segue
-            # pelo caminho de sempre. Modelo pequeno com 9 schemas na frente de
-            # um "bom dia" se perde, e cada iteração é uma ida ao LLM.
+            # Pedido de trabalho vai para o laço com ferramentas (se nenhum
+            # comando pronto responder); conversa segue pelo caminho de sempre.
+            # Modelo pequeno com 9 schemas na frente de um "bom dia" se perde.
             usar_agente = False
             try:
                 from core.agent_bridge import precisa_de_ferramentas
                 usar_agente = precisa_de_ferramentas(data)
             except Exception as exc:
                 log.debug('[WS] detector de tarefa indisponível: %s', exc)
-
             if usar_agente:
-                full = await _rodar_agente(ws, data, session_id, ponte_ativa)
-                if full is not None:
-                    await ws.send_json({'type': 'done', 'action': 'agent',
-                                        'full_response': full[:300]})
-                    if full:
-                        asyncio.create_task(_speak_bg(full))
-                    await manager.broadcast(speaking_msg(full[:200]))
-                    continue
-                # Laço indisponível: cai no caminho de conversa sem reclamar.
-
-            tokens: List[str] = []
-            last_flush = [time.time()]
-            enviados = [0]  # quantos tokens ja foram ao cliente
-
-            async def on_tok(tok: str, tokens=tokens, last_flush=last_flush, enviados=enviados):
-                # Envia so o que ainda nao foi: antes mandava tokens[-3:] tambem
-                # no gatilho por tempo, e trechos chegavam duplicados.
-                tokens.append(tok)
-                now = time.time()
-                if len(tokens) - enviados[0] >= 3 or (now - last_flush[0]) > 0.08:
-                    pedaco = ''.join(tokens[enviados[0]:])
-                    enviados[0] = len(tokens)
-                    last_flush[0] = now
-                    try:
-                        await ws.send_json({'type': 'token', 'content': pedaco})
-                    except Exception:
-                        pass
-
-            full = ''
-            t0 = time.time()
-            try:
-                try:
-                    from agents.master_orchestrator import get_orchestrator
-                    full = await asyncio.wait_for(
-                        get_orchestrator().execute(data, session_id, on_token=on_tok),
-                        timeout=120.0
-                    )
-                except (ImportError, Exception) as e1:
-                    log.debug('[WS] Orch fallback: %s', e1)
-                    try:
-                        from ai.client import get_ai_client
-                        from services.session_store import SYSTEM_PROMPT
-                        msgs = [
-                            {'role': 'system', 'content': SYSTEM_PROMPT},
-                            {'role': 'user',   'content': data}
-                        ]
-                        full = await asyncio.wait_for(
-                            get_ai_client().stream_chat(msgs, on_tok),
-                            timeout=120.0
-                        )
-                    except Exception as e2:
-                        log.debug('[WS] Stream fallback: %s', e2)
-                        from services.chat_service import process_message
-                        full = await asyncio.get_event_loop().run_in_executor(
-                            None, process_message, data, session_id
-                        )
+                from services import chat_service
+                pronto, _ = await asyncio.to_thread(chat_service.etapas_rapidas, data, session_id)
+                if pronto is None:
+                    full = await _rodar_agente(ws, data, session_id, ponte_ativa)
+                    if full is not None:
+                        await ws.send_json({'type': 'done', 'action': 'agent',
+                                            'full_response': full[:300]})
                         if full:
-                            await on_tok(full)
+                            asyncio.create_task(_speak_bg(full))
+                        await manager.broadcast(speaking_msg(full[:200]))
+                        continue
+                    # Laço indisponível: cai no caminho de conversa sem reclamar.
 
+            try:
+                r = await asyncio.wait_for(_responder_ws(ws, data, session_id), timeout=180.0)
             except asyncio.TimeoutError:
-                full = 'A resposta demorou demais, senhor. Tente de novo.'
-                await on_tok(full)
-            except Exception as e:
-                log.error('[WS] Erro: %s', e)
-                full = 'Erro no sistema, senhor. Tente de novo.'
-                await on_tok(full)
-
-            # o que sobrou depois do ultimo envio (menos de 3 tokens, < 80 ms)
-            if enviados[0] < len(tokens):
-                try:
-                    await ws.send_json({'type': 'token', 'content': ''.join(tokens[enviados[0]:])})
-                except Exception:
-                    pass
-                enviados[0] = len(tokens)
-
+                r = {'response': 'A resposta demorou demais, senhor. Tente de novo.', 'fala': None,
+                     'action': 'erro'}
+                await ws.send_json({'type': 'token', 'content': r['response']})
+            full = r['response'] or ''
             elapsed = time.time() - t0
             log.info('[WS] Resposta em %.1fs', elapsed)
-
             await ws.send_json({
                 'type': 'done',
-                'action': 'chat',
-                'full_response': (full or '')[:300],
+                'action': r.get('action') or 'chat',
+                'full_response': full[:300],
                 'latency_ms': int(elapsed * 1000),
             })
-
-            if full:
-                asyncio.create_task(_speak_bg(full))
-
-            await manager.broadcast(speaking_msg((full or '')[:200]))
+            fala = r.get('fala') or full
+            if fala:
+                asyncio.create_task(_speak_bg(fala))
+            await manager.broadcast(speaking_msg(fala[:200]))
 
     except WebSocketDisconnect:
         log.info('[WS] Desconectado: %s', session_id)
@@ -886,6 +814,48 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
     except Exception as e:
         log.error('[WS] Erro fatal: %s', e)
         manager.disconnect(ws)
+
+
+async def _responder_ws(ws, texto: str, session_id: str) -> dict:
+    """O mesmo caminho do /chat/stream (services.chat_service.eventos), com os
+    tokens repassados ao socket enquanto chegam. Devolve chat_service.coletar()."""
+    from services import chat_service
+    loop = asyncio.get_running_loop()
+    fila: asyncio.Queue = asyncio.Queue()
+    fim = object()
+
+    def _produzir():
+        try:
+            for ev in chat_service.eventos(texto, session_id):
+                loop.call_soon_threadsafe(fila.put_nowait, ev)
+        finally:
+            loop.call_soon_threadsafe(fila.put_nowait, fim)
+
+    tarefa = loop.run_in_executor(None, _produzir)
+    recebidos: list[dict] = []
+    while True:
+        ev = await fila.get()
+        if ev is fim:
+            break
+        recebidos.append(ev)
+        tipo = ev.get('type')
+        try:
+            if tipo == 'token':
+                await ws.send_json({'type': 'token', 'content': ev.get('content', '')})
+            elif tipo == 'turbo':
+                await ws.send_json({'type': 'token', 'content': ev.get('response', '')})
+            elif tipo in ('reset', 'step', 'sources'):
+                await ws.send_json(ev)
+        except Exception:
+            pass   # socket caiu: a resposta termina e fica no historico
+    await tarefa
+    r = chat_service.coletar(recebidos)
+    if r['erro'] and not any(e.get('type') in ('token', 'turbo') for e in recebidos):
+        try:
+            await ws.send_json({'type': 'token', 'content': r['response']})
+        except Exception:
+            pass
+    return r
 
 
 AGENT_WS_TIMEOUT = float(os.getenv('JARVIS_AGENT_WS_TIMEOUT', '900'))
@@ -963,19 +933,6 @@ async def _rodar_agente(ws, objetivo: str, session_id: str, ponte_ativa: dict):
     return texto
 
 
-async def _comando_v6(texto: str):
-    """Resposta de um comando da v6 para a frase, ou None (fluxo da v5)."""
-    try:
-        from features import any_enabled
-        if not any_enabled():
-            return None
-        from features.commands import tentar
-        return await asyncio.to_thread(tentar, texto)
-    except Exception as exc:
-        log.debug('[V6] interceptador indisponivel: %s', exc)
-        return None
-
-
 async def _speak_bg(text: str):
     try:
         from voice_v2.output import speak
@@ -984,118 +941,7 @@ async def _speak_bg(text: str):
         log.debug('[TTS] %s', e)
 
 
-# ── Health & status ────────────────────────────────────────────────────────────
-@app.get('/health')
-async def health():
-    from ai.client import get_ai_client
-    ai_ok = False
-    model = ''
-    try:
-        h = get_ai_client().health_check()
-        ai_ok = h.get('ok', False)
-        model = h.get('models', ['?'])[0] if ai_ok else ''
-    except Exception:
-        pass
-
-    degraded = [] if ai_ok else ['ollama']
-    return {
-        'status': 'ok' if not degraded else 'degraded',
-        'version': '6.0',
-        'service': 'JARVIS API',
-        'models': {'local_model': model or 'offline'},
-        'degraded': degraded,
-    }
-
-
-@app.get('/status')
-async def status():
-    try:
-        from observability.metrics import get_metrics
-        uptime = get_metrics().snapshot().get('uptime', 0)
-    except Exception:
-        uptime = 0
-    return {
-        'jarvis': 'online',
-        'version': '8.0',
-        'model': os.getenv('JARVIS_MODEL', 'qwen2:0.5b'),
-        'uptime_seconds': uptime,
-        'voice': os.getenv('JARVIS_VOICE_ENABLED', 'true') == 'true',
-    }
-
-
-@app.get('/ping', include_in_schema=False)
-async def ping():
-    """Ultra-lightweight liveness probe — returns in <1ms."""
-    return {'pong': True, 'ts': time.time()}
-
-
-@app.get('/ready', include_in_schema=False)
-async def ready():
-    """Readiness probe — checks if Ollama is reachable."""
-    from config import get_config
-    cfg = get_config()
-    try:
-        import httpx
-        async with httpx.AsyncClient(timeout=1.5) as c:
-            r = await c.get(f"{cfg.ollama_url}/api/tags")
-            ollama_ok = r.status_code == 200
-    except Exception:
-        ollama_ok = False
-    status_code = 200 if ollama_ok else 503
-    return JSONResponse(
-        content={'ready': ollama_ok, 'ollama': 'up' if ollama_ok else 'down'},
-        status_code=status_code,
-    )
-
-
-@app.get('/capabilities', include_in_schema=False)
-async def capabilities():
-    """Lists all JARVIS v8.0 capabilities and endpoints."""
-    return {
-        'version': '8.0',
-        'features': {
-            'chat': 'POST /chat — conversação inteligente com streaming SSE',
-            'websocket': 'WS /ws/jarvis — chat em tempo real bidirecional',
-            'voice': 'POST /voice/command — STT → LLM → TTS pipeline completo',
-            'osint': 'POST /investigate — investigação OSINT (phone/IP/email/domain)',
-            'code_analysis': 'POST /analyze — análise de código com 25+ linguagens',
-            'architect': 'POST /architect — plano arquitetural completo com tech stack',
-            'generate': {
-                'code': 'POST /generate/code — gerar código a partir de descrição',
-                'tests': 'POST /generate/tests — gerar suite de testes',
-                'docs': 'POST /generate/docs — gerar documentação',
-                'regex': 'POST /generate/regex — gerar + explicar regex',
-                'diagram': 'POST /generate/diagram — gerar diagrama Mermaid',
-                'api': 'POST /generate/api — gerar especificação REST API',
-                'docker': 'POST /generate/docker — gerar Dockerfile + docker-compose',
-                'readme': 'POST /generate/readme — gerar README.md profissional',
-                'refactor': 'POST /generate/refactor — refatorar código',
-                'convert': 'POST /generate/convert — converter entre linguagens',
-                'explain': 'POST /generate/explain — explicar código/conceito',
-                'fix': 'POST /generate/fix — corrigir código com erro',
-                'review': 'POST /generate/review — code review profissional',
-                'optimize': 'POST /generate/optimize — otimizar performance/legibilidade',
-                'summarize': 'POST /generate/summarize — resumir texto/código/documento',
-            },
-            'tasks': 'POST /tasks — criar tarefa background + GET /tasks/{id} para status',
-            'memory': 'GET /memory/search?q=... — busca semântica na memória',
-            'agents': 'POST /agents/{role}/run — invocar agente especializado',
-            'metrics': 'GET /metrics — métricas do sistema (CPU/RAM/disco/rede)',
-            'health': 'GET /health — health check + Ollama status',
-            'network': 'GET /network/info — IP local para conectar celular',
-        },
-        'power_modes': {
-            'F2': 'OSINT Investigation',
-            'F3': 'Code Analysis',
-            'F4': 'System Architect',
-            'F5': 'Generate Code (novo v8.0)',
-            'F6': 'Summarize (novo v8.0)',
-        },
-        'agents': [
-            'Master Orchestrator', 'Dev Senior', 'Security/OSINT', 'Architect',
-            'QA/Testing', 'DevOps/Cloud', 'AI/ML', 'Project Manager', 'Critic',
-        ],
-    }
+# /health, /status, /ping, /ready e /capabilities: routes/health.py
 
 
 # ── /network — informações para acesso mobile e remoto ────────────────────────

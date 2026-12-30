@@ -211,8 +211,8 @@ def retorno(texto: str, sessao: str = "") -> str | None:
 
 
 # ── leitura ──────────────────────────────────────────────────────────────────
-def resumo(dias: float = 7, limite_falhas: int = 30) -> dict:
-    """Contagens por caminho, origem e resultado e as falhas mais recentes."""
+def resumo(dias: float = 7, limite_falhas: int = 30, lenta_ms: int = 20000) -> dict:
+    """Contagens por caminho, origem e resultado, as lentas e as falhas mais recentes."""
     desde = time.time() - dias * 86400
     c = _conn()
     try:
@@ -221,6 +221,7 @@ def resumo(dias: float = 7, limite_falhas: int = 30) -> dict:
                 f"SELECT {col}, COUNT(*) FROM experiencias WHERE ts >= ? GROUP BY {col} ORDER BY 2 DESC",
                 (desde,))}
         total = c.execute("SELECT COUNT(*) FROM experiencias WHERE ts >= ?", (desde,)).fetchone()[0]
+        lentas = c.execute("SELECT COUNT(*) FROM experiencias WHERE ts >= ? AND ms > ?", (desde, lenta_ms)).fetchone()[0]
         marcas = ",".join("?" * len(FALHAS))
         falhas, vistas = [], set()
         for pid, ts, perg, resp, res, cam in c.execute(
@@ -234,7 +235,7 @@ def resumo(dias: float = 7, limite_falhas: int = 30) -> dict:
                            "pergunta": perg, "resposta": resp[:200], "resultado": res, "caminho": cam})
             if len(falhas) >= limite_falhas:
                 break
-        return {"dias": dias, "total": total, "por_caminho": contar("caminho"),
+        return {"dias": dias, "total": total, "lentas": lentas, "por_caminho": contar("caminho"),
                 "por_origem": contar("origem"), "por_resultado": contar("resultado"),
                 "falhas": falhas}
     finally:

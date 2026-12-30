@@ -77,6 +77,8 @@ def corrigir(caso: dict, res: dict) -> list[str]:
     for rx in caso.get("nao", []):
         if re.search(rx, texto):
             falhas.append(f"nao devia /{rx}/")
+    if caso.get("max_ms") and res.get("ms", 0) > caso["max_ms"]:
+        falhas.append(f"lento: {res['ms']} ms (maximo {caso['max_ms']})")
     if caso.get("caminho") and res["caminho"] != caso["caminho"]:
         falhas.append(f"caminho {res['caminho']} (esperado {caso['caminho']})")
     return falhas

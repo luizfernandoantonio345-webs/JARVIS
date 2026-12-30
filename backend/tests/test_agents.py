@@ -253,44 +253,6 @@ class TestSecurityAgent:
 # ORCHESTRATOR
 # ══════════════════════════════════════════════════════════════════════════════
 
-class TestMasterOrchestrator:
-    def test_orchestrator_importable(self):
-        try:
-            from agents.master_orchestrator import get_orchestrator
-            assert callable(get_orchestrator)
-        except ImportError:
-            pytest.skip()
-
-    def test_orchestrator_returns_object(self):
-        try:
-            from agents.master_orchestrator import get_orchestrator
-            assert get_orchestrator() is not None
-        except (ImportError, Exception):
-            pytest.skip()
-
-    def test_orchestrator_singleton(self):
-        try:
-            from agents.master_orchestrator import get_orchestrator
-            assert get_orchestrator() is get_orchestrator()
-        except (ImportError, Exception):
-            pytest.skip()
-
-    def test_orchestrator_has_execute(self):
-        try:
-            from agents.master_orchestrator import get_orchestrator
-            o = get_orchestrator()
-            assert hasattr(o, "execute") and callable(o.execute)
-        except (ImportError, Exception):
-            pytest.skip()
-
-    def test_orchestrator_execute_is_coroutine(self):
-        import asyncio
-        try:
-            from agents.master_orchestrator import get_orchestrator
-            o = get_orchestrator()
-            assert asyncio.iscoroutinefunction(o.execute)
-        except (ImportError, Exception):
-            pytest.skip()
 
 
 # ══════════════════════════════════════════════════════════════════════════════

@@ -1,61 +1,60 @@
 """
-Hybrid LLM service with automatic complexity detection.
+Servico de LLM: escolhe o provedor e prepara a conversa.
 
-Routing strategy:
-  force_local=True  → always Ollama (used by router/planner, low-latency ops)
-  force_api=True    → always external API
-  default           → ComplexityScorer decides
+Roteamento:
+  force_local=True  -> sempre Ollama
+  force_api=True    -> API externa primeiro (Claude -> OpenAI -> Ollama)
+  padrao            -> o ComplexityScorer decide (so importa com chave de API)
 
-Complexity scoring (0.0 – 1.0):
-  > COMPLEX_THRESHOLD  → external API (Claude → OpenAI → Ollama fallback)
-  ≤ COMPLEX_THRESHOLD  → local Ollama
+  interno=True      -> chamada de maquina (JSON de intencao, roteador, agentes,
+                       planejador, geracao de codigo): vai ao modelo como veio,
+                       sem persona e sem compactacao. Falha levanta LLMIndisponivel.
+  interno=False     -> conversa com o Senhor: entra a persona (a curta no modelo
+                       local, a longa na API). Falha devolve o aviso "JARVIS offline".
 
-Supported API providers (checked in priority order):
-  1. Anthropic Claude  (ANTHROPIC_API_KEY)
-  2. OpenAI            (OPENAI_API_KEY)
-
-Both keys are optional. If neither is set, all calls go local.
+As duas chaves sao opcionais; sem elas tudo roda local.
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
 import logging
 import math
 import os
 import re
-from collections import OrderedDict
 from enum import Enum
 from functools import lru_cache
 
 import httpx
 
+from ai.client import OllamaErro, OllamaIndisponivel, get_ai_client, is_ollama_available
+from config import get_config
 from core.jarvis_persona import inject_system_persona
-from ai.client import get_ai_client
 
 log = logging.getLogger(__name__)
 
-# ── Config ─────────────────────────────────────────────────────────────────────
-
-from config import get_config
-
 _config = get_config()
-LOCAL_MODEL        = _config.model
-OPENAI_MODEL       = _config.openai_model
-CLAUDE_MODEL       = _config.claude_model
+OPENAI_MODEL = _config.openai_model
+CLAUDE_MODEL = _config.claude_model
 
-_OPENAI_KEY        = _config.openai_api_key
-_ANTHROPIC_KEY     = _config.anthropic_api_key
+_OPENAI_KEY = _config.openai_api_key
+_ANTHROPIC_KEY = _config.anthropic_api_key
 
-COMPLEX_THRESHOLD  = float(os.getenv("COMPLEX_THRESHOLD", "0.45"))
-API_TIMEOUT        = int(os.getenv("LLM_API_TIMEOUT", "45"))
+COMPLEX_THRESHOLD = float(os.getenv("COMPLEX_THRESHOLD", "0.45"))
+API_TIMEOUT = int(os.getenv("LLM_API_TIMEOUT", "45"))
 USE_FINE_TUNED_MODEL = os.getenv("JARVIS_USE_FINE_TUNED_MODEL", "0").lower() in {"1", "true", "yes"}
+OPENAI_API_URL = os.getenv("OPENAI_API_URL", "https://api.openai.com/v1/chat/completions")
 
-# ── External API endpoints (configurable via env) ─────────────────────────────
-OPENAI_API_URL    = os.getenv("OPENAI_API_URL",    "https://api.openai.com/v1/chat/completions")
 
-# Quem respondeu a ultima chamada ("ollama:qwen2.5:7b", "claude:...", ...).
+class LLMIndisponivel(RuntimeError):
+    """Nenhum provedor respondeu (chamada interna)."""
+
+
+def mensagem_offline() -> str:
+    return (f"JARVIS offline - Ollama nao responde em {_config.ollama_url}. "
+            "Verifique se o servico esta rodando e se JARVIS_OLLAMA_URL esta correto.")
+
+
+# Quem respondeu a ultima chamada ("ollama:qwen3:8b", "claude:...", ...).
 # O caderno (services/caderno.py) guarda isso: respostas do Claude ficam fora
 # do treino do modelo proprio (termos de uso). Um usuario so, uma conversa por
 # vez: um valor global basta.
@@ -71,103 +70,43 @@ def ultima_origem() -> str:
     return _ultima_origem
 
 
-# ── Response cache (local-only, deterministic calls) ──────────────────────────
-
-_LLM_CACHE_MAX = 128
-_llm_cache: OrderedDict[str, str] = OrderedDict()
+def _origem_local() -> None:
+    _origem("ollama:" + get_ai_client().model)
 
 
-def _cache_key(messages: list[dict], force_local: bool, force_api: bool) -> str:
-    """
-    Build a stable, JSON-serializable cache key from messages.
-    Fallbacks to a SHA256 hash if serialization fails.
-    """
-    try:
-        safe_msgs = []
-        for m in messages:
-            role = m.get("role") if isinstance(m.get("role"), str) else str(m.get("role") or "")
-            content = m.get("content")
-            if isinstance(content, str):
-                content_safe = content
-            else:
-                try:
-                    content_safe = json.dumps(content, sort_keys=True, ensure_ascii=False)
-                except Exception:
-                    content_safe = str(content)
-            safe_msgs.append({"role": role, "content": content_safe})
-        key = json.dumps({"m": safe_msgs, "l": force_local, "a": force_api}, sort_keys=True, ensure_ascii=False)
-        return key
-    except Exception:
-        # Last-resort: deterministic hash
-        raw = str([(m.get("role"), str(m.get("content"))) for m in messages])
-        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
-
-
-def _cache_get(key: str) -> str | None:
-    if key in _llm_cache:
-        _llm_cache.move_to_end(key)   # LRU: most-recently-used at end
-        return _llm_cache[key]
-    return None
-
-
-def _cache_put(key: str, value: str) -> None:
-    _llm_cache[key] = value
-    _llm_cache.move_to_end(key)
-    if len(_llm_cache) > _LLM_CACHE_MAX:
-        _llm_cache.popitem(last=False)  # evict LRU (oldest)
-
-
-# ── Complexity scorer ──────────────────────────────────────────────────────────
+# ── Complexidade (so decide quando ha chave de API) ───────────────────────────
 
 class ComplexityLevel(str, Enum):
-    SIMPLE  = "simple"
-    MEDIUM  = "medium"
+    SIMPLE = "simple"
+    MEDIUM = "medium"
     COMPLEX = "complex"
 
 
-# Signals that indicate a complex request
 _COMPLEX_SIGNALS: list[tuple[str, float]] = [
-    # multi-step reasoning keywords
-    (r"\b(design|architect|compare|trade[-\s]?off|pros and cons|when to use)\b", 0.25),
-    # large code blocks
-    (r"```[\s\S]{300,}```",                                                       0.30),
-    # error diagnosis
-    (r"\b(traceback|stack.?trace|exception|segfault|memory.?leak)\b",            0.20),
-    # multi-question (3+ question marks)
-    (r"\?.*\?.*\?",                                                               0.15),
-    # explicit complex tasks
-    (r"\b(refactor|optimize|migrate|implement|build|create a system)\b",         0.20),
+    (r"\b(design|architect|compare|trade[-\s]?off|pros and cons|when to use|arquitetura|compar[ae])\b", 0.25),
+    (r"```[\s\S]{300,}```", 0.30),
+    (r"\b(traceback|stack.?trace|exception|segfault|memory.?leak)\b", 0.20),
+    (r"\?.*\?.*\?", 0.15),
+    (r"\b(refactor|optimize|migrate|implement|build|create a system|refator\w*|otimiz\w*|migr\w*|implement\w*)\b", 0.20),
 ]
 
 _SIMPLE_SIGNALS: list[tuple[str, float]] = [
-    # greetings / chitchat
-    (r"^(hi|hello|hey|oi|olá|tudo bem|como vai)[^a-z]*$",                        0.40),
-    # very short
-    (r"^.{1,40}$",                                                                0.20),
-    # yes/no questions
-    (r"\b(is|are|do|does|can|will|should)\b.{0,60}\?$",                          0.15),
+    (r"^(hi|hello|hey|oi|olá|tudo bem|como vai)[^a-z]*$", 0.40),
+    (r"^.{1,40}$", 0.20),
+    (r"\b(is|are|do|does|can|will|should)\b.{0,60}\?$", 0.15),
 ]
 
 
 def score_complexity(messages: list[dict]) -> float:
-    """
-    Return a complexity score in [0.0, 1.0].
-    Higher = more complex = prefer external API.
-    """
-    # Build a hashable key and delegate to the cached impl
-    text = " ".join(
-        m.get("content", "")
-        for m in messages
-        if m.get("role") == "user"
-    )
-    total_chars = sum(len(m.get("content", "")) for m in messages)
+    """Pontuacao em [0, 1]; maior = mais complexo = prefere a API externa."""
+    text = " ".join(str(m.get("content", "")) for m in messages if m.get("role") == "user")
+    total_chars = sum(len(str(m.get("content", ""))) for m in messages)
     return _score_complexity_cached(text, total_chars)
 
 
 @lru_cache(maxsize=256)
 def _score_complexity_cached(text: str, total_chars: int) -> float:
-    score = 0.0
-    score += min(math.log1p(total_chars) / math.log1p(4000) * 0.35, 0.35)
+    score = min(math.log1p(total_chars) / math.log1p(4000) * 0.35, 0.35)
     for pattern, weight in _COMPLEX_SIGNALS:
         if re.search(pattern, text, re.IGNORECASE):
             score += weight
@@ -186,30 +125,18 @@ def classify_complexity(messages: list[dict]) -> ComplexityLevel:
     return ComplexityLevel.SIMPLE
 
 
-# ── Provider calls ─────────────────────────────────────────────────────────────
+def _usa_api(messages: list[dict], force_local: bool, force_api: bool) -> bool:
+    if force_local or not (_ANTHROPIC_KEY or _OPENAI_KEY):
+        return False
+    return force_api or classify_complexity(messages) == ComplexityLevel.COMPLEX
+
+
+# ── Provedores ────────────────────────────────────────────────────────────────
 
 def _call_ollama(messages: list[dict], timeout: int | None = None, compactar: bool = True) -> str:
-    import time as _time
-    max_attempts = 3
-    last_exc: Exception | None = None
-    for attempt in range(max_attempts):
-        try:
-            client = get_ai_client()
-            from core.resposta_guard import sanitizar
-            extra = {} if compactar else {"compactar": False}
-            if timeout is not None and hasattr(client, "call"):
-                return sanitizar(client.call(messages, timeout=timeout, **extra))
-            return sanitizar(client.call(messages, **extra))
-        except Exception as exc:
-            err_str = str(exc).lower()
-            # Do not retry on model-not-found or auth errors
-            if any(k in err_str for k in ("model not found", "no such model", "pull", "404")):
-                raise
-            last_exc = exc
-            if attempt < max_attempts - 1:
-                log.warning("[LLM] Ollama attempt %d/%d failed: %s — retrying in 1s", attempt + 1, max_attempts, exc)
-                _time.sleep(1)
-    raise last_exc
+    """Resposta do modelo local. Levanta OllamaIndisponivel/OllamaErro."""
+    from core.resposta_guard import sanitizar
+    return sanitizar(get_ai_client().responder(messages, timeout=timeout, compactar=compactar))
 
 
 def _call_openai(messages: list[dict]) -> str:
@@ -261,7 +188,26 @@ def _call_claude(messages: list[dict]) -> str:
     return "".join(b.text for b in r.content if b.type == "text")
 
 
-# ── Public API ─────────────────────────────────────────────────────────────────
+def _tentar_api(messages: list[dict]) -> str | None:
+    """Claude, depois OpenAI. None se nenhuma respondeu (cai no local)."""
+    if _ANTHROPIC_KEY:
+        try:
+            result = _call_claude(messages)
+            _origem("claude:" + CLAUDE_MODEL)
+            return result
+        except Exception as exc:
+            log.warning("Claude falhou: %s — tentando o proximo", exc)
+    if _OPENAI_KEY:
+        try:
+            result = _call_openai(messages)
+            _origem("openai:" + OPENAI_MODEL)
+            return result
+        except Exception as exc:
+            log.warning("OpenAI falhou: %s — caindo no modelo local", exc)
+    return None
+
+
+# ── API publica ───────────────────────────────────────────────────────────────
 
 def call_llm(
     messages: list[dict],
@@ -270,212 +216,52 @@ def call_llm(
     timeout: int | None = None,
     interno: bool = False,
 ) -> str:
-    """
-    Route to the appropriate LLM backend.
-
-    Priority chain for external API:
-      Claude (if ANTHROPIC_API_KEY set) → OpenAI (if OPENAI_API_KEY set) → Ollama
-
-    Parameters
-    ----------
-    messages    : OpenAI-format message list
-    force_local : skip complexity check, always use local model
-    force_api   : skip complexity check, always try external API first
-    interno     : chamada de maquina (JSON de intencao, critica, agentes): sem a
-                  persona de conversa, sem memoria/perfil injetados e sem gravar
-                  na memoria. A persona sozinha tem ~3 mil tokens e o modelo local
-                  roda com 4096: somada ao prompt do agente estourava o contexto,
-                  o comeco (tarefa e regras) era cortado e o modelo inventava.
-    """
-    # Fast-path: if no API keys and Ollama circuit is open, skip all expensive work
-    if not _ANTHROPIC_KEY and not _OPENAI_KEY:
-        from ai.client import is_ollama_available
-        if not is_ollama_available():
-            return (
-                f"JARVIS offline - Ollama nao responde em {_config.ollama_url}. "
-                "Verifique se o servico esta rodando e se JARVIS_OLLAMA_URL esta correto."
-            )
-
-    original_messages = list(messages)
-
-    def _guardar(resposta: str) -> None:
-        if not interno:
-            _store_semantic_interaction(original_messages, resposta)
-
+    """Resposta completa do provedor escolhido (ver docstring do modulo)."""
     if interno:
-        return _rotear(messages, force_local, force_api, timeout, _guardar, interno=True)
+        try:
+            if _usa_api(messages, force_local, force_api):
+                result = _tentar_api(messages)
+                if result is not None:
+                    return result
+            result = _call_ollama(messages, timeout=timeout, compactar=False)
+            _origem_local()
+            return result
+        except (OllamaIndisponivel, OllamaErro) as exc:
+            raise LLMIndisponivel(str(exc)) from exc
+
+    # Sem chave de API e Ollama fora: nem monta a conversa
+    if not (_ANTHROPIC_KEY or _OPENAI_KEY) and not is_ollama_available():
+        return mensagem_offline()
+
     messages = inject_system_persona(messages)
-    # Cache check — only for local (deterministic) calls
-    _cache_hit = False
-    _ck: str | None = None
-    if force_local and not force_api:
-        _ck = _cache_key(messages, force_local, force_api)
-        cached = _cache_get(_ck)
-        if cached is not None:
-            log.debug("LLM cache hit (local)")
-            return cached
-    # Inject boot context into the first LLM call after server restart
-    try:
-        from core.context_injector import inject_boot_context_if_needed
-        messages = inject_boot_context_if_needed(messages)
-    except Exception:
-        pass  # context injection is best-effort
 
-    # Inject behavior profile preferences
-    try:
-        from behavior.profile_injector import inject_profile_if_needed, get_task_type_from_messages
-        task_type = get_task_type_from_messages(messages)
-        messages = inject_profile_if_needed(messages, task_type=task_type)
-    except Exception:
-        pass  # profile injection is best-effort
-
-    # Inject semantic memory from the optional ChromaDB layer.
-    try:
-        from memory.memory_manager import get_context_sync
-        query = " ".join(m.get("content", "") for m in messages if m.get("role") == "user")
-        semantic_context = get_context_sync(query, top_k=3)
-        if semantic_context:
-            messages = [
-                {
-                    "role": "system",
-                    "content": "Relevant semantic memory:\n" + "\n".join(f"- {item}" for item in semantic_context),
-                }
-            ] + messages
-    except Exception:
-        pass
-
-    # Optional local LoRA adapter. If unavailable, normal routing continues.
+    # Adaptador LoRA proprio (opcional). Indisponivel: segue o roteamento normal.
     if USE_FINE_TUNED_MODEL and not force_api:
         try:
             from training.model_manager import get_fine_tuned_model_manager
             tuned = get_fine_tuned_model_manager().gerar(messages)
             if tuned:
                 _origem("proprio:lora")
-                _guardar(tuned)
                 return tuned
-        except Exception:
-            pass
+        except Exception as exc:
+            log.debug("modelo proprio indisponivel: %s", exc)
 
-    result = _rotear(messages, force_local, force_api, timeout, _guardar)
-    if force_local and _ck is not None:
-        _cache_put(_ck, result)
-    return result
-
-
-def _rotear(messages: list[dict], force_local: bool, force_api: bool,
-            timeout: int | None, guardar, interno: bool = False) -> str:
-    """Escolhe o provedor (perfil, complexidade, chaves) e chama."""
-    # Route to preferred LLM based on behavior profile
+    if _usa_api(messages, force_local, force_api):
+        result = _tentar_api(messages)
+        if result is not None:
+            return result
     try:
-        from behavior.profile_manager import get_profile_manager
-        preferred = get_profile_manager().get_llm_for_task(
-            "code_gen" if force_local else "default"
-        )
-        if not force_local and not force_api:
-            if preferred == "claude":
-                force_api = True
-            elif preferred in {"gpt-4o-mini", "openai"}:
-                force_api = True
-            elif preferred == "ollama":
-                force_local = True
-    except Exception as exc:
-        log.debug("[services.llm_service] suppressed exception", exc_info=exc)
-        pass
-
-    if force_local:
-        result = _call_ollama(messages, timeout=timeout, compactar=not interno)
-        _origem("ollama:" + LOCAL_MODEL)
-        guardar(result)
-        return result
-
-    complexity = classify_complexity(messages)
-    use_api = force_api or (complexity == ComplexityLevel.COMPLEX)
-
-    log.debug(
-        "LLM routing: complexity=%s score=%.2f use_api=%s",
-        complexity.value,
-        score_complexity(messages),
-        use_api,
-    )
-
-    if use_api:
-        # Try Claude first (better reasoning), then OpenAI, then local
-        if _ANTHROPIC_KEY:
-            try:
-                result = _call_claude(messages)
-                _origem("claude:" + CLAUDE_MODEL)
-                log.debug("LLM: served by Claude (%s)", CLAUDE_MODEL)
-                guardar(result)
-                return result
-            except Exception as exc:
-                log.warning("Claude API failed: %s — trying OpenAI", exc)
-
-        if _OPENAI_KEY:
-            try:
-                result = _call_openai(messages)
-                _origem("openai:" + OPENAI_MODEL)
-                guardar(result)
-                return result
-            except Exception as exc:
-                log.warning("OpenAI API failed: %s — falling back to local", exc)
-
-        if not _ANTHROPIC_KEY and not _OPENAI_KEY:
-            log.debug("No API keys configured — using local model")
-
-    result = _call_ollama(messages, timeout=timeout, compactar=not interno)
-    _origem("ollama:" + LOCAL_MODEL)
-    guardar(result)
+        result = _call_ollama(messages, timeout=timeout)
+    except (OllamaIndisponivel, OllamaErro) as exc:
+        log.warning("[LLM] modelo local falhou: %s", exc)
+        return mensagem_offline()
+    _origem_local()
     return result
-
-
-def call_llm_turbo(messages: list[dict]) -> str:
-    return call_llm(messages)
-
-
-def _store_semantic_interaction(messages: list[dict], response: str) -> None:
-    try:
-        from memory.memory_manager import store_memory_sync
-        user_text = "\n".join(
-            m.get("content", "") for m in messages if m.get("role") == "user"
-        ).strip()
-        if user_text:
-            store_memory_sync(
-                f"User: {user_text}\nAssistant: {response[:800]}",
-                {"type": "interaction"},
-            )
-    except Exception:
-        pass
-
-
-# ── Model info ─────────────────────────────────────────────────────────────────
-
-def get_model_info() -> dict:
-    """Return which providers are available and the active local model."""
-    health = get_ai_client().health_check()
-    return {
-        "provider": "ollama",
-        "local_model": get_ai_client().model,
-        "model": get_ai_client().model,
-        "url": get_ai_client().ollama_url,
-        "status": "ok" if health["ok"] else "error",
-        "models": health.get("models", []),
-        "claude_available": bool(_ANTHROPIC_KEY),
-        "openai_available": bool(_OPENAI_KEY),
-        "claude_model": CLAUDE_MODEL if _ANTHROPIC_KEY else None,
-        "openai_model": OPENAI_MODEL if _OPENAI_KEY else None,
-        "complex_threshold": COMPLEX_THRESHOLD,
-    }
-
-
-# ── Streaming ──────────────────────────────────────────────────────────────────
-
-def _stream_ollama(messages: list[dict]):
-    """Yield tokens from local Ollama model, one string at a time."""
-    yield from get_ai_client().stream(messages)
 
 
 def _stream_openai(messages: list[dict]):
-    """Yield tokens from OpenAI streaming API."""
+    """Tokens da API da OpenAI."""
+    import json as _json
     with httpx.stream(
         "POST",
         OPENAI_API_URL,
@@ -485,18 +271,14 @@ def _stream_openai(messages: list[dict]):
     ) as resp:
         resp.raise_for_status()
         for line in resp.iter_lines():
-            if not line or line == "data: [DONE]":
+            if not line or line == "data: [DONE]" or not line.startswith("data: "):
                 continue
-            if line.startswith("data: "):
-                import json as _json
-                try:
-                    data = _json.loads(line[6:])
-                    delta = data["choices"][0]["delta"].get("content", "")
-                    if delta:
-                        yield delta
-                except Exception as exc:
-                    log.debug("[services.llm_service] suppressed exception", exc_info=exc)
-                    continue
+            try:
+                delta = _json.loads(line[6:])["choices"][0]["delta"].get("content", "")
+            except Exception:
+                continue
+            if delta:
+                yield delta
 
 
 def _stream_claude(messages: list[dict]):
@@ -510,40 +292,57 @@ def call_llm_stream(
     messages: list[dict],
     force_local: bool = False,
     force_api: bool = False,
+    interno: bool = False,
 ):
     """
-    Streaming variant of call_llm. Yields text tokens one at a time.
+    Variante em streaming de call_llm: devolve os tokens um a um.
 
-    Routing logic mirrors call_llm. Falls back to local on API failure.
-    If API streaming fails mid-stream, an error token is yielded and the
-    generator stops; the caller must handle partial output.
+    API que falha ANTES do primeiro token cai no proximo provedor; depois do
+    primeiro token o erro sobe (quem chama ja mostrou parte da resposta).
+    Falha do modelo local levanta OllamaIndisponivel/OllamaErro.
     """
-    messages = inject_system_persona(messages)
+    if not interno:
+        messages = inject_system_persona(messages)
 
-    if force_local:
-        _origem("ollama:" + LOCAL_MODEL)
-        yield from _stream_ollama(messages)
-        return
-
-    complexity = classify_complexity(messages)
-    use_api = force_api or (complexity == ComplexityLevel.COMPLEX)
-
-    if use_api:
-        if _ANTHROPIC_KEY:
+    if _usa_api(messages, force_local, force_api):
+        for nome, provedor, chave in (("claude", _stream_claude, _ANTHROPIC_KEY),
+                                      ("openai", _stream_openai, _OPENAI_KEY)):
+            if not chave:
+                continue
+            emitiu = False
             try:
-                _origem("claude:" + CLAUDE_MODEL)
-                yield from _stream_claude(messages)
-                return
+                for tok in provedor(messages):
+                    if not emitiu:
+                        _origem(f"{nome}:" + (CLAUDE_MODEL if nome == "claude" else OPENAI_MODEL))
+                        emitiu = True
+                    yield tok
+                if emitiu:
+                    return
             except Exception as exc:
-                log.warning("Claude stream failed: %s — trying OpenAI", exc)
+                if emitiu:
+                    raise
+                log.warning("%s stream falhou: %s — tentando o proximo", nome, exc)
 
-        if _OPENAI_KEY:
-            try:
-                _origem("openai:" + OPENAI_MODEL)
-                yield from _stream_openai(messages)
-                return
-            except Exception as exc:
-                log.warning("OpenAI stream failed: %s — falling back to local", exc)
+    _origem_local()
+    yield from get_ai_client().stream(messages, compactar=not interno)
 
-    _origem("ollama:" + LOCAL_MODEL)
-    yield from _stream_ollama(messages)
+
+# ── Informacao do modelo ──────────────────────────────────────────────────────
+
+def get_model_info() -> dict:
+    """Provedores disponiveis e o modelo local ativo."""
+    cliente = get_ai_client()
+    health = cliente.health_check()
+    return {
+        "provider": "ollama",
+        "local_model": cliente.model,
+        "model": cliente.model,
+        "url": cliente.ollama_url,
+        "status": "ok" if health["ok"] else "error",
+        "models": health.get("models", []),
+        "claude_available": bool(_ANTHROPIC_KEY),
+        "openai_available": bool(_OPENAI_KEY),
+        "claude_model": CLAUDE_MODEL if _ANTHROPIC_KEY else None,
+        "openai_model": OPENAI_MODEL if _OPENAI_KEY else None,
+        "complex_threshold": COMPLEX_THRESHOLD,
+    }

@@ -10,7 +10,7 @@ from .state import office
 
 @comando("escritorio_status", "office3d",
          [r"(?:o )?que (?:os )?agentes (?:estao|tao) fazendo", r"como (?:estao|tao) os agentes",
-          r"(?:abr(?:e|ir)|mostr(?:a|ar)) o escritorio(?: (?:3d|dos agentes))?"],
+          r"(?:abr(?:e|a|ir)|mostr(?:a|ar)|v(?:a|ai) (?:para|pra)) (?:o )?escritorio(?: (?:3d|dos agentes))?"],
          ["o que os agentes estão fazendo?", "abrir o escritório"])
 def _status(m: re.Match, frase: str) -> Resposta:
     ativos = [a for a in office.roster() if a["status"] != "idle"]

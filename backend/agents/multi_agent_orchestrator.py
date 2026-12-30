@@ -32,7 +32,7 @@ The Orchestrator is wired into the FastAPI backend via
 
 Usage example
 -------------
->>> from backend.agents.multi_agent_orchestrator import MultiAgentOrchestrator
+>>> from agents.multi_agent_orchestrator import MultiAgentOrchestrator
 >>> orch = MultiAgentOrchestrator(session_id="sess-001")
 >>> result = await orch.run("crie um CRUD em FastAPI")
 >>> print(result.status, result.output)
@@ -43,18 +43,15 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import uuid4
-
-if TYPE_CHECKING:
-    from backend.core.intent_engine import IntentModel
 
 import structlog
 
-from backend.services.llm_service import call_llm
-from backend.agents.agent_protocol import AgentMessage, FinalResult, MessageType, Task
-from backend.agents.critic_agent import CriticAgent
-from backend.agents.memory_agent import MemoryAgent
+from services.llm_service import call_llm
+from agents.agent_protocol import AgentMessage, FinalResult, MessageType, Task
+from agents.critic_agent import CriticAgent
+from agents.memory_agent import MemoryAgent
 
 log: structlog.BoundLogger = structlog.get_logger(__name__)
 
@@ -224,36 +221,6 @@ class MultiAgentOrchestrator:
         duration = round(time.monotonic() - t0, 2)
         self._emit(f"✅ Orchestrator done | status={result.status} | {duration}s")
         return result
-
-    async def run_with_intent(self, goal: str, intent: "IntentModel") -> FinalResult:
-        """
-        Run the multi-agent pipeline with an IntentModel for enriched planning.
-
-        Injects intent subgoals, constraints, and expected outputs into the
-        planner prompt so that the task decomposition aligns with the
-        structured intent extracted by the Intent Engine (FASE 1).
-
-        Parameters
-        ----------
-        goal:   Raw or enriched goal string (passed through to planner).
-        intent: IntentModel from intent_engine.extract_intent().
-        """
-        # Build an enriched goal that incorporates structured intent data
-        enriched_parts: list[str] = [goal]
-
-        if intent.subgoals:
-            steps = "; ".join(intent.subgoals)
-            enriched_parts.append(f"Required steps: {steps}")
-
-        if intent.constraints:
-            enriched_parts.append(f"Constraints: {', '.join(intent.constraints)}")
-
-        if intent.expected_outputs:
-            enriched_parts.append(f"Expected outputs: {', '.join(intent.expected_outputs)}")
-
-        enriched_goal = "\n".join(enriched_parts)
-        self._emit(f"run_with_intent | domain={intent.domain} | subgoals={len(intent.subgoals)}")
-        return await self.run(enriched_goal)
 
     async def _run_pipeline(self, goal: str, run_id: str) -> FinalResult:
         # 1. Plan

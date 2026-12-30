@@ -13,10 +13,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-try:
-    from backend.config import get_config
-except ImportError:
-    from config import get_config
+from config import get_config
 
 router = APIRouter()
 

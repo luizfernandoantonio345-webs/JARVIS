@@ -1,10 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 import asyncio, time, os, logging
-try:
-    from backend.config import get_config
-except ImportError:
-    from config import get_config
+from config import get_config
 
 router = APIRouter()
 log = logging.getLogger("jarvis.tts")
@@ -137,14 +134,14 @@ async def tts(
         data = await _edge_mp3(text, await _perfil_de_voz(profile))
 
         try:
-            from backend.observability.metrics import get_metrics
+            from observability.metrics import get_metrics
             get_metrics().inc("tts.requests")
             get_metrics().inc("tts.chars", len(text))
         except Exception:
             pass
 
         try:
-            from backend.core.event_bus import get_event_bus
+            from core.event_bus import get_event_bus
             asyncio.create_task(get_event_bus().emit("voice.tts", {"chars": len(text)}))
         except Exception:
             pass

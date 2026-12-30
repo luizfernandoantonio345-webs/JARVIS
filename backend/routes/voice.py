@@ -1,7 +1,6 @@
 """Rotas de voz — STT + TTS via voice_v2."""
 import logging
 import os
-import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
@@ -79,10 +78,7 @@ async def voice_transcribe(request: Request, audio: UploadFile = File(..., descr
         raise HTTPException(400, "Audio vazio")
     if len(dados) > 4_000_000:  # ~2 min de WAV 16 kHz: comando de voz nao chega perto
         raise HTTPException(413, "Audio grande demais")
-    try:
-        from voice_v2.stt_precise import transcrever
-    except ImportError:
-        from backend.voice_v2.stt_precise import transcrever
+    from voice_v2.stt_precise import transcrever
     try:
         return await asyncio.to_thread(transcrever, dados, True, esperando == "1")
     except Exception as e:

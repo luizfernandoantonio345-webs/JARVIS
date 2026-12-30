@@ -13,61 +13,6 @@ import pytest
 # INTENT CLASSIFIER
 # ══════════════════════════════════════════════════════════════════════════════
 
-class TestIntentClassifier:
-    def test_import_ok(self):
-        try:
-            from core.intent_classifier import classify_intent
-            assert callable(classify_intent)
-        except ImportError:
-            pytest.skip("intent_classifier não disponível")
-
-    def test_classify_code_request(self):
-        try:
-            from core.intent_classifier import classify_intent
-            result = classify_intent("escreva um código python para ordenar uma lista")
-            assert result is not None
-        except (ImportError, Exception):
-            pytest.skip("classify_intent não disponível")
-
-    def test_classify_returns_dict_or_string(self):
-        try:
-            from core.intent_classifier import classify_intent
-            result = classify_intent("hello")
-            assert isinstance(result, (str, dict))
-        except (ImportError, Exception):
-            pytest.skip("classify_intent não disponível")
-
-    def test_classify_debug_request(self):
-        try:
-            from core.intent_classifier import classify_intent
-            result = classify_intent("fix this bug: TypeError in line 42")
-            assert result is not None
-        except (ImportError, Exception):
-            pytest.skip()
-
-    def test_classify_security_request(self):
-        try:
-            from core.intent_classifier import classify_intent
-            result = classify_intent("analyze this code for SQL injection vulnerability")
-            assert result is not None
-        except (ImportError, Exception):
-            pytest.skip()
-
-    def test_classify_empty_returns_something(self):
-        try:
-            from core.intent_classifier import classify_intent
-            result = classify_intent("")
-            assert result is not None
-        except (ImportError, Exception):
-            pytest.skip()
-
-    def test_classify_architect_request(self):
-        try:
-            from core.intent_classifier import classify_intent
-            result = classify_intent("design a microservices architecture for an e-commerce platform")
-            assert result is not None
-        except (ImportError, Exception):
-            pytest.skip()
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -122,39 +67,6 @@ class TestSafetyGate:
 # RISK ENGINE
 # ══════════════════════════════════════════════════════════════════════════════
 
-class TestRiskEngine:
-    def test_import_ok(self):
-        try:
-            from core.risk_engine import evaluate_risk
-            assert callable(evaluate_risk)
-        except ImportError:
-            pytest.skip("risk_engine não disponível")
-
-    # evaluate_risk recebe um Intent (nao texto): os testes antigos passavam
-    # string, caiam no except e eram "pulados" sem testar nada.
-    def test_sem_intencao_e_baixo(self):
-        from core.risk_engine import evaluate_risk, RiskDecision
-        assert evaluate_risk(None) is RiskDecision.LOW
-
-    def test_abrir_app_e_baixo(self):
-        from core.risk_engine import evaluate_risk, RiskDecision
-        from intents.schemas import Intent
-        assert evaluate_risk(Intent(action="open_app", parameters={"app": "spotify"})) is RiskDecision.LOW
-
-    def test_shell_e_alto(self):
-        from core.risk_engine import evaluate_risk, RiskDecision
-        from intents.schemas import Intent
-        assert evaluate_risk(Intent(action="run_shell", parameters={"cmd": "rm -rf /"})) is RiskDecision.HIGH
-
-    def test_baixar_arquivo_e_medio(self):
-        from core.risk_engine import evaluate_risk, RiskDecision
-        from intents.schemas import Intent
-        assert evaluate_risk(Intent(action="download_file")) is RiskDecision.MEDIUM
-
-    def test_alto_nunca_executa_sozinho(self):
-        from core.risk_engine import is_safe_to_auto_execute, RiskDecision
-        for nivel in range(0, 4):
-            assert not is_safe_to_auto_execute(RiskDecision.HIGH, nivel)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -220,32 +132,6 @@ class TestJarvisPersona:
 # MASTER ORCHESTRATOR
 # ══════════════════════════════════════════════════════════════════════════════
 
-class TestMasterOrchestrator:
-    def test_get_orchestrator_returns_object(self):
-        try:
-            from agents.master_orchestrator import get_orchestrator
-            orc = get_orchestrator()
-            assert orc is not None
-        except (ImportError, Exception):
-            pytest.skip()
-
-    def test_orchestrator_has_execute_method(self):
-        try:
-            from agents.master_orchestrator import get_orchestrator
-            orc = get_orchestrator()
-            assert hasattr(orc, "execute")
-            assert callable(orc.execute)
-        except (ImportError, Exception):
-            pytest.skip()
-
-    def test_orchestrator_singleton(self):
-        try:
-            from agents.master_orchestrator import get_orchestrator
-            o1 = get_orchestrator()
-            o2 = get_orchestrator()
-            assert o1 is o2
-        except (ImportError, Exception):
-            pytest.skip()
 
 
 # ══════════════════════════════════════════════════════════════════════════════

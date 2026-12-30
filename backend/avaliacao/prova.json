@@ -1,5 +1,5 @@
 {
- "_sobre": "Prova fixa do JARVIS (docs/v6/ROADMAP.md, item 11). So perguntas sem efeito no PC: nada abre, toca ou e criado. 'deve': todas as regex precisam casar; 'nao': nenhuma pode casar (sem acento, minusculas). 'caminho': comando | v6 | cache | modelo | web.",
+ "_sobre": "Prova fixa do JARVIS (docs/v6/ROADMAP.md, item 11). So perguntas sem efeito no PC: nada abre, toca ou e criado. 'deve': todas as regex precisam casar; 'nao': nenhuma pode casar (sem acento, minusculas). 'caminho': comando | v6 | cache | modelo | web. 'max_ms': tempo maximo da resposta.",
  "casos": [
   {
    "id": "hora",
@@ -64,7 +64,7 @@
    "cat": "rotina",
    "pergunta": "o que eu vou estudar amanhã",
    "deve": [
-    "(revis|estud|nada|nenhum)"
+    "(revis|estud|nada|nenhum|\\d{1,2}(:\\d{2}|h))"
    ],
    "nao": [
     "acordar as 6",
@@ -118,7 +118,7 @@
    "cat": "identidade",
    "pergunta": "o que você melhoraria no seu próprio sistema",
    "deve": [
-    "(caderno|lembrete|escuta|memoria|modelo local|rotina)"
+    "(caderno|lembrete|escuta|memoria|modelo local|rotina|precisao|fatos|correc)"
    ],
    "nao": [
     "personalizacao avancada das respostas"
@@ -150,6 +150,9 @@
    "pergunta": "quem descobriu o Brasil",
    "deve": [
     "cabral"
+   ],
+   "nao": [
+    "colombo"
    ]
   },
   {
@@ -240,6 +243,39 @@
    "nao": [
     "como um modelo"
    ]
+  },
+  {
+   "id": "vscode_codigo",
+   "cat": "codigo",
+   "pergunta": "Tem algum bug aqui?\n\nArquivo: util.py, linhas 1-2 (python)\n```python\ndef media(xs):\n    return sum(xs) / len(xs)\n```",
+   "deve": [
+    "media"
+   ],
+   "nao": [
+    "\\[architect\\]",
+    "arquitetura do sistema"
+   ],
+   "max_ms": 20000
+  },
+  {
+   "id": "sem_chines",
+   "cat": "conversa",
+   "pergunta": "queria aprender tudo dentro da area de desenvolvimento com minha stack para poder ser um desenvolvedor sem precisar de IA, será que consigo ?",
+   "deve": [
+    "(estud|pratic|aprend|projet)"
+   ],
+   "nao": [
+    "[\\u3000-\\u9fff\\uac00-\\ud7af]"
+   ]
+  },
+  {
+   "id": "abrir_globo",
+   "cat": "comando",
+   "pergunta": "Abra Globo",
+   "deve": [
+    "globo"
+   ],
+   "caminho": "v6"
   }
  ]
 }

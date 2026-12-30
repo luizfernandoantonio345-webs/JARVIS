@@ -43,8 +43,8 @@ from typing import Any, Callable
 
 import structlog
 
-from backend.services.llm_service import call_llm
-from backend.agents.agent_protocol import AgentMessage, Task
+from services.llm_service import call_llm
+from agents.agent_protocol import AgentMessage, Task
 
 log: structlog.BoundLogger = structlog.get_logger(__name__)
 

@@ -141,20 +141,14 @@ def _esperar_llm_na_gpu(limite_s: float = 120.0) -> None:
     """O Whisper (GPU, ~450 MB) so sobe depois do LLM. Na ordem inversa o
     Ollama calcula a VRAM livre ja sem esses 450 MB e poe parte do modelo na
     CPU. Se o LLM nao estiver carregado, pede a carga (keep_alive infinito)."""
-    import os
     try:
         import httpx
-        from config import get_config
-        from ai.client import LLM_KEEP_ALIVE, LLM_NUM_CTX
-        cfg = get_config()
-        modelo = os.getenv("JARVIS_MODEL") or cfg.model
-        httpx.post(f"{cfg.ollama_url}/api/generate",
-                   json={"model": modelo, "prompt": "", "keep_alive": LLM_KEEP_ALIVE,
-                         # mesmo num_ctx do chat: outro valor faz o Ollama recarregar o modelo
-                         "options": {"num_ctx": LLM_NUM_CTX}}, timeout=limite_s)
+        from ai.client import carregar_modelo_sync, modelo_conversa, ollama_url
+        modelo = modelo_conversa()
+        carregar_modelo_sync()
         fim = time.time() + limite_s
         while time.time() < fim:
-            ps = httpx.get(f"{cfg.ollama_url}/api/ps", timeout=5).json().get("models", [])
+            ps = httpx.get(f"{ollama_url()}/api/ps", timeout=5).json().get("models", [])
             if any(m.get("name", "").startswith(modelo) for m in ps):
                 return
             time.sleep(1)

@@ -38,16 +38,8 @@ class TestChatStreamTurbo:
 
     def test_turbo_emite_turbo_e_done_sem_erro(self, client, monkeypatch):
         import json
-        from routes import chat as chat_mod
-
-        class _Cls:
-            def classify(self, msg):
-                return "simple"
-
-            def get_simple_response(self, msg, sid):
-                return "Ok, senhor."
-
-        monkeypatch.setattr(chat_mod, "get_intent_classifier", lambda: _Cls())
+        from services import chat_service
+        monkeypatch.setattr(chat_service, "try_command", lambda m, s: "Ok, senhor.")
         r = client.post("/chat/stream", json={"message": "oi", "session_id": "t-turbo"})
         assert r.status_code == 200
         evs = [json.loads(l[5:]) for l in r.text.splitlines() if l.startswith("data:")]
@@ -62,13 +54,14 @@ class TestMemoriaNoChatRapido:
 
         monkeypatch.setattr(sm, "load_user_memory", lambda: "[MEMORIA DO USUARIO]\n- identity/name: Luiz")
         monkeypatch.setattr(chat_service, "_seed_history", lambda sid: [])
-        msgs = chat_service._build_direct_chat_messages("ctx\n\nQual e o meu nome?", "t-mem")
+        msgs = chat_service._build_direct_chat_messages(chat_service.com_contexto("ctx", "Qual e o meu nome?"), "t-mem")
         assert "identity/name: Luiz" in msgs[0]["content"]
         assert msgs[-1] == {"role": "user", "content": "Qual e o meu nome?"}
 
     def test_compressao_local_preserva_memoria(self):
         from ai.client import JarvisAIClient
-        persona = "P" * 2000
+        from core.jarvis_persona import _IDENTITY_TAG
+        persona = _IDENTITY_TAG + "P" * 2000
         msgs = [{"role": "system", "content": persona + "\n\n[MEMORIA DO USUARIO]\n- identity/name: Luiz"},
                 {"role": "user", "content": "Qual e o meu nome?"}]
         out = JarvisAIClient._compress_for_local(msgs)
@@ -85,10 +78,20 @@ class TestPrecisao:
         assert _raw_query("[CONTEXTO RELEVANTE DA BASE]\n\n--- x ---\ndoc\n\nQue horas são") == "Que horas são"
         assert _raw_query("texto normal\n\ncom paragrafo") == "texto normal\n\ncom paragrafo"
 
-    def test_pergunta_de_conhecimento_vai_direto_ao_modelo(self):
-        from services.chat_service import _should_fast_path_chat
-        assert _should_fast_path_chat("O que é Python?")
-        assert _should_fast_path_chat("o que é fotossíntese?")
+    def test_pergunta_vai_ao_modelo_numa_chamada_so(self, monkeypatch):
+        """Pergunta longa ou curta: uma chamada ao modelo (antes a longa passava
+        por intencao + agentes + planejador: 4 a 8 chamadas)."""
+        from services import chat_service as cs, internet
+        monkeypatch.setattr(internet, "precisa_internet", lambda q: False)
+        monkeypatch.setattr(cs, "_persist_response", lambda *a, **k: None)
+        chamadas = []
+        monkeypatch.setattr(cs, "call_llm_stream", lambda msgs: chamadas.append(msgs) or iter(["Ok."]))
+        longa = "Compare PostgreSQL com MongoDB para um sistema de pedidos com relatórios, " * 3
+        for pergunta in ("O que é Python?", longa):
+            evs = list(cs.process_message_stream(pergunta, "t-uma"))
+            assert evs[-1]["type"] == "done"
+        assert len(chamadas) == 2
+        assert chamadas[1][-1] == {"role": "user", "content": longa.strip()}
 
     def test_rag_dos_testes_nao_usa_a_base_real(self):
         from services import rag_service
@@ -223,14 +226,14 @@ def test_atalho_ouvir_nao_aceita_outro_site(client):
     ("quanto de RAM estou usando", True),
 ])
 def test_status_do_pc_so_quando_pergunta_o_uso(msg, status_do_pc):
-    from routes.chat import _try_instant_agent
+    from services.chat_service import _try_instant_agent
     r = _try_instant_agent(msg)
     assert (r is not None and r.startswith("CPU em")) is status_do_pc
 
 
 @pytest.mark.parametrize("msg,res", [("15% de 240.", "36"), ("12 x 7", "84")])
 def test_conta_sem_quanto_e(msg, res):
-    from routes.chat import _try_instant_agent
+    from services.chat_service import _try_instant_agent
     assert _try_instant_agent(msg) == f"O resultado é {res}, senhor."
 
 

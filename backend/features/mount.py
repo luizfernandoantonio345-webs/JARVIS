@@ -25,6 +25,8 @@ from . import enabled, snapshot
 
 log = logging.getLogger("jarvis.features")
 
+from features import abas as _abas  # noqa: E402,F401  registra "abre <aba>" (voz e chat)
+
 # flag -> modulos do recurso. Cada modulo pode expor:
 #   router: APIRouter            (montado com o prefixo do proprio router)
 #   async def startup() / shutdown()

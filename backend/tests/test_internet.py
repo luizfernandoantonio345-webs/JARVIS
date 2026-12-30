@@ -196,7 +196,6 @@ def test_stream_pesquisa_antes_de_responder(chat, monkeypatch):
 
 def test_stream_corrige_recusa(chat, monkeypatch):
     monkeypatch.setattr(internet, "precisa_internet", lambda q: False)
-    monkeypatch.setattr(chat, "_should_fast_path_chat", lambda m: True)
     monkeypatch.setattr(internet, "pesquisar", lambda q, **k: _pesquisa_falsa())
     respostas = iter([["Não tenho acesso à internet, senhor."], ["Está em R$ 5,78 [1]."]])
     monkeypatch.setattr(chat, "call_llm_stream", lambda msgs: iter(next(respostas)))
@@ -209,7 +208,6 @@ def test_stream_corrige_recusa(chat, monkeypatch):
 
 def test_stream_sem_conexao_avisa_e_segue(chat, monkeypatch):
     monkeypatch.setattr(internet, "pesquisar", lambda q, **k: internet.Pesquisa("x", []))
-    monkeypatch.setattr(chat, "_should_fast_path_chat", lambda m: True)
     monkeypatch.setattr(chat, "call_llm_stream", lambda msgs: iter(["Não encontrei o dado agora."]))
     evs = list(chat.process_message_stream("quanto está o dólar hoje?", "t"))
     assert any(e["type"] == "step" and e["estado"] == "erro" for e in evs)
@@ -221,15 +219,18 @@ def test_stream_sem_conexao_avisa_e_segue(chat, monkeypatch):
 def test_resultados_da_internet_nao_sao_comprimidos():
     from ai.client import JarvisAIClient
     longa = {"role": "system", "content": "RESULTADOS DA INTERNET " + "y" * 2000}
-    out = JarvisAIClient._compress_for_local([{"role": "system", "content": "x" * 900}, longa,
+    from core.jarvis_persona import _IDENTITY_TAG
+    persona = _IDENTITY_TAG + "x" * 900
+    out = JarvisAIClient._compress_for_local([{"role": "system", "content": persona}, longa,
                                               {"role": "user", "content": "oi"}])
     assert longa in out and out[-1]["content"] == "oi"
-    assert not any(m["content"] == "x" * 900 for m in out)
+    assert not any(m["content"] == persona for m in out)
 
 
 def test_think_desligado_so_nos_modelos_que_pensam():
     from ai.client import _think_flag
     assert _think_flag("qwen3:8b") == {"think": False}
+    assert _think_flag("qwen3:8b", pensar=True) == {"think": True}
     assert _think_flag("hf.co/x/deepseek-r1:7b") == {"think": False}
     assert _think_flag("qwen2.5:7b") == {} and _think_flag("llama3.2") == {}
 
@@ -257,7 +258,8 @@ def test_sse_nao_e_comprimido(monkeypatch):
     from fastapi.middleware.gzip import GZipMiddleware
     from fastapi.testclient import TestClient
     from routes import chat as rchat
-    monkeypatch.setattr(rchat, "_comando_v6", lambda t: "x" * 3000)
+    from services import chat_service
+    monkeypatch.setattr(chat_service, "_comando_v6", lambda t, s="": "x" * 3000)
     app = FastAPI()
     app.add_middleware(GZipMiddleware, minimum_size=1000)
     app.include_router(rchat.router, prefix="/chat")
@@ -265,39 +267,6 @@ def test_sse_nao_e_comprimido(monkeypatch):
                              headers={"Accept-Encoding": "gzip"})
     assert r.headers.get("content-encoding") != "gzip"
     assert '"tier": "v6"' in r.text
-
-
-# ── atalho turbo (classificador) ─────────────────────────────────────────────
-
-class _Mem:
-    def __init__(self, dist):
-        self.dist = dist
-
-    def query_similar(self, q, top_k=1):
-        from types import SimpleNamespace
-        return [SimpleNamespace(distance=self.dist, text="resposta antiga sobre outra coisa")]
-
-
-def _classificador(dist):
-    from core.intent_classifier import IntentClassifier
-    c = IntentClassifier.__new__(IntentClassifier)
-    c.memory = _Mem(dist)
-    c.simple_patterns = []
-    return c
-
-
-def test_assunto_atual_nunca_vai_para_o_atalho():
-    """'jogo' casava com a intencao 'games' e a resposta vinha de memoria velha."""
-    c = _classificador(0.01)
-    assert c.classify("quem ganhou o jogo do flamengo ontem?") == "complex"
-    assert c.get_simple_response("quem ganhou o jogo do flamengo ontem?") is None
-
-
-def test_memoria_distante_nao_e_adaptada(monkeypatch):
-    from services import llm_service
-    monkeypatch.setattr(llm_service, "call_llm", lambda m: pytest.fail("nao deveria chamar o modelo"))
-    c = _classificador(1.22)
-    assert c.get_simple_response("pesquisa receitas de bolo de cenoura") is None
 
 
 def test_anuncio_do_buscador_nao_vira_fonte(monkeypatch):

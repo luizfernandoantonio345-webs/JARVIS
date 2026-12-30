@@ -1,129 +1,61 @@
-import re
-import logging
-from typing import Generator
+"""
+Cerebro do JARVIS: uma pergunta entra, eventos saem.
 
-from fastapi import HTTPException
-from services.session_store import get_history, append_message, SYSTEM_PROMPT
-from services.planner import build_plan
-from services.executor import execute_plan
-from services.memory_service import save_memory, get_memory
-from services.preference_extractor import extract_async
-from services.task_manager import is_autonomous_goal, create_task, run_task, build_task_report
-from services.cache_service import get_cached, set_cached
-from actions.action_loader import get_system_prompt
+`responder()` e o UNICO caminho de uma pergunta, usado pela tela e pela
+extensao (/chat/stream), pelo /chat, pelo WebSocket e pela voz:
+
+  1. Modo Dono (senha)                         -> resposta pronta, nada logado
+  2. "isso esta errado", "o certo e ...",
+     "quando eu disser X, faca Y"              -> nota no caderno/conhecimento
+  3. atalho aprendido (habilidades)            -> a frase vira o pedido
+  4. comandos da v6 (abas, timers, globo...)
+  5. comandos de PC e respostas instantaneas (hora, conta, uso do PC)
+  6. conhecimento proprio (resposta aprovada pelo Senhor)
+  7. modelo: pesquisa na internet quando o assunto e atual; senao uma
+     chamada so, com a memoria do Senhor, documentos relevantes e o historico.
+
+Eventos (dicts; a rota de stream manda cada um como "data: {...}"):
+  {"type": "turbo", "tier": "instant|v6|conhecimento", "response": "...", "fala"?: "..."}
+  {"type": "token", "content": "..."}
+  {"type": "step",  "id": "...", "estado": "ativo|ok|erro", "texto": "..."}
+  {"type": "sources", "consulta": "...", "items": [...]}
+  {"type": "reset"}                       a tela descarta o texto ja recebido
+  {"type": "done",  "action": "...", "tier"?: "...", "task_id": None}
+  {"type": "error", "detail": "..."}
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import time
+from typing import Generator, Iterable, Iterator
+
 from services.llm_service import call_llm, call_llm_stream
-from services.ai_router import route_with_intent
-from services.ai_router import decide_action
-from core.context_memory import save_intent, build_context_summary
-from agents.intent_orchestrator import get_intent_orchestrator
-from services.autodev_bridge import needs_full_autodev, run_autodev_from_intent
+from services.memory_service import get_memory, save_memory
+from services.session_store import SYSTEM_PROMPT, append_message, get_history
 
 log = logging.getLogger(__name__)
 
+Evento = dict
 
-def _seed_history(session_id: str) -> list[dict]:
-    """Return session history, seeded from persistent memory if the session is new."""
-    session_history = get_history(session_id)
-    if not session_history:
-        seeded: list[dict] = []
-        for mem_msg, mem_resp in get_memory(session_id, limit=5):
-            seeded.append({"role": "user",      "content": mem_msg})
-            seeded.append({"role": "assistant", "content": mem_resp})
-        return seeded
-    return list(session_history)
-
-
-def _inject_intent_context(
-    seeded: list[dict],
-    intent_model,
-    ctx_summary: str,
-) -> list[dict]:
-    """
-    Prepend an intent + project context system message to the seeded history.
-    This ensures every LLM call is aware of WHAT the user is trying to build
-    and WHERE the conversation is in the project lifecycle.
-    """
-    lines: list[str] = []
-    if ctx_summary:
-        lines.append(f"[Contexto do projeto]\n{ctx_summary}")
-    subgoals_str  = ", ".join(intent_model.subgoals)  or "N/A"
-    outputs_str   = ", ".join(intent_model.expected_outputs) or "N/A"
-    lines.append(
-        f"[Inten\u00e7\u00e3o detectada]\n"
-        f"Objetivo: {intent_model.goal}\n"
-        f"Dom\u00ednio: {intent_model.domain}\n"
-        f"Sub-objetivos: {subgoals_str}\n"
-        f"Sa\u00eddas esperadas: {outputs_str}"
-    )
-    system_msg = {"role": "system", "content": "\n\n".join(lines)}
-    return [system_msg] + seeded
-
-
-def _should_fast_path_chat(message: str) -> bool:
-    # Extract actual user query — memory context is prepended with \n\n separator
-    if "\n\n" in message:
-        stripped = message.split("\n\n")[-1].strip()
-    else:
-        stripped = message.strip()
-    if not stripped or len(stripped) > 160:
-        return False
-    if "```" in stripped or "\n" in stripped or stripped.startswith("/"):
-        return False
-
-    action, _ = decide_action(stripped)
-    if action == "chat":
-        return True
-    # "O que e Python?" caia em 'explain' -> cadeia de agentes (architect +
-    # critico): ~30 s e resposta com a etiqueta "**[ARCHITECT]**". Pergunta de
-    # conhecimento curta, sem arquivo/codigo colado, vai direto ao modelo.
-    if action == "explain" and not re.search(r"[/\\]|\.\w{1,4}\b|\barquivo\b|\bc[oó]digo\b|\bfile\b", stripped):
-        return True
-    return False
-
-
-def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
-    # Extract actual user query — memory context is prepended with \n\n separator
-    if "\n\n" in message:
-        user_query = message.split("\n\n")[-1].strip()
-    else:
-        user_query = message.strip()
-
-    # O contexto prefixado (RAG + memoria) e descartado acima para manter o
-    # caminho rapido leve; mas os fatos do usuario (nome etc.) sao poucos e
-    # sem eles o modelo responde "[Nome do Usuario]".
-    system = SYSTEM_PROMPT
-    try:
-        from actions.save_memory import load_user_memory
-        user_facts = load_user_memory()
-    except Exception:
-        user_facts = ""
-    if user_facts:
-        system = f"{SYSTEM_PROMPT}\n\n{user_facts}"
-
-    seeded = _seed_history(session_id)
-    messages: list[dict] = [{"role": "system", "content": system}]
-    try:
-        from services import conhecimento
-        dica = conhecimento.dica(user_query) if conhecimento.ligado() else ""
-    except Exception:
-        dica = ""
-    if dica:
-        messages.append({"role": "system", "content": dica})
-    if seeded:
-        messages.extend(seeded[-4:])  # reduced from 8 to 4 for local model efficiency
-    messages.append({"role": "user", "content": user_query})
-    return messages
-
+# ── Mensagem: contexto prefixado (compatibilidade) ───────────────────────────
 
 _CONTEXT_PREFIXES = ("[MEMORIA DO USUARIO]", "[CONTEXTO RELEVANTE")
+# Separa um contexto prefixado do pedido. Cortar na ultima linha em branco
+# perdia pedido com paragrafos: da pergunta do VSCode sobrava so o codigo.
+MARCA_PEDIDO = "\n\n[PEDIDO]\n"
+
+
+def com_contexto(contexto: str, pedido: str) -> str:
+    """Mensagem com um contexto na frente, a marca e o pedido."""
+    return f"{contexto}{MARCA_PEDIDO}{pedido}" if contexto else pedido
 
 
 def _raw_query(message: str) -> str:
-    """Pergunta sem os blocos de memoria/RAG que a rota prefixa.
-
-    Gravar a mensagem enriquecida poluia o historico: o bloco antigo (com o
-    nome errado, documentos irrelevantes) voltava ao modelo nos turnos seguintes.
-    """
+    """Pergunta sem blocos de memoria/RAG prefixados."""
+    if MARCA_PEDIDO in message:
+        return message.split(MARCA_PEDIDO, 1)[1].strip()
     if message.startswith(_CONTEXT_PREFIXES) and "\n\n" in message:
         return message.rsplit("\n\n", 1)[-1].strip()
     return message
@@ -133,19 +65,132 @@ def _raw_query(message: str) -> str:
 PREFIXO_PROVA = "prova-"
 
 
+# ── Montagem da conversa ──────────────────────────────────────────────────────
+
+# Historico recente que vai ao modelo: as ultimas mensagens ate este total de
+# caracteres (o modelo local roda com 4096 tokens; ~1 token = 3,5 caracteres).
+HIST_MAX_MSGS = 8
+HIST_MAX_CHARS = 3500
+# Pergunta muito longa (codigo colado): o Ollama corta o COMECO do prompt
+# quando passa do contexto, e la estao as instrucoes. Corta o meio do pedido.
+PEDIDO_MAX_CHARS = 7000
+
+# Modos explicitos (/analisar, /arquitetura, /explique): instrucao extra.
+_MODOS = {
+    "analyze": ("Modo revisão de código: aponte bugs, falhas de segurança e de desempenho, "
+                "cada um com o trecho e a versão corrigida. Seções curtas em markdown."),
+    "arch": ("Modo arquitetura: proponha componentes, fluxo de dados, tecnologias e trade-offs, "
+             "justificando as escolhas. Seções curtas em markdown."),
+    "explain": ("Modo professor: explique do simples ao complexo, com analogia e um exemplo concreto."),
+    "run": ("Modo execução: mostre o resultado do cálculo ou do código pedido, passo a passo se ajudar."),
+}
+
+
+def _seed_history(session_id: str) -> list[dict]:
+    """Historico da sessao; sessao nova comeca com as ultimas da memoria."""
+    session_history = get_history(session_id)
+    if session_history:
+        return list(session_history)
+    seeded: list[dict] = []
+    for mem_msg, mem_resp in get_memory(session_id, limit=3):
+        seeded.append({"role": "user", "content": mem_msg})
+        seeded.append({"role": "assistant", "content": mem_resp})
+    return seeded
+
+
+def _historico_recente(session_id: str) -> list[dict]:
+    escolhidas: list[dict] = []
+    total = 0
+    for m in reversed(_seed_history(session_id)[-HIST_MAX_MSGS:]):
+        tam = len(str(m.get("content", "")))
+        if escolhidas and total + tam > HIST_MAX_CHARS:
+            break
+        escolhidas.append({"role": m["role"], "content": str(m["content"])[:HIST_MAX_CHARS]})
+        total += tam
+    escolhidas.reverse()
+    # a conversa comeca pelo usuario
+    while escolhidas and escolhidas[0]["role"] != "user":
+        escolhidas.pop(0)
+    return escolhidas
+
+
+def _caber(pedido: str) -> str:
+    if len(pedido) <= PEDIDO_MAX_CHARS:
+        return pedido
+    inicio = pedido[:1500]
+    fim = pedido[-(PEDIDO_MAX_CHARS - 1500):]
+    return f"{inicio}\n\n[... trecho do meio cortado: o texto passava do limite do modelo ...]\n\n{fim}"
+
+
+def _modo(pedido: str) -> tuple[str, str]:
+    """(modo, pedido sem o prefixo) para /analisar, /arquitetura, /explique, /run."""
+    if not pedido.startswith("/"):
+        return "", pedido
+    from services.ai_router import decide_action
+    acao, conteudo = decide_action(pedido)
+    return (acao, conteudo) if acao in _MODOS else ("", pedido)
+
+
+def _documentos(pergunta: str) -> str:
+    """Documentos indexados (/chat/rag/index) relevantes para a pergunta."""
+    try:
+        from services.rag_service import _is_available, _query_sync
+        if not _is_available():
+            return ""
+        achados = _query_sync(pergunta, 2)
+    except Exception as exc:
+        log.debug("[RAG] indisponivel: %s", exc)
+        return ""
+    if not achados:
+        return ""
+    linhas = ["[CONTEXTO RELEVANTE DA BASE DE CONHECIMENTO]"]
+    for i, (doc, meta, _score) in enumerate(achados, 1):
+        linhas.append(f"--- Fonte {i}: {meta.get('source', 'desconhecido')} ---\n{doc[:600]}")
+    return "\n".join(linhas)
+
+
+def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
+    """Conversa que vai ao modelo: persona + fatos do Senhor, modo, dica do
+    conhecimento, documentos relevantes, historico recente e o pedido."""
+    modo, pedido = _modo(_raw_query(message).strip())
+
+    system = SYSTEM_PROMPT
+    try:
+        from actions.save_memory import load_user_memory
+        user_facts = load_user_memory()
+    except Exception:
+        user_facts = ""
+    if user_facts:
+        system = f"{SYSTEM_PROMPT}\n\n{user_facts}"
+    messages: list[dict] = [{"role": "system", "content": system}]
+    if modo:
+        messages.append({"role": "system", "content": _MODOS[modo]})
+    try:
+        from services import conhecimento
+        dica = conhecimento.dica(pedido) if conhecimento.ligado() else ""
+    except Exception:
+        dica = ""
+    if dica:
+        messages.append({"role": "system", "content": dica})
+    docs = _documentos(pedido) if len(pedido) >= 12 else ""
+    if docs:
+        messages.append({"role": "system", "content": docs})
+    messages.extend(_historico_recente(session_id))
+    messages.append({"role": "user", "content": _caber(pedido)})
+    return messages
+
+
 def _persist_response(session_id: str, message: str, response: str, action: str) -> None:
-    if (session_id or "").startswith(PREFIXO_PROVA):
+    if (session_id or "").startswith(PREFIXO_PROVA) or not response:
         return
     message = _raw_query(message)
     append_message(session_id, "user", message)
     append_message(session_id, "assistant", response)
     save_memory(session_id, message, response, action=action)
-    extract_async(session_id, message)
-    set_cached(session_id, message, response)
-
 
 
 # ── Internet: pesquisa antes de responder (ou depois, se o modelo recusar) ───
+
 def _pesquisa_web(message: str):
     """Gerador: emite os passos para a tela e devolve a Pesquisa (ou None)."""
     from services import internet
@@ -215,11 +260,9 @@ def _responder_com_web(message: str, session_id: str, pesquisa):
     return sanitizar("".join(partes))
 
 
-def _corrigir_recusa(message: str, session_id: str, response: str, action: str):
-    """
-    O modelo disse que não tem internet: pesquisa e responde de novo.
-    Devolve (texto_final, pesquisou). Emite 'reset' para a tela trocar o texto.
-    """
+def _corrigir_recusa(message: str, session_id: str, response: str):
+    """O modelo disse que nao tem internet: pesquisa e responde de novo.
+    Devolve (texto_final, pesquisou). Emite 'reset' para a tela trocar o texto."""
     from services import internet
     if not internet.recusou_internet(response):
         return response, False
@@ -232,106 +275,65 @@ def _corrigir_recusa(message: str, session_id: str, response: str, action: str):
     return novo, True
 
 
-def process_message(message: str, session_id: str) -> str:
-    # ── Cache hit ────────────────────────────────────────────────────────────
-    cached = get_cached(session_id, message)
-    if cached:
-        log.debug("[session=%s] cache hit", session_id)
-        return cached
+# ── Idioma: trecho em chines vira portugues ──────────────────────────────────
 
-    # ── Internet: pergunta que pede dado atual ───────────────────────────────
-    from services import internet
-    if internet.precisa_internet(_raw_query(message)):
+def _traduzir_frase(frase: str) -> str | None:
+    """Uma frase em chines -> portugues pelo modelo local, sem persona nem memoria."""
+    from core import resposta_guard as guard
+    tentativas = (
+        [{"role": "system", "content": guard.TRADUZIR}, *guard.EXEMPLO_TRADUCAO, {"role": "user", "content": frase}],
+        [{"role": "user", "content": "Traduza para o português do Brasil, só a tradução:\n" + frase}],
+    )
+    for msgs in tentativas:
         try:
-            pesquisa = internet.pesquisar(_raw_query(message))
-        except Exception as exc:
-            log.warning("[INTERNET] pesquisa falhou: %s", exc)
-            pesquisa = None
-        if pesquisa and pesquisa.contexto:
-            response = call_llm(_mensagens_com_web(message, session_id, pesquisa), force_local=True)
-            _persist_response(session_id, message, response, action="web")
-            return response
+            texto = guard.limpar_traducao(call_llm(msgs, force_local=True, interno=True)) or ""
+        except Exception as e:
+            log.warning("[IDIOMA] traducao falhou: %s", e)
+            return None
+        if texto and not guard.fora_do_portugues(texto) and not guard.parece_ingles(texto):
+            return texto
+    return None
 
-    if _should_fast_path_chat(message):
-        response = call_llm(_build_direct_chat_messages(message, session_id), force_local=True)
-        if internet.recusou_internet(response):
-            pesquisa = internet.pesquisar(_raw_query(message))
-            if pesquisa.contexto:
-                response = call_llm(_mensagens_com_web(message, session_id, pesquisa), force_local=True)
-        _persist_response(session_id, message, response, action="chat_fast")
+
+def _em_portugues(message: str, response: str) -> str:
+    """Resposta com trecho em chines: traduz so esse trecho, frase por frase.
+    O portugues da frase e o resto da resposta ficam; frase que nao traduz sai."""
+    from core import resposta_guard as guard
+    if not guard.fora_do_portugues(response) or guard.pergunta_sobre_idioma(_raw_query(message)):
         return response
+    trechos = guard.trechos_fora(response)
+    log.info("[IDIOMA] resposta fora do portugues; traduzindo %d trecho(s)", len(trechos))
+    texto, fim_anterior = "", 0
+    for ini, chines, fim in trechos:
+        comeco, traducao = response[ini:chines], _traduzir_frase(response[chines:fim].strip())
+        texto += response[fim_anterior:ini]
+        trecho = guard.juntar(comeco, traducao) if traducao else ""
+        if trecho and texto and not texto[-1].isspace() and not trecho[0].isspace():
+            trecho = " " + trecho                    # depois de "。" o chines nao poe espaco
+        texto += trecho
+        fim_anterior = fim
+    texto = (texto + response[fim_anterior:]).strip()
+    _registrar_idioma(len(trechos))
+    return texto if len(texto) >= 10 else guard.SEM_PORTUGUES
 
-    # ── Autonomous goal path ─────────────────────────────────────────────────
-    if is_autonomous_goal(message):
-        task = create_task(session_id, message)
-        task = run_task(task.id)
-        response = build_task_report(task)
 
-        _persist_response(session_id, message, response, action="task")
-        return response
-
-    # ── Standard single/multi-step path ─────────────────────────────────────
-    # intencao e agentes trabalham so com o pedido: o RAG e a memoria que a rota
-    # prefixa viravam 'a tarefa' (um documento de FastAPI ia parar na revisao)
-    pedido = _raw_query(message)
-    intent, content, intent_model = route_with_intent(pedido, session_id)
-    if content == pedido:
-        content = message   # a conversa comum segue com memoria/RAG
-
-    # FASE 3: Full AutoDev pipeline for complex multi-file projects
-    if needs_full_autodev(intent_model):
-        log.info("[session=%s] FASE 3: AutoDev bridge | domain=%s subgoals=%d",
-                 session_id, intent_model.domain, len(intent_model.subgoals))
-        response = run_autodev_from_intent(intent_model, pedido, session_id)
-        _persist_response(session_id, message, response, action=f"autodev_{intent_model.domain}")
-        save_intent(session_id, pedido, intent_model, response)
-        return response
-
-    # FASE 2: Try domain-aware agent-chain orchestration first
-    orch_result = get_intent_orchestrator().orchestrate(intent_model, pedido, session_id)
-    if orch_result:
-        response = orch_result.output
-        _persist_response(session_id, message, response, action=f"orchestrated_{intent_model.domain}")
-        return response
-
-    plan = build_plan(content, intent)
-    log.debug("[session=%s] plan=%r", session_id, plan)
-
-    seeded = _seed_history(session_id)
-    ctx_summary = build_context_summary(session_id)
-    seeded = _inject_intent_context(seeded, intent_model, ctx_summary)
-
+def _registrar_idioma(frases: int) -> None:
+    """Conta as traducoes no registro de acoes: o resumo da semana mostra quantas foram."""
     try:
-        exec_result = execute_plan(plan, seeded, session_id=session_id)
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=f"Executor error: {e}")
-
-    response       = exec_result.final_response
-    primary_action = exec_result.primary_action
-
-    _persist_response(session_id, message, response, action=primary_action)
-    save_intent(session_id, pedido, intent_model, response)
-
-    return response
+        from features import actionlog
+        actionlog.record("idioma", "traducao", {"frases": frases}, dry_run=False)
+    except Exception:
+        pass
 
 
-def process_message_stream(
-    message: str,
-    session_id: str,
-) -> Generator[dict, None, None]:
-    """
-    Streaming variant. Yields SSE-ready dicts:
-      {"type": "plan",  "steps": [...]}
-      {"type": "token", "content": "..."}
-      {"type": "done",  "action": "...", "task_id": None}
-      {"type": "error", "detail": "..."}
-      {"type": "step",  "id": "...", "estado": "ativo|ok|erro", "texto": "..."}  passos (tela)
-      {"type": "sources", "consulta": "...", "items": [...]}                    fontes da web
-      {"type": "reset"}                                    a tela descarta o texto ja recebido
-    """
-    # ── Internet: pergunta que pede dado atual ───────────────────────────────
+# ── Modelo ────────────────────────────────────────────────────────────────────
+
+def process_message_stream(message: str, session_id: str) -> Generator[Evento, None, None]:
+    """A parte do modelo: internet quando o assunto e atual, senao uma chamada
+    com a conversa montada por _build_direct_chat_messages."""
     from services import internet
-    if internet.precisa_internet(_raw_query(message)):
+    pergunta = _raw_query(message)
+    if internet.precisa_internet(pergunta):
         pesquisa = yield from _pesquisa_web(message)
         if pesquisa is not None:
             try:
@@ -343,146 +345,302 @@ def process_message_stream(
             yield {"type": "done", "action": "web", "task_id": None}
             return
 
-    if _should_fast_path_chat(message):
-        full_response_parts: list[str] = []
-        try:
-            for token in call_llm_stream(_build_direct_chat_messages(message, session_id)):
-                full_response_parts.append(token)
-                yield {"type": "token", "content": token}
-        except Exception as e:
-            yield {"type": "error", "detail": str(e)}
-            return
-
-        from core.resposta_guard import sanitizar
-        response = sanitizar("".join(full_response_parts))
-        try:
-            response, _ = yield from _corrigir_recusa(message, session_id, response, "chat_fast")
-        except Exception as e:
-            log.warning("[INTERNET] correcao da recusa falhou: %s", e)
-        _persist_response(session_id, message, response, action="chat_fast")
-        yield {"type": "done", "action": "chat_fast", "task_id": None}
-        return
-
-    # ── Autonomous goal path (stream progress events, not tokens) ────────────
-    if is_autonomous_goal(message):
-        task = create_task(session_id, message)
-        yield {
-            "type":  "plan",
-            "steps": [
-                {"description": s.description, "action": s.action}
-                for s in task.steps
-            ],
-            "task_id": task.id,
-        }
-
-        completed_task = run_task(task.id)
-        report = build_task_report(completed_task)
-
-        _persist_response(session_id, message, report, action="task")
-
-        # Stream the report as tokens
-        for word in report.split(" "):
-            yield {"type": "token", "content": word + " "}
-
-        yield {"type": "done", "action": "task", "task_id": task.id}
-        return
-
-    # ── Standard streaming path ──────────────────────────────────────────────
-    # intencao e agentes trabalham so com o pedido: o RAG e a memoria que a rota
-    # prefixa viravam 'a tarefa' (um documento de FastAPI ia parar na revisao)
-    pedido = _raw_query(message)
-    intent, content, intent_model = route_with_intent(pedido, session_id)
-    if content == pedido:
-        content = message   # a conversa comum segue com memoria/RAG
-
-    # FASE 3: Full AutoDev pipeline for complex multi-file projects (stream word-by-word)
-    if needs_full_autodev(intent_model):
-        log.info("[session=%s] FASE 3 stream: AutoDev bridge | domain=%s", session_id, intent_model.domain)
-        yield {"type": "plan", "steps": [{"action": f"autodev_{intent_model.domain}", "input": message[:120]}], "task_id": None}
-        response = run_autodev_from_intent(intent_model, pedido, session_id)
-        for word in response.split(" "):
-            yield {"type": "token", "content": word + " "}
-        _persist_response(session_id, message, response, action=f"autodev_{intent_model.domain}")
-        save_intent(session_id, pedido, intent_model, response)
-        yield {"type": "done", "action": f"autodev_{intent_model.domain}", "task_id": None}
-        return
-
-    # FASE 2: Try domain-aware agent-chain orchestration first (stream as word tokens)
-    orch_result = get_intent_orchestrator().orchestrate(intent_model, pedido, session_id)
-    if orch_result:
-        yield {"type": "plan", "steps": [{"action": f"orchestrated_{intent_model.domain}", "input": message[:120]}], "task_id": None}
-        for word in orch_result.output.split(" "):
-            yield {"type": "token", "content": word + " "}
-        _persist_response(session_id, message, orch_result.output, action=f"orchestrated_{intent_model.domain}")
-        yield {"type": "done", "action": f"orchestrated_{intent_model.domain}", "task_id": None}
-        return
-
-    plan = build_plan(content, intent)
-
-    yield {
-        "type":  "plan",
-        "steps": [
-            {"action": s.action, "input": s.input[:120]}
-            for s in plan.content_steps
-        ],
-        "task_id": None,
-    }
-
-    seeded = _seed_history(session_id)
-    ctx_summary = build_context_summary(session_id)
-    seeded = _inject_intent_context(seeded, intent_model, ctx_summary)
-
-    # For multi-step plans, run non-streaming (executor handles chaining)
-    # then stream the final response word-by-word for perceived performance.
-    if plan.is_multi:
-        try:
-            exec_result = execute_plan(plan, seeded, session_id=session_id)
-        except Exception as e:
-            yield {"type": "error", "detail": str(e)}
-            return
-
-        response       = exec_result.final_response
-        primary_action = exec_result.primary_action
-
-        _persist_response(session_id, message, response, action=primary_action)
-        save_intent(session_id, pedido, intent_model, response)
-
-        for word in response.split(" "):
-            yield {"type": "token", "content": word + " "}
-        yield {"type": "done", "action": primary_action, "task_id": None}
-        return
-
-    # Single-step — true token streaming
-    first_step = plan.content_steps[0]
-    sys_prompt = get_system_prompt(first_step.action, SYSTEM_PROMPT)
-
-    from services.memory_service import build_context_for_task
-    messages: list[dict] = [{"role": "system", "content": sys_prompt}]
-
-    ctx_block = build_context_for_task(session_id, content, task_type=first_step.action)
-    if ctx_block:
-        messages.append({"role": "system", "content": f"Personalization context:\n{ctx_block}"})
-
-    messages.extend(seeded)
-    messages.append({"role": "user", "content": content})
-
-    full_response_parts: list[str] = []
+    from core.resposta_guard import sanitizar
+    partes: list[str] = []
     try:
-        for token in call_llm_stream(messages):
-            full_response_parts.append(token)
+        for token in call_llm_stream(_build_direct_chat_messages(message, session_id)):
+            partes.append(token)
             yield {"type": "token", "content": token}
     except Exception as e:
         yield {"type": "error", "detail": str(e)}
         return
 
-    response       = "".join(full_response_parts)
-    primary_action = first_step.action
+    response = sanitizar("".join(partes))
+    corrigida = _em_portugues(message, response)
+    if corrigida != response:
+        yield {"type": "reset"}
+        yield {"type": "token", "content": corrigida}
+        response = corrigida
     try:
-        response, _ = yield from _corrigir_recusa(message, session_id, response, primary_action)
+        response, pesquisou = yield from _corrigir_recusa(message, session_id, response)
     except Exception as e:
         log.warning("[INTERNET] correcao da recusa falhou: %s", e)
+        pesquisou = False
+    acao = "web" if pesquisou else "chat_fast"
+    _persist_response(session_id, message, response, action=acao)
+    yield {"type": "done", "action": acao, "task_id": None}
 
-    _persist_response(session_id, message, response, action=primary_action)
-    save_intent(session_id, pedido, intent_model, response)
 
-    yield {"type": "done", "action": primary_action, "task_id": None}
+# ── Respostas instantaneas (sem modelo) ──────────────────────────────────────
+
+def _fmt_num(v) -> str:
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    if isinstance(v, float):
+        return f"{v:.6g}".replace(".", ",")
+    return f"{v:,}".replace(",", ".")
+
+
+def _expressao_matematica(msg: str) -> str | None:
+    """Converte "quanto é 15% de 240" em "(15/100)*240".
+
+    So devolve expressao se a frase INTEIRA for conta: antes as palavras eram
+    apagadas e o resto calculado ("15% de 240" virava "15 % 240")."""
+    t = msg.lower().strip().rstrip("?!. ")
+    t = re.sub(r"^(jarvis[, ]*)?(me )?(calcule|calcula|calculate|compute|quanto (é|e|vale|da|dá)|resultado de)\s*", "", t)
+    t = re.sub(r"(\d),(\d)", r"\1.\2", t)          # 2,5 -> 2.5
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*%\s*(de|do|da|sobre)\s*", r"(\1/100)*", t)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*%", r"(\1/100)", t)
+    for pal, sim in [("dividido por", "/"), ("multiplicado por", "*"), ("elevado a", "**"),
+                     ("ao quadrado", "**2"), ("vezes", "*"), ("mais", "+"), ("menos", "-"),
+                     ("x", "*"), ("×", "*"), ("÷", "/")]:
+        t = re.sub(rf"(?<=[\d)\s]){re.escape(pal)}(?=[\s\d(])" if pal.isalpha() else re.escape(pal), f" {sim} ", t)
+    t = t.strip()
+    if not t or not re.fullmatch(r"[\d\s.+\-*/()]+", t) or not re.search(r"\d", t):
+        return None
+    return t
+
+
+re_conta_pura = re.compile(r"[\d\s.,%+\-*/x×÷()]*\d[\d\s.,%+\-*/x×÷()]*(?:\s*(?:de|vezes|mais|menos|dividido por|"
+                           r"ao quadrado|elevado a)\s*[\d\s.,%()]*)*")
+_PEDE_CONTA = ("calcule", "calcula", "calculate", "quanto é", "quanto e ", "quanto vale",
+               "quanto da", "quanto dá", "compute", "resultado de")
+
+# Uso do PC so quando a pergunta e SOBRE o uso agora: "qual a diferenca entre
+# RAM e SSD?" e "quantos planetas tem o sistema solar" vao ao modelo.
+_SOBRE_USO = re.compile(
+    r"\b(uso|consumo|usando|consumindo|ocupad[ao]|livre|quanto[a-z]*|como (?:esta|está|anda)|status)\b"
+    r".{0,25}\b(cpu|processador|ram|memória|memoria|sistema(?!\s+(?:solar|operacional|nervoso|imun\w*|digestivo|"
+    r"respirat\w*|circulat\w*|financeiro|pol[ií]tico|educacional|de\s))|pc|computador|disco)\b"
+    r"|\b(cpu|processador|ram|memória|memoria)\b.{0,15}\b(em uso|agora|livre|usad[ao])\b"
+    r"|\bdesempenho do (?:pc|sistema|computador)\b")
+_CONCEITUAL = re.compile(r"\b(o que (?:é|e)|diferen[cç]a|explica|para que serve|pra que serve|como funciona)\b")
+
+
+def _try_instant_agent(message: str) -> str | None:
+    """Conta e uso do PC na hora, sem modelo (hora e data: command_agent)."""
+    msg = message.lower()
+    if any(k in msg for k in _PEDE_CONTA) or re_conta_pura.fullmatch(msg.strip().rstrip("?!. ")):
+        expr = _expressao_matematica(msg)
+        if expr:
+            from utils.math_eval import safe_eval_math
+            try:
+                return f"O resultado é {_fmt_num(safe_eval_math(expr))}, senhor."
+            except Exception:
+                pass  # nao entendeu a conta: o modelo responde
+    if _SOBRE_USO.search(msg) and not _CONCEITUAL.search(msg):
+        try:
+            import psutil
+            cpu = psutil.cpu_percent(interval=0.5)
+            ram = psutil.virtual_memory()
+            return (f"CPU em {cpu:.0f}% e memória em {ram.percent:.0f}%, "
+                    f"{ram.used / 1024**3:.1f} GB em uso, senhor.")
+        except Exception:
+            pass
+    return None
+
+
+def _instant_para_resposta(instant) -> tuple[str, str]:
+    """Comando devolve str (card = fala) ou {'fala','card'}. -> (card, fala)."""
+    if isinstance(instant, dict):
+        card = instant.get("card") or instant.get("fala") or ""
+        fala = instant.get("fala") or instant.get("card") or ""
+        return card, fala
+    return instant, instant
+
+
+def _modo_dono(message: str) -> str | None:
+    """Senha de autorizacao e pedidos do Modo Dono. Nao loga a senha."""
+    try:
+        from security import owner
+    except Exception:
+        return None
+    txt = (message or "").strip()
+    low = txt.lower()
+    if low in ("sair do modo dono", "revogar acesso", "bloquear de novo", "sair modo dono"):
+        owner.revoke()
+        return "Modo Dono encerrado, senhor. Acessos protegidos de novo."
+    if low in ("modo dono", "status do modo dono", "estou elevado"):
+        if owner.is_elevated():
+            return f"Modo Dono ativo, senhor. Restam {owner.segundos_restantes()//60} minutos."
+        return owner.CHALLENGE if owner.is_configured() else "Modo Dono ainda não tem senha configurada, senhor."
+    if owner.is_configured() and owner.try_authorize(txt, "chat"):
+        return (f"Modo Dono liberado, senhor. Acesso total por {owner.segundos_restantes()//60} minutos. "
+                "É só pedir o que precisar.")
+    return None
+
+
+def _comando_v6(texto: str, sessao: str = "") -> str | None:
+    try:
+        from features import any_enabled
+        if not any_enabled():
+            return None
+        from features.commands import tentar
+        return tentar(texto, ui=not (sessao or "").startswith(PREFIXO_PROVA))   # a prova nao troca a aba
+    except Exception:
+        return None
+
+
+def try_command(message: str, sessao: str = "default"):
+    """Comando de PC (services.command_agent), importado so quando preciso."""
+    from services.command_agent import try_command as _try
+    return _try(message, sessao)
+
+
+def _pronto(tier: str, card: str, fala: str | None = None) -> Iterator[Evento]:
+    ev: Evento = {"type": "turbo", "tier": tier, "response": card}
+    if fala and fala != card:
+        ev["fala"] = fala
+    yield ev
+    yield {"type": "done", "action": "turbo" if tier != "v6" else "v6", "tier": tier}
+
+
+# ── O caminho de uma pergunta ────────────────────────────────────────────────
+
+def etapas_rapidas(message: str, session_id: str = "default",
+                   registrar: list | None = None) -> tuple[tuple[str, str, str | None] | None, str]:
+    """Tudo que responde sem o modelo. Devolve ((tier, card, fala) ou None,
+    mensagem para o modelo). `registrar[0]` vira True quando a pergunta deve ir
+    para o caderno (nao vale para senha e notas)."""
+    dono = _modo_dono(message)
+    if dono:
+        return ("instant", dono, None), message
+
+    from services import caderno, conhecimento, habilidades
+    nota = (habilidades.comando(message)                      # "quando eu disser X, faça Y"
+            or caderno.retorno(message, session_id)            # "isso está errado" / "boa resposta"
+            or conhecimento.correcao(message, session_id))     # "o certo é ..."
+    if nota:
+        return ("instant", nota, None), message
+    if registrar is not None:
+        registrar[0] = True
+
+    message = habilidades.traduzir(message) or message         # atalho aprendido
+
+    # v6 antes dos comandos de PC, que leriam "abrir o globo" como abrir um app
+    v6 = _comando_v6(message, session_id)
+    if v6 is not None:
+        return ("v6", v6, None), message
+
+    try:
+        instant = try_command(message, session_id) or _try_instant_agent(message)
+    except Exception as exc:
+        log.warning("[CMD] comando falhou: %s", exc)
+        instant = None
+    if instant:
+        card, fala = _instant_para_resposta(instant)
+        return ("instant", card, fala), message
+
+    if conhecimento.ligado():
+        saber = conhecimento.responder(message)
+        if saber:
+            return ("conhecimento", saber, None), message
+    return None, message
+
+
+def responder(message: str, session_id: str = "default", registrar: list | None = None) -> Iterator[Evento]:
+    """Eventos da resposta (ver docstring do modulo)."""
+    pronto, message = etapas_rapidas(message, session_id, registrar)
+    if pronto:
+        yield from _pronto(*pronto)
+        return
+    yield from process_message_stream(message, session_id)
+
+
+_CAMINHO_TURBO = {"instant": ("comando", "regra"), "v6": ("v6", "regra"),
+                  "conhecimento": ("conhecimento", "conhecimento")}
+
+
+def com_caderno(eventos: Iterable[Evento], session_id: str, pergunta: str, registrar: list,
+                t0: float) -> Iterator[Evento]:
+    """Repassa os eventos e, no fim, anota a conversa no caderno (services/caderno.py)."""
+    from services import caderno, llm_service
+    if not caderno.ligado():
+        yield from eventos
+        return
+    llm_service._origem("")
+    partes: list[str] = []
+    caminho = origem = ""
+    for ev in eventos:
+        yield ev
+        tipo = ev.get("type")
+        if tipo == "token":
+            partes.append(ev.get("content") or "")
+        elif tipo == "reset":
+            partes.clear()
+        elif tipo == "turbo":
+            partes = [ev.get("fala") or ev.get("response") or ""]
+            caminho, origem = _CAMINHO_TURBO.get(ev.get("tier"), ("cache", "cache"))
+        elif tipo == "error":
+            caminho = "erro"
+            partes.append(ev.get("detail") or "")
+        elif tipo == "done" and not caminho:
+            caminho = "web" if ev.get("action") == "web" else "modelo"
+    if not registrar[0]:
+        return
+    origem = llm_service.ultima_origem() or origem
+    ms = int(time.monotonic() * 1000 - t0)
+    # depois do ultimo evento: a tela ja recebeu tudo, o insert nao atrasa a resposta
+    resposta = "".join(partes)
+    caderno.registrar(session_id, pergunta, resposta, caminho or "modelo", origem, ms)
+    # modo professor: o que o Claude respondeu fica para o JARVIS responder sozinho depois
+    if (caminho or "modelo") == "modelo" and origem.startswith("claude:"):
+        try:
+            from services import conhecimento
+            conhecimento.professor(pergunta, resposta, origem)
+        except Exception as e:
+            log.warning("[PROFESSOR] nao guardou: %s", e)
+
+
+def eventos(message: str, session_id: str = "default") -> Iterator[Evento]:
+    """responder() com o caderno: o que todas as entradas usam."""
+    registrar = [False]
+    t0 = time.monotonic() * 1000
+    gerador = responder(message, session_id, registrar)
+
+    def _seguro():
+        try:
+            yield from gerador
+        except Exception as exc:
+            log.exception("[CHAT] falha ao responder")
+            yield {"type": "error", "detail": str(exc)}
+    yield from com_caderno(_seguro(), session_id, message, registrar, t0)
+
+
+def sse(ev: Evento) -> str:
+    return f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+
+
+def coletar(evs: Iterable[Evento]) -> dict:
+    """Junta os eventos numa resposta so: {'response', 'fala', 'action', 'erro'}."""
+    partes: list[str] = []
+    fala = None
+    acao = ""
+    erro = ""
+    for ev in evs:
+        tipo = ev.get("type")
+        if tipo == "token":
+            partes.append(ev.get("content") or "")
+        elif tipo == "reset":
+            partes.clear()
+        elif tipo == "turbo":
+            partes = [ev.get("response") or ""]
+            fala = ev.get("fala")
+        elif tipo == "error":
+            erro = ev.get("detail") or "erro"
+        elif tipo == "done":
+            acao = ev.get("action") or ""
+    texto = "".join(partes).strip()
+    if not texto and erro:
+        texto = erro if erro.startswith("JARVIS offline") else f"Erro no sistema, senhor: {erro}"
+    return {"response": texto, "fala": fala, "action": acao, "erro": erro}
+
+
+def responder_texto(message: str, session_id: str = "default") -> str:
+    """Resposta completa em texto (voz sem janela, WebSocket, /chat)."""
+    return coletar(eventos(message, session_id))["response"]
+
+
+def process_message(message: str, session_id: str) -> str:
+    """So a parte do modelo, em texto (compatibilidade)."""
+    return coletar(process_message_stream(message, session_id))["response"]

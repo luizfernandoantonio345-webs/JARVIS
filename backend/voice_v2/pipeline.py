@@ -33,10 +33,9 @@ async def process_audio_pipeline(
     """
     Pipeline completo de voz:
       1. Transcreve áudio → texto (STT)
-      2. Envia texto ao orchestrator (LLM)
+      2. Responde pelo mesmo caminho da tela (services.chat_service)
       3. Gera TTS e retorna URL servível ao frontend/mobile
     """
-    import asyncio
     from voice_v2.output import generate_tts_file
     from voice_v2.stt_precise import transcrever
 
@@ -55,39 +54,16 @@ async def process_audio_pipeline(
 
     log.info("[PIPELINE] Transcrito: %s", transcript[:80])
 
-    # 2. Comando de frase exata da v6 (se ligada), comando de PC (mesmo
-    #    entendimento da interface) ou LLM via orchestrator
-    response_text = None
-    try:
-        from features import any_enabled
-        if any_enabled():
-            from features.commands import tentar
-            response_text = await asyncio.to_thread(tentar, transcript)
-    except Exception:
-        response_text = None
-    if not response_text:
-        from services.command_agent import try_command
-        response_text = await asyncio.to_thread(try_command, transcript, session_id)
-    try:
-        if not response_text:
-            from agents.master_orchestrator import get_orchestrator
-            response_text = await get_orchestrator().execute(transcript, session_id)
-    except Exception as e:
-        log.warning("[PIPELINE] Orchestrator falhou: %s. Usando fallback LLM.", e)
-        try:
-            from ai.client import get_ai_client
-            response_text = get_ai_client().call([
-                {"role": "system", "content": "Você é JARVIS. Responda em português, brevemente."},
-                {"role": "user",   "content": transcript},
-            ])
-        except Exception as e2:
-            log.error("[PIPELINE] LLM fallback falhou: %s", e2)
-            response_text = "Sistema indisponível, Senhor."
+    # 2. O mesmo caminho da tela (comandos, conhecimento, modelo)
+    from services import chat_service
+    r = await asyncio.to_thread(lambda: chat_service.coletar(chat_service.eventos(transcript, session_id)))
+    response_text = r["response"] or "Sistema indisponível, Senhor."
+    falar = r.get("fala") or response_text
 
     # 3. TTS — salva em diretório servível e retorna URL relativa
     filename = f"tts_{uuid.uuid4().hex[:12]}.mp3"
     tts_file_path = str(_TTS_DIR / filename)
-    local_path = await generate_tts_file(response_text, output_path=tts_file_path)
+    local_path = await generate_tts_file(falar, output_path=tts_file_path)
 
     audio_url = None
     if local_path and os.path.exists(local_path):

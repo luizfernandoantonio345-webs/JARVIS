@@ -22,7 +22,8 @@ CATEGORIAS = ("conhecimento", "conversa", "identidade", "nao_inventar", "codigo"
 def casos(arquivo: Path | None = None) -> list[dict]:
     arquivo = arquivo or prova.AQUI / "prova.json"
     todos = json.loads(arquivo.read_text(encoding="utf-8"))["casos"]
-    return [{k: v for k, v in c.items() if k != "caminho"} for c in todos if c["cat"] in CATEGORIAS]
+    # sem caminho (o modelo proprio nao passa pelo roteador) e sem max_ms (roda na CPU)
+    return [{k: v for k, v in c.items() if k not in ("caminho", "max_ms")} for c in todos if c["cat"] in CATEGORIAS]
 
 
 def nota_na_prova(gerar, lista: list[dict]) -> dict:

@@ -85,19 +85,14 @@ class VoicePipelineV3:
         
         # 2. PROCESS MESSAGE
         try:
-            if self.orchestrator:
-                response = await self.orchestrator.execute(
-                    text, 'voice', on_token=None
-                )
-            else:
-                # Fallback to simple chat service
-                from services.chat_service import process_message
-                response = await asyncio.get_event_loop().run_in_executor(
-                    None, process_message, text, 'voice'
-                )
+            # o mesmo caminho da tela (services.chat_service.eventos)
+            from services import chat_service
+            r = await asyncio.to_thread(
+                lambda: chat_service.coletar(chat_service.eventos(text, 'voice')))
+            response = r.get('fala') or r['response']
         except Exception as e:
-            log.error('[VOICE_V3] Orchestrator failed: %s', e)
-            response = "I apologize, Sir. An error has occurred."
+            log.error('[VOICE_V3] resposta falhou: %s', e)
+            response = "Desculpe, senhor. Houve um erro."
         
         log.info('[VOICE_V3] Response: %s', response[:80])
         

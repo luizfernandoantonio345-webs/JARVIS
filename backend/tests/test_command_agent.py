@@ -187,7 +187,7 @@ def test_websocket_usa_o_mesmo_entendimento(client):
         for _ in range(6):
             m = ws.receive_json()
             if m.get("type") == "done":
-                assert m["action"] == "command" and m["full_response"].startswith("São ")
+                assert m["action"] == "turbo" and m["full_response"].startswith("São ")
                 return
     raise AssertionError("sem resposta de comando pelo WS")
 

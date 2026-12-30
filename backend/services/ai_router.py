@@ -1,3 +1,4 @@
+"""Modo explicito de um pedido (/analisar, /arquitetura, /run, /explique) ou por palavra-chave."""
 import re
 from typing import Tuple
 
@@ -36,48 +37,3 @@ def decide_action(message: str) -> Tuple[str, str]:
             return action, msg
 
     return "chat", msg
-
-
-# ── Intent-enhanced routing (FASE 1) ─────────────────────────────────────────
-
-def route_with_intent(message: str, session_id: str) -> tuple:
-    """
-    Enhanced routing that returns (action_str, content, IntentModel).
-
-    Priority chain:
-      1. Explicit command prefix (/run, /analyze, ...) — no LLM cost,
-         returns a minimal IntentModel with domain="chat".
-      2. Full LLM intent extraction via IntentEngine (force_api=True),
-         with active project context pre-injected for continuations.
-
-    Parameters
-    ----------
-    message    : Raw user message.
-    session_id : Used to load project context for the intent extraction.
-
-    Returns
-    -------
-    Tuple[str, str, IntentModel] — (action, content, intent_model)
-    """
-    from core.intent_engine import extract_intent, intent_to_action, IntentModel
-    from core.context_memory import build_context_summary
-
-    msg = message.strip()
-
-    # 1. Explicit command prefix — highest priority, no LLM call
-    for action, prefixes in COMMAND_ALIASES.items():
-        for prefix in prefixes:
-            if msg.lower().startswith(prefix.lower()):
-                content = re.sub(r"^\S+\s*", "", msg, count=1).strip() or msg
-                intent = IntentModel(
-                    goal=content[:120],
-                    domain="chat",
-                    ambiguity_score=0.1,
-                )
-                return action, content, intent
-
-    # 2. Full intent extraction with project context
-    context_summary = build_context_summary(session_id)
-    intent_model = extract_intent(msg, context_summary or None)
-    action = intent_to_action(intent_model)
-    return action, msg, intent_model
