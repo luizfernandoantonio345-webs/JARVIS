@@ -1,5 +1,8 @@
 """Tom conforme a hora: noite, pedidos do Senhor, modo silencioso e saudacao."""
+import asyncio
+import sys
 import time
+import types
 from datetime import datetime
 
 import pytest
@@ -237,3 +240,98 @@ def test_rapido():
     for _ in range(100):
         tom.direto("me explica como funciona o protocolo de rede do meu computador, por favor", "s")
     assert (time.perf_counter() - t) / 100 < 0.005
+
+
+# ── ligado na voz e na conversa ──────────────────────────────────────────────
+
+@pytest.fixture
+def edge(monkeypatch):
+    import routes.jarvis_tts as m
+    pedidas = []
+
+    class Falso:
+        def __init__(self, texto, voz=None, **k):
+            pedidas.append((texto, k))
+
+        async def stream(self):
+            yield {"type": "audio", "data": b"\xff" * 4000}
+
+    async def vozes():
+        return []
+    monkeypatch.setitem(sys.modules, "edge_tts", types.SimpleNamespace(Communicate=Falso, list_voices=vozes))
+    monkeypatch.setattr(m, "_edge_falhou_em", 0.0)
+    m._cache.clear()
+    yield pedidas
+    m._cache.clear()
+
+
+def test_o_volume_chega_na_voz_e_no_cache(client, edge, monkeypatch):
+    def fala(quando):
+        as_(monkeypatch, quando)
+        assert client.get("/tts-iron/tts", params={"text": "Volume em 30%."}).status_code == 200
+    for quando in (DIA, NOITE, DIA, NOITE):
+        fala(quando)
+    assert [k["volume"] for _, k in edge] == ["+0%", "-30%"]             # uma vez cada: o cache separa
+
+
+def test_silencio_na_rota_e_sem_janela(client, edge):
+    from routes import jarvis_tts as m
+    diz("modo silencioso")
+    r = client.get("/tts-iron/tts", params={"text": "Abri o navegador, senhor.", "stream": 1})
+    assert r.headers["x-jarvis-tts"] == "silencio" and not any(r.content[44:])
+    assert asyncio.run(m.sintetizar_wav("Abri o navegador, senhor.")) is None and not edge
+    assert client.get("/tts-iron/tts", params={"text": "Senhor, o tempo do timer acabou."}).headers["x-jarvis-tts"] == "ok"
+
+
+def test_lembrete_da_aba_de_produtividade_fala_no_silencio(client, edge, monkeypatch):
+    from productivity import notify
+    monkeypatch.setattr(notify, "native", lambda *a: True)
+    diz("modo silencioso")
+    notify.notify("Lembrete", "Tomar remédio")
+    assert client.get("/tts-iron/tts", params={"text": "Tomar remédio"}).headers["x-jarvis-tts"] == "ok"
+
+
+def test_conversa_de_noite_fala_curto_e_mostra_tudo(monkeypatch):
+    monkeypatch.setattr(tom, "direto", lambda p, s: (LONGA, LONGA) if "fastapi" in p else None)
+    ev = lambda s: next(e for e in cs.eventos("fala do fastapi", s) if e["type"] == "turbo")
+    assert "fala" not in ev("tom2")
+    as_(monkeypatch, NOITE)
+    e = ev("tom2")
+    assert e["response"] == LONGA and e["fala"].endswith(tom.NA_TELA)
+    assert "fala" not in ev("prova-tom")
+
+
+def test_ao_subir_cumprimenta_pela_hora_e_em_portugues(monkeypatch):
+    import main
+    from routes.intro import saudacao
+    from voice_v2 import output
+    ditas = []
+
+    async def fala(t):
+        ditas.append(t)
+
+    async def ja(s):
+        pass
+    monkeypatch.setattr(output, "speak", fala)
+    monkeypatch.setattr(main.asyncio, "sleep", ja)
+    asyncio.run(main._speak_boot())
+    assert ditas == [saudacao()]
+
+
+def test_comando_de_voz_sem_janela_de_noite(monkeypatch):
+    import main
+    from routes import jarvis_tts as m
+    ditas = []
+
+    async def ninguem(msg):
+        return False
+
+    async def fala(t):
+        ditas.append(t)
+    monkeypatch.setattr(main.manager, "enviar_locais", ninguem)
+    monkeypatch.setattr(m, "sintetizar_wav", fala)
+    monkeypatch.setattr(tom, "_tem_tela", lambda: False)
+    monkeypatch.setattr(cs, "eventos", lambda q, s: iter([{"type": "token", "content": LONGA}]))
+    as_(monkeypatch, NOITE)
+    asyncio.run(main._executar_comando_voz("fala do fastapi"))
+    assert len(ditas) == 3 and ditas[-1] == tom.SEM_TELA
