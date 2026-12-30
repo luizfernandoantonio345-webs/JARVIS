@@ -1,8 +1,9 @@
 from fastapi import APIRouter, HTTPException, Query
 from collections import OrderedDict
 from fastapi.responses import Response, StreamingResponse
-import asyncio, time, os, logging
+import asyncio, time, logging
 from config import get_config
+from extras._voz_offline import frases, reserva
 
 router = APIRouter()
 log = logging.getLogger("jarvis.tts")
@@ -14,28 +15,21 @@ EDGE_PRIMEIRO_S = 4.0   # ate o 1o pedaco: servico fora do ar
 EDGE_PAUSA_S = 3.0      # entre pedacos: transmissao travada
 EDGE_TOTAL_S = 30.0     # teto absoluto
 _edge_falhou_em = 0.0
+_edge_ok_em = 0.0
 # Falas curtas que se repetem ("Volume em 30%.", "Pois nao, senhor."): sem rede.
 CACHE_MAX, CACHE_TEXTO_MAX = 64, 160
 _cache: "OrderedDict[tuple, bytes]" = OrderedDict()
-_piper = None
-_PIPER_MODELO = os.path.join(os.path.dirname(__file__), "..", "..", "models", "piper", "pt_BR-faber-medium.onnx")
 
 
 def _sintetizar_piper(texto: str) -> bytes | None:
-    global _piper
-    try:
-        import io
-        import wave
-        if _piper is None:
-            from piper import PiperVoice
-            _piper = PiperVoice.load(_PIPER_MODELO)
-        buf = io.BytesIO()
-        with wave.open(buf, "wb") as w:
-            _piper.synthesize_wav(texto, w)
-        return buf.getvalue()
-    except Exception as e:
-        log.error("[TTS] voz local (Piper) falhou: %s", e)
-        return None
+    """Voz de reserva, neste PC (extras/_voz_offline/reserva.py)."""
+    return reserva.sintetizar(texto)
+
+
+def sem_internet() -> bool:
+    """A ultima tentativa de falar pela internet falhou (ou nao ha edge-tts)?"""
+    return (_edge_falhou_em > _edge_ok_em or time.time() - _edge_falhou_em < 60
+            or not reserva.instalado("edge_tts"))
 
 
 def _chave(texto: str, vp: dict) -> tuple:
@@ -83,6 +77,13 @@ async def _edge_pedacos(texto: str, vp: dict):
             pass
     if total < 100:
         raise ValueError("Audio invalido ou muito pequeno")
+    global _edge_ok_em
+    _edge_ok_em = time.time()
+
+
+async def mp3_da_internet(texto: str, vp: dict) -> bytes:
+    """MP3 inteiro direto do servico, sem ocupar o cache das falas do dia."""
+    return b"".join([p async for p in _edge_pedacos(texto, vp)])
 
 
 async def _edge_mp3(texto: str, vp: dict) -> bytes:
@@ -90,7 +91,7 @@ async def _edge_mp3(texto: str, vp: dict) -> bytes:
     pronto = _do_cache(texto, vp)
     if pronto:
         return pronto
-    mp3 = b"".join([p async for p in _edge_pedacos(texto, vp)])
+    mp3 = await mp3_da_internet(texto, vp)
     _para_o_cache(texto, vp, mp3)
     return mp3
 
@@ -125,46 +126,71 @@ async def _perfil_de_voz(perfil: str | None) -> dict:
     cfg = get_config()
     try:
         from core.identidade import perfil_de_voz
-        from voice_v2.voice_profiles import parametros_de_fala
+        from voice_v2.voice_profiles import parametros_de_fala, perfil as achar
         import extras
-        return extras.voz(await parametros_de_fala(perfil or perfil_de_voz(cfg.tts_profile)))
+        nome = perfil or perfil_de_voz(cfg.tts_profile)
+        try:
+            vp = await asyncio.wait_for(parametros_de_fala(nome), EDGE_PRIMEIRO_S)
+        except asyncio.TimeoutError:              # a lista de vozes vem da rede, que pode estar travada
+            p = achar(nome)
+            vp = {"voice": p.voice, "rate": p.rate, "pitch": p.pitch}
+        return extras.voz(vp)
     except Exception:
         return {"voice": cfg.tts_voice, "rate": cfg.tts_rate, "pitch": cfg.tts_pitch}
 
 
-def _resposta_piper(texto: str) -> Response:
-    dados = _sintetizar_piper(texto)
+def _pronta(texto: str, perfil: str | None) -> bytes | None:
+    """Frase fixa ja gravada com a voz da internet (a reserva pedida no teste passa direto)."""
+    return None if reserva.pedida(texto) else frases.buscar(texto, perfil)
+
+
+async def _resposta_sem_rede(original: str, texto: str, perfil: str | None) -> Response:
+    if mp3 := _pronta(original, perfil):
+        return Response(content=mp3, media_type="audio/mpeg",
+                        headers={"Cache-Control": "no-cache", "X-JARVIS-TTS": "disco"})
+    # em outra thread: o Piper segurava a Friday inteira enquanto sintetizava
+    dados = await asyncio.to_thread(_sintetizar_piper, texto)
     if not dados:
         raise HTTPException(503, "Nenhuma voz disponivel (edge-tts fora do ar e Piper ausente)")
     return Response(content=dados, media_type="audio/wav",
                     headers={"Cache-Control": "no-cache", "X-JARVIS-TTS": "piper"})
+
+
+def _para_wav(mp3: bytes) -> bytes:
+    import io
+    import wave
+    import av
+    with av.open(io.BytesIO(mp3)) as c:
+        r = av.AudioResampler(format="s16", layout="mono", rate=24000)
+        pcm = b"".join(bytes(f.planes[0])[: f.samples * 2]
+                       for p in c.decode(c.streams.audio[0]) for f in r.resample(p))
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
+    return out.getvalue()
+
 
 async def sintetizar_wav(texto: str) -> bytes | None:
     """Voz para tocar SEM a janela (escuta local com a interface fechada):
     edge-tts (com prazo) decodificado para WAV, ou o Piper local."""
     global _edge_falhou_em
     import extras
-    texto = extras.ao_falar((texto or "").strip())[:500]
+    original = (texto or "").strip()
+    texto = extras.ao_falar(original)[:500]
     if not texto:
         return None
-    if time.time() - _edge_falhou_em >= 60:
+    if time.time() - _edge_falhou_em >= 60 and not reserva.pedida(original):
         try:
-            import io
-            import wave
-            import av
-            mp3 = await _edge_mp3(texto, await _perfil_de_voz(None))
-            with av.open(io.BytesIO(mp3)) as c:
-                r = av.AudioResampler(format="s16", layout="mono", rate=24000)
-                pcm = b"".join(bytes(f.planes[0])[: f.samples * 2]
-                               for p in c.decode(c.streams.audio[0]) for f in r.resample(p))
-            out = io.BytesIO()
-            with wave.open(out, "wb") as w:
-                w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
-            return out.getvalue()
+            return _para_wav(await _edge_mp3(texto, await _perfil_de_voz(None)))
         except Exception as e:
             _edge_falhou_em = time.time()
             log.warning("[TTS] edge-tts falhou na voz sem janela (%s) — usando Piper", e)
-    return _sintetizar_piper(texto)
+    if mp3 := _pronta(original, None):
+        try:
+            return _para_wav(mp3)
+        except Exception as e:
+            log.warning("[TTS] frase pronta ilegivel: %s", e)
+    return await asyncio.to_thread(_sintetizar_piper, texto)
 
 
 @router.get("/tts")
@@ -179,18 +205,19 @@ async def tts(
         raise HTTPException(400, "text obrigatorio")
 
     import extras
-    text = extras.ao_falar(text.strip().replace("FRIDAY", "Friday"))[:500]   # em maiusculas pode sair soletrado
+    original = text.strip()
+    text = extras.ao_falar(original.replace("FRIDAY", "Friday"))[:500]   # em maiusculas pode sair soletrado
 
     # O edge-tts e um servico online da Microsoft: travou varias vezes com
     # 20-40 s de espera e 500 -> Friday mudo. Prazo curto e voz local (Piper)
     # de reserva; depois de uma falha, 60 s direto no Piper.
     global _edge_falhou_em
-    if time.time() - _edge_falhou_em < 60:
-        return _resposta_piper(text)
+    if time.time() - _edge_falhou_em < 60 or reserva.pedida(original):
+        return await _resposta_sem_rede(original, text, profile)
     try:
         import edge_tts  # noqa: F401
     except ImportError:
-        return _resposta_piper(text)
+        return await _resposta_sem_rede(original, text, profile)
 
     try:
         # Perfil de voz ("jarvis", "ultron", ...) com a voz validada contra a
@@ -224,7 +251,7 @@ async def tts(
     except Exception as e:
         _edge_falhou_em = time.time()
         log.warning("[TTS] edge-tts falhou (%s) — usando voz local", type(e).__name__ if isinstance(e, asyncio.TimeoutError) else e)
-        return _resposta_piper(text)
+        return await _resposta_sem_rede(original, text, profile)
 
 
 @router.get("/profiles")
