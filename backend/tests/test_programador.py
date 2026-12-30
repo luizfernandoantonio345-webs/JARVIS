@@ -181,6 +181,7 @@ def test_ajuste_de_arredondamento_so_na_linha_que_falhou(tmp_path):
 # ── Verificacao de verdade (roda pytest / node --test) ────────────────────────
 
 @tem_uv
+@tem_bwrap
 @pytest.mark.parametrize("nome", moldes.disponiveis())
 def test_todos_os_moldes_passam_na_verificacao(nome, tmp_path):
     d = tmp_path / nome
@@ -197,6 +198,7 @@ def test_escolha_do_molde():
 
 
 @tem_uv
+@tem_bwrap
 def test_exemplo_do_readme_que_nao_funciona_e_pego(tmp_path):
     d = tmp_path / "x"
     shutil.copytree(moldes.PASTA / "python-cli", d)
@@ -230,6 +232,7 @@ def _resposta(arquivos: dict[str, str]) -> str:
 
 
 @tem_uv
+@tem_bwrap
 def test_laco_corrige_com_o_erro_de_verdade(tmp_path):
     base = moldes.arquivos("python-cli")
     quebrado = {**base, "app.py": base["app.py"].replace("return texto.upper()", "return texto.lower()")}
@@ -250,6 +253,7 @@ def test_laco_corrige_com_o_erro_de_verdade(tmp_path):
 
 
 @tem_uv
+@tem_bwrap
 def test_apagar_testes_nao_conta_como_passar(tmp_path):
     base = moldes.arquivos("python-cli")
     so_um = {"test_app.py": "from app import processar\n\n\ndef test_um():\n    assert processar('a') == 'A'\n"}
@@ -367,6 +371,7 @@ def test_restaurar_tira_o_que_a_rodada_pior_acrescentou(tmp_path):
 
 
 @tem_uv
+@tem_bwrap
 def test_exemplo_e_testes_nao_alteram_o_projeto(tmp_path):
     """Testado: um organizador de arquivos rodando o proprio exemplo moveu o
     codigo dele. Agora roda numa copia descartavel."""

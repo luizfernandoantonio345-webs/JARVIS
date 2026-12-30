@@ -113,6 +113,12 @@ def _carregar():
     return _modelo
 
 
+def rapido() -> bool:
+    """Whisper na GPU (~0,2 s por comando): da para transcrever durante a pausa.
+    Na CPU (~1,6 s) a previa atrasaria a transcricao de verdade."""
+    return not _so_cpu and getattr(getattr(_modelo, "model", None), "device", "") == "cuda"
+
+
 def llm_antes_do_whisper(carregar_llm) -> None:
     """Recarrega o LLM com a GPU livre do Whisper e devolve o Whisper depois.
 
@@ -160,6 +166,10 @@ def aquecer() -> None:
     """Carrega o modelo e o VAD em segundo plano: a primeira transcricao real
     levava ~4 s (carga preguicosa) contra ~1,7 s das seguintes."""
     def _rodar():
+        try:   # importar o scipy leva ~0,9 s: caia no primeiro comando de voz
+            reduzir_ruido(np.zeros(SR, dtype=np.float32) + 1e-4)
+        except Exception as e:
+            log.debug("[STT] aquecimento do filtro: %s", e)
         _esperar_llm_na_gpu()
         m = _carregar()
         if m is None:
@@ -323,8 +333,10 @@ def corrigir_termos(texto: str) -> str:
     return texto
 
 
-def transcrever(dados: bytes, denoise: bool = True, esperando_fala: bool = False) -> dict:
-    """esperando_fala: o usuario acabou de ser chamado a falar (bipe/botao)."""
+def transcrever(dados: bytes, denoise: bool = True, esperando_fala: bool = False,
+                guardar: bool = True) -> dict:
+    """esperando_fala: o usuario acabou de ser chamado a falar (bipe/botao).
+    guardar=False: previa feita durante a pausa; quem a aproveita guarda o clipe."""
     vad = VAD_LIMIAR_ESPERANDO if esperando_fala else VAD_LIMIAR
     t0 = time.monotonic()
     x = ler_audio(dados)
@@ -377,7 +389,8 @@ def transcrever(dados: bytes, denoise: bool = True, esperando_fala: bool = False
         res["esperando_fala"] = True
     res["duration"] = round(dur, 2)
     res["ms"] = int((time.monotonic() - t0) * 1000)
-    _guardar_clipe(dados, res)
+    if guardar:
+        _guardar_clipe(dados, res)
     log.info("[STT] %s (%s, conf=%s, %dms): %r", "OK" if res["accepted"] else "RECUSADO",
              res["reason"], res.get("confidence"), res["ms"], res.get("text", "")[:120])
     return res

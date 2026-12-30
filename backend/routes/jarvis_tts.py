@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import Response
+from collections import OrderedDict
+from fastapi.responses import Response, StreamingResponse
 import asyncio, time, os, logging
 from config import get_config
 
@@ -13,6 +14,9 @@ EDGE_PRIMEIRO_S = 4.0   # ate o 1o pedaco: servico fora do ar
 EDGE_PAUSA_S = 3.0      # entre pedacos: transmissao travada
 EDGE_TOTAL_S = 30.0     # teto absoluto
 _edge_falhou_em = 0.0
+# Falas curtas que se repetem ("Volume em 30%.", "Pois nao, senhor."): sem rede.
+CACHE_MAX, CACHE_TEXTO_MAX = 64, 160
+_cache: "OrderedDict[tuple, bytes]" = OrderedDict()
 _piper = None
 _PIPER_MODELO = os.path.join(os.path.dirname(__file__), "..", "..", "models", "piper", "pt_BR-faber-medium.onnx")
 
@@ -34,15 +38,34 @@ def _sintetizar_piper(texto: str) -> bytes | None:
         return None
 
 
-async def _edge_mp3(texto: str, vp: dict) -> bytes:
-    """MP3 do edge-tts; TimeoutError se o servico nao responde ou trava."""
+def _chave(texto: str, vp: dict) -> tuple:
+    return texto, vp["voice"], vp["rate"], vp["pitch"]
+
+
+def _do_cache(texto: str, vp: dict) -> bytes | None:
+    k = _chave(texto, vp)
+    if k in _cache:
+        _cache.move_to_end(k)
+    return _cache.get(k)
+
+
+def _para_o_cache(texto: str, vp: dict, mp3: bytes) -> None:
+    if len(texto) > CACHE_TEXTO_MAX:
+        return
+    _cache[_chave(texto, vp)] = mp3
+    while len(_cache) > CACHE_MAX:
+        _cache.popitem(last=False)
+
+
+async def _edge_pedacos(texto: str, vp: dict):
+    """Pedacos do MP3 do edge-tts; TimeoutError se o servico nao responde ou trava."""
     import edge_tts
     fluxo = edge_tts.Communicate(texto, vp["voice"], rate=vp["rate"], pitch=vp["pitch"]).stream()
-    mp3 = bytearray()
+    total = 0
     inicio = time.monotonic()
     try:
         while True:
-            prazo = min(EDGE_PAUSA_S if mp3 else EDGE_PRIMEIRO_S,
+            prazo = min(EDGE_PAUSA_S if total else EDGE_PRIMEIRO_S,
                         EDGE_TOTAL_S - (time.monotonic() - inicio))
             if prazo <= 0:
                 raise asyncio.TimeoutError()
@@ -50,16 +73,52 @@ async def _edge_mp3(texto: str, vp: dict) -> bytes:
                 ch = await asyncio.wait_for(fluxo.__anext__(), timeout=prazo)
             except StopAsyncIteration:
                 break
-            if ch["type"] == "audio":
-                mp3.extend(ch["data"])
+            if ch["type"] == "audio" and ch["data"]:
+                total += len(ch["data"])
+                yield ch["data"]
     finally:
         try:
             await fluxo.aclose()
         except Exception:
             pass
-    if len(mp3) < 100:
+    if total < 100:
         raise ValueError("Audio invalido ou muito pequeno")
-    return bytes(mp3)
+
+
+async def _edge_mp3(texto: str, vp: dict) -> bytes:
+    """MP3 inteiro (do cache, se a fala ja foi sintetizada)."""
+    pronto = _do_cache(texto, vp)
+    if pronto:
+        return pronto
+    mp3 = b"".join([p async for p in _edge_pedacos(texto, vp)])
+    _para_o_cache(texto, vp, mp3)
+    return mp3
+
+
+async def _edge_ao_vivo(texto: str, vp: dict) -> StreamingResponse:
+    """MP3 enviado conforme chega. O 1o pedaco e esperado aqui: servico fora do
+    ar ainda cai na voz local. Se travar depois, a conexao cai e a tela pede a
+    frase de novo (que ai sai pela voz local)."""
+    pedacos = _edge_pedacos(texto, vp)
+    primeiro = await pedacos.__anext__()
+
+    async def corpo():
+        global _edge_falhou_em
+        partes = [primeiro]
+        yield primeiro
+        try:
+            async for p in pedacos:
+                partes.append(p)
+                yield p
+        except Exception as e:
+            _edge_falhou_em = time.time()
+            log.warning("[TTS] edge-tts travou no meio da fala: %s", type(e).__name__)
+            raise
+        _para_o_cache(texto, vp, b"".join(partes))
+    return StreamingResponse(corpo(), media_type="audio/mpeg",
+                             # identity: senao o GZipMiddleware segura os pedacos (como no /chat/stream)
+                             headers={"Cache-Control": "no-cache", "X-JARVIS-TTS": "ok", "X-Chars": str(len(texto)),
+                                      "Content-Encoding": "identity"})
 
 
 async def _perfil_de_voz(perfil: str | None) -> dict:
@@ -110,6 +169,7 @@ async def tts(
     text: str = Query(..., description="Texto para sintetizar"),
     lang: str = Query("pt"),
     profile: str | None = Query(None, description="Perfil de voz: jarvis, ultron, operacional, neutro"),
+    stream: bool = Query(False, description="Envia o audio conforme e gerado"),
 ):
     """Voz JARVIS Iron Man - PT-BR, grave."""
     if not text or not text.strip():
@@ -131,7 +191,15 @@ async def tts(
     try:
         # Perfil de voz ("jarvis", "ultron", ...) com a voz validada contra a
         # lista real do servico. Cai na config antiga se o modulo nao existir.
-        data = await _edge_mp3(text, await _perfil_de_voz(profile))
+        vp = await _perfil_de_voz(profile)
+        if stream and not _do_cache(text, vp):
+            resposta = await _edge_ao_vivo(text, vp)
+        else:
+            resposta = Response(
+                content=await _edge_mp3(text, vp),
+                media_type="audio/mpeg",
+                headers={"Cache-Control": "no-cache", "X-JARVIS-TTS": "ok", "X-Chars": str(len(text))}
+            )
 
         try:
             from observability.metrics import get_metrics
@@ -146,11 +214,7 @@ async def tts(
         except Exception:
             pass
 
-        return Response(
-            content=data,
-            media_type="audio/mpeg",
-            headers={"Cache-Control": "no-cache", "X-JARVIS-TTS": "ok", "X-Chars": str(len(text))}
-        )
+        return resposta
     except HTTPException:
         raise
     except Exception as e:

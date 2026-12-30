@@ -489,6 +489,9 @@ async def _init_voice():
             aquecer()
         except Exception as e:
             log.warning('[STT] aquecimento falhou: %s', e)
+        # a lista de vozes vem da rede: sem isso a primeira fala esperava por ela
+        from routes.jarvis_tts import _perfil_de_voz
+        asyncio.create_task(_perfil_de_voz(None))
     try:
         from voice_v2.resilient_loader import load_voice_safe
         result = load_voice_safe()
@@ -539,17 +542,21 @@ async def _executar_comando_voz(cmd: str):
     log.info('[ESCUTA] resposta (sem janela): %s', (resposta or '')[:120])
     # sem janela nao ha tela: fala ate ~3 frases
     frases = re.split(r'(?<=[.!?])\s+', (resposta or '').strip())
-    falar = ' '.join(frases[:3])
-    audio = await sintetizar_wav(falar)
-    if audio:
-        from voice_v2.escuta_local import instancia as _escuta
+    # todas sintetizam juntas; a primeira toca sem esperar as outras
+    sinteses = [asyncio.create_task(sintetizar_wav(f)) for f in frases[:3] if f]
+    from voice_v2.escuta_local import instancia as _escuta
+    try:
+        for tarefa in sinteses:
+            audio = await tarefa
+            if audio:
+                if _escuta():
+                    _escuta().voz('tocando')
+                await asyncio.to_thread(tocar_wav, audio)
+    finally:
+        for tarefa in sinteses:
+            tarefa.cancel()
         if _escuta():
-            _escuta().voz('tocando')
-        try:
-            await asyncio.to_thread(tocar_wav, audio)
-        finally:
-            if _escuta():
-                _escuta().voz('fim')
+            _escuta().voz('fim')
 
 
 async def _init_escuta_local():
