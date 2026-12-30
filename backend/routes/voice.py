@@ -71,7 +71,9 @@ def _retomar_escuta_local() -> None:
 @router.post("/transcribe")
 async def voice_transcribe(request: Request, audio: UploadFile = File(..., description="WAV 16 kHz mono (ou webm/ogg)"),
                            esperando: str = Form("0", description="1 = fala esperada (bipe/botao)"),
-                           previa: str = Form("0", description="1 = a pessoa ainda pode continuar falando")):
+                           previa: str = Form("0", description="1 = a pessoa ainda pode continuar falando"),
+                           conversa: str = Form("0", description="1 = dita sem o nome, logo depois de uma resposta"),
+                           ultima: str = Form("", description="o que a Friday acabou de falar")):
     """So transcreve (Whisper local + reducao de ruido + filtro de confianca).
 
     Usado pela interface depois do "Friday": o texto volta para o navegador,
@@ -96,6 +98,12 @@ async def voice_transcribe(request: Request, audio: UploadFile = File(..., descr
             pausa = pausa_para(res, esperando == "1")
             if pausa < PAUSA_FIM_S:
                 res["encerrar_ms"] = int(pausa * 1000)
+        if conversa == "1" and res.get("accepted"):
+            # celular: la quem ouve e a pagina, mas a regra e a mesma da escuta do PC
+            from extras import conversa_continua as cc
+            fim = cc.encerra(res["text"])
+            res = {**res, "encerra": fim, "dirigida": cc.recusa(res["text"], ultima[:600]) if fim else
+                   (res.get("confidence") or 0) >= cc.CONF_MIN and cc.dirigida(res["text"], ultima[:600])}
         return res
     except Exception as e:
         log.error("[VOICE] transcricao falhou: %s", e)
