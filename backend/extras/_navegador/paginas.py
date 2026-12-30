@@ -255,6 +255,9 @@ def _uma(p: dict) -> None:
 
 def rodada() -> int:
     """Le as paginas que venceram, uma de cada vez. -> quantas leu."""
+    from extras import iniciativa
+    if iniciativa._silencio(time.time()):        # madrugada: le e avisa de manha
+        return 0
     vencidas = [p for p in lista() if p["proxima"] <= time.time()][:POR_RODADA]
     for p in vencidas:
         try:

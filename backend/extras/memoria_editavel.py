@@ -45,7 +45,7 @@ class _SemPrivado(logging.Filter):
 
 
 _filtro = _SemPrivado()
-for _nome in ("jarvis.commands", "jarvis.v6.actions", "jarvis.conhecimento", "jarvis.habilidades", "jarvis.ferramentas"):
+for _nome in ("Friday", "jarvis.escuta", "jarvis.stt", "jarvis.pipeline", "voice_v2.pipeline", "voice_v2.input", "voice_v2.voice_pipeline_v3", "jarvis.commands", "jarvis.v6.actions", "jarvis.conhecimento", "jarvis.habilidades", "jarvis.ferramentas"):
     logging.getLogger(_nome).addFilter(_filtro)
 
 

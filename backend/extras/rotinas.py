@@ -276,9 +276,9 @@ def _cuidar(t: str, sessao: str) -> tuple[str, str] | None:
 def _guardar_pergunta(chamadas: list, dito: str) -> None:
     from services import agir
     agora = time.time()
-    antes = _esperando.get("chamadas", []) if _esperando.get("ate", 0) > agora else []
-    # a voz ainda leva um tempo ate chegar na pergunta
-    _esperando.update(chamadas=antes + chamadas, desde=agora, ate=agora + agir.CONFIRMA_S + len(dito) / 12)
+    # troca, nao soma: o "sim" vale para a pergunta que ele acabou de ouvir.
+    # A voz ainda leva um tempo ate chegar na pergunta
+    _esperando.update(chamadas=list(chamadas), desde=agora, ate=agora + agir.CONFIRMA_S + len(dito) / 12)
 
 
 def _resposta_ao_aviso(pergunta: str, sessao: str) -> tuple[str, str] | None:
@@ -288,6 +288,9 @@ def _resposta_ao_aviso(pergunta: str, sessao: str) -> tuple[str, str] | None:
     outra = ca._PENDENTE.get(sessao)
     if outra and outra["ate"] - ca._PENDENTE_TTL > _esperando["desde"]:
         return None                               # ela perguntou outra coisa depois: o "sim" e daquela
+    if agir.ultima_pergunta(sessao) not in ("rotina", ""):
+        _esperando.clear()                        # a ultima pergunta foi outra
+        return None
     espera = dict(_esperando)
     _esperando.clear()                            # mudou de assunto: o "sim" de depois nao vale
     if time.time() > espera["ate"]:

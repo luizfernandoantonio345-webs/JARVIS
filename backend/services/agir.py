@@ -186,7 +186,46 @@ def _blocos(pedido: str) -> list[str]:
 
 # ── Confirmacao ──────────────────────────────────────────────────────────────
 
-_pendentes: dict[str, dict] = {}
+class _Pendentes(dict):
+    """Toda pergunta guardada leva a hora (`desde`): ver ultima_pergunta."""
+
+    def __setitem__(self, sessao: str, p: dict) -> None:
+        p.setdefault("desde", time.time())
+        super().__setitem__(sessao, p)
+
+
+_pendentes: dict[str, dict] = _Pendentes()
+
+
+def ultima_pergunta(sessao: str) -> str:
+    """De quem e a pergunta mais nova ainda aberta: acao, rotina, iniciativa,
+    cerebro ou "". O "sim" responde so a ultima que ele ouviu: com duas abertas,
+    executava a mais velha (revisao de 30/12)."""
+    agora, abertas = time.time(), []
+    if (p := _pendentes.get(sessao)) and p["ate"] > agora:
+        abertas.append((p.get("desde", p["ate"] - CONFIRMA_S), "acao"))
+    try:
+        from extras import cerebro_hibrido as ch, iniciativa as ini, rotinas as rt
+        if rt._esperando and rt._esperando["ate"] > agora:
+            abertas.append((rt._esperando["desde"], "rotina"))
+        if ini._oferta.get("oferta") and ini._esperando(ini._agora()):
+            abertas.append((ini._oferta["ts"], "iniciativa"))
+        if (c := ch._pendentes.get(sessao)) and c[1] > agora:
+            abertas.append((c[1] - ch.ESPERA_S, "cerebro"))
+    except Exception as e:
+        log.debug("[AGIR] perguntas abertas: %s", e)
+    return max(abertas)[1] if abertas else ""
+
+
+def _fechar_outras() -> None:
+    """Respondida a ultima, o "sim" seguinte nao pode cair numa mais antiga."""
+    try:
+        from extras import iniciativa as ini, rotinas as rt
+        rt._esperando.clear()
+        if ini._oferta:
+            ini._oferta["aberta"] = False
+    except Exception as e:
+        log.debug("[AGIR] perguntas abertas: %s", e)
 _SIM = re.compile(r"^(?:sim|pode|pode sim|confirmo|confirma|isso|isso mesmo|claro|ok|autorizo|faz|faca|manda|bora|com certeza)(?: (?:senhora?|friday|jarvis|por favor|pode))*$")
 _NAO = re.compile(r"^(?:nao|n|cancela|deixa|deixa pra la|esquece|melhor nao|nao precisa|negativo)(?: (?:obrigado|friday|jarvis|precisa|quero))*$")
 
@@ -260,6 +299,10 @@ def responder_confirmacao(mensagem: str, sessao: str) -> tuple[str, str] | None:
     if time.time() > p["ate"]:
         _pendentes.pop(sessao, None)
         return None
+    if ultima_pergunta(sessao) != "acao":        # ela perguntou outra coisa depois desta
+        _pendentes.pop(sessao, None)
+        return None
+    _fechar_outras()
     if p.get("plano"):
         from extras import planejar
         return planejar.confirmar(mensagem, sessao, p["plano"])

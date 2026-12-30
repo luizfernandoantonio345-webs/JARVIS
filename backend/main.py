@@ -88,6 +88,10 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 # agente do computador) ou chamar /security/lockdown.
 @app.middleware("http")
 async def _anti_csrf(request: Request, call_next):
+    from middleware.origin_policy import host_permitido
+    if not host_permitido(request.headers.get('host')):
+        log.warning('[HOST] %s recusado: endereco %s', request.url.path, request.headers.get('host'))
+        return JSONResponse(status_code=400, content={'error': 'endereço não reconhecido'})
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         from middleware.origin_policy import pedido_cruzado
         ip = request.client.host if request.client else None

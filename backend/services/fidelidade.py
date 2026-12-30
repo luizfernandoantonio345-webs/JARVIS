@@ -136,13 +136,6 @@ def trechos_com_hora(mensagem: str) -> list[Trecho]:
     return saida
 
 
-def _mesmo_quando(a: str, b: str) -> bool:
-    try:
-        return abs(fx.interpretar_quando(a)[0] - fx.interpretar_quando(b)[0]) < 61
-    except fx.QuandoInvalido:
-        return False
-
-
 def _bonito(q: str) -> str:
     q = re.sub(r"\bamanha\b", "amanhã", re.sub(r"\bas (?=\d)", "às ", q.strip()))
     q = re.sub(r"\bda manha\b", "da manhã", q)
@@ -180,7 +173,7 @@ def _pelo_trecho(item: Any, n: int, total: int, partes: list[Trecho]) -> Any:
     if not dia and p.herdado and p.herdado in _norm(dito):
         dia = p.herdado                           # "amanha: remedio as 8h e reuniao as 10h"
     certo = _bonito(f"{dia} {p.hora}".strip())
-    item["quando"] = dito if _mesmo_quando(dito, certo) else certo
+    item["quando"] = certo
     return item
 
 

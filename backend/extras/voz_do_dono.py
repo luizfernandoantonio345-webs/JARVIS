@@ -249,7 +249,9 @@ def traduzir(pergunta: str, sessao: str) -> str | None:
 def _da_outra_conversa(t: str, sessao: str) -> tuple[str, str] | None:
     """Sem janela aberta, o pedido ficou esperando na conversa da voz, e nao nesta da tela."""
     global _recusada
-    from services import agir
+    from services import agir, permissoes
+    if permissoes.contexto(sessao).celular and agir._SIM.match(t):
+        return None                              # o "ok" do iPhone nao aprova o que a voz do PC pediu
     with _trava:
         if _recusa_viva() is None or not (agir._SIM.match(t) or agir._NAO.match(t)):
             return None

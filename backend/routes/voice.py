@@ -14,6 +14,7 @@ router = APIRouter(tags=["Voice"])
 
 @router.post("/command")
 async def voice_command(
+    request: Request,
     audio: UploadFile = File(..., description="Arquivo de áudio (wav/mp3/webm)"),
     session_id: str = Form("voice"),
     language: str = Form("pt"),
@@ -41,6 +42,8 @@ async def voice_command(
     if len(content) < 100:
         raise HTTPException(400, "Arquivo de áudio muito pequeno ou vazio")
 
+    from services import permissoes
+    permissoes.marcar_origem(session_id, permissoes.veio_do_pc(request))
     log.info("[VOICE] Comando recebido: %dB session=%s lang=%s", len(content), session_id, language)
 
     try:

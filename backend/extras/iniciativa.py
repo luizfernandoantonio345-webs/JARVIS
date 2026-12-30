@@ -103,6 +103,10 @@ def _ocupado(agora: float) -> bool:
     from services import revisao
     if agora - max(_estado["conversa"], lb._disparado.get("ts", 0.0)) < CONVERSA_S or _esperando(agora):
         return True
+    from extras import rotinas
+    from services import agir
+    if any(p["ate"] > time.time() for p in [*list(agir._pendentes.values()), rotinas._esperando] if p):
+        return True                              # ja ha uma pergunta esperando o "sim" dele
     return any(agora - s["ts"] < revisao.DURACAO_MAX_S for s in revisao._sessoes.values())
 
 
@@ -214,6 +218,11 @@ def _resposta(t: str, agora: float) -> str:
     return "sim" if _oferta["oferta"] and _SIM.fullmatch(t) else ""
 
 
+def _e_minha(sessao: str) -> bool:
+    from services import agir
+    return agir.ultima_pergunta(sessao) in ("iniciativa", "")
+
+
 def traduzir(pergunta: str, sessao: str) -> str | None:
     """O "sim" vira o pedido oferecido, que segue o caminho normal da conversa."""
     if (sessao or "").startswith(_PROVA):
@@ -221,7 +230,7 @@ def traduzir(pergunta: str, sessao: str) -> str | None:
     agora = _agora()
     _estado["conversa"] = agora
     t = _limpa(pergunta)
-    r = _resposta(t, agora)
+    r = _resposta(t, agora) if _e_minha(sessao) else ""
     if r == "sim" and _oferta["oferta"].pedido:
         _aceitar()
         return _oferta["oferta"].pedido
@@ -247,7 +256,7 @@ def direto(pergunta: str, sessao: str) -> tuple[str, str] | None:
     if _CALA.fullmatch(t) and _oferta and agora - _oferta["ts"] <= DISSO_S and lb._disparado.get("ts", 0.0) <= _oferta["ts"]:
         _oferta["aberta"] = False
         return (_calar(_oferta["tipo"]),) * 2
-    r = _resposta(t, agora)
+    r = _resposta(t, agora) if _e_minha(sessao) else ""
     if r:
         return _responder_oferta(r, agora, sessao)
     if _PERGUNTA.fullmatch(t) or (_PERGUNTA_SOLTA.fullmatch(t) and not _falando_de_algo(sessao, agora)):

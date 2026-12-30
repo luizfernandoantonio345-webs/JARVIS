@@ -197,7 +197,7 @@ def _gravar(sessao: str, linhas: List[tuple[str, str]], tela: int = 0) -> None:
         if not tela:
             _so_em_memoria.setdefault(sessao, deque(maxlen=20)).extend(linhas)
         return
-    _so_em_memoria.pop(sessao, None)
+    _so_em_memoria.pop(sessao, None)             # voltou a guardar: o trecho privado nao segue como contexto
     with _escrever() as conn:
         c = _conversa(conn, sessao)
         if tela and not c:
