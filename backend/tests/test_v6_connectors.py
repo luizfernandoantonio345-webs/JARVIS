@@ -78,7 +78,7 @@ def test_cofre_cria_chave_protegida_e_cifra(conn):
     blob = v.seal({"token": TOKEN, "vazio": ""})
     assert TOKEN not in blob and v.open_(blob) == {"token": TOKEN}
     key = v.key_file()
-    assert key.exists() and stat.S_IMODE(os.stat(key).st_mode) == 0o600
+    assert key.exists() and (os.name == "nt" or stat.S_IMODE(os.stat(key).st_mode) == 0o600)
     assert v.key_source() == "arquivo"
 
 

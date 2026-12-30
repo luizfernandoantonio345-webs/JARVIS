@@ -129,7 +129,7 @@ def _montar_relatorio(titulo: str, achados: list[dict], extra: str = "") -> str:
 
 def _relatorio(nome: str, titulo: str, achados: list[dict], extra: str = "") -> Path:
     f = pasta_relatorios() / f"{datetime.now():%Y%m%d-%H%M}-{nome}.md"
-    f.write_text(_montar_relatorio(titulo, achados, extra))
+    f.write_text(_montar_relatorio(titulo, achados, extra), encoding="utf-8")
     return f
 
 

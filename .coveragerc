@@ -1,5 +1,6 @@
 [run]
 source = backend
+relative_files = True
 omit =
     */tests/*
     */__pycache__/*

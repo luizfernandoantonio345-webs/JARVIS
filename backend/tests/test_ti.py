@@ -85,7 +85,7 @@ def test_auditoria_acha_firewall_desligado_e_relatorio_traz_a_correcao(monkeypat
     # Agora devolve {fala, card}: fala curta para a voz, card com o relatório completo na tela.
     assert r["fala"].startswith("Verifiquei a segurança do PC: ") and "Alto: o firewall está desligado" in r["fala"]
     assert "sudo ufw allow in on tailscale0" in r["card"]          # o card mostra como corrigir
-    relatorio = next(tmp_path.glob("*auditoria.md")).read_text()
+    relatorio = next(tmp_path.glob("*auditoria.md")).read_text(encoding="utf-8")
     assert "sudo ufw allow in on tailscale0" in relatorio          # nao corta o acesso do iPhone
     assert "porta 5900 (x11vnc)" in relatorio
 
@@ -122,7 +122,7 @@ def test_rede_mostra_fabricante_quando_sem_nome(monkeypatch, tmp_path):
     ]
     monkeypatch.setattr(ti, "aparelhos_da_rede", lambda: (aparelhos, {"rede": "192.168.0.0/24"}))
     ti.executar({"intent": "ti_rede"})
-    rel = next(tmp_path.glob("*rede.md")).read_text()
+    rel = next(tmp_path.glob("*rede.md")).read_text(encoding="utf-8")
     assert "Shenzhen iComm" in rel                # aparelho sem nome mostra o fabricante
     assert "(não identificado)" not in rel
 
