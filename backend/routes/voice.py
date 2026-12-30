@@ -54,7 +54,8 @@ async def voice_command(
 
 
 def _do_pc(request: Request) -> bool:
-    return (request.client.host if request.client else "") in ("127.0.0.1", "::1", "testclient")
+    from services.permissoes import veio_do_pc
+    return veio_do_pc(request)
 
 
 def _retomar_escuta_local() -> None:

@@ -126,6 +126,14 @@ def ajustar(nomes: list[str], valor: str | None) -> bool:
 _celulares: set[str] = set()
 
 
+def veio_do_pc(conexao) -> bool:
+    """Request ou WebSocket aberto neste PC? O `tailscale serve` entrega o
+    celular como 127.0.0.1: o que o denuncia e o cabecalho do repasse."""
+    quem = conexao.client.host if conexao.client else ""
+    return quem in ("127.0.0.1", "::1", "testclient") and not any(
+        conexao.headers.get(h) for h in ("x-forwarded-for", "tailscale-user-login"))
+
+
 def marcar_origem(sessao: str, no_pc: bool) -> None:
     """Quem recebe a mensagem (main.py, routes/chat.py) diz se ela veio deste PC."""
     (_celulares.discard if no_pc else _celulares.add)(sessao)

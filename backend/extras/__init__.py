@@ -254,6 +254,6 @@ def banco(qual: str, *criar: str):
 def so_deste_pc(request: Request) -> None:
     """Dependencia de rota: recusa celular e rede. `Depends(so_deste_pc)`."""
     from fastapi import HTTPException
-    quem = request.client.host if request.client else ""
-    if quem not in ("127.0.0.1", "::1", "testclient"):
+    from services.permissoes import veio_do_pc
+    if not veio_do_pc(request):
         raise HTTPException(403, "so neste PC")

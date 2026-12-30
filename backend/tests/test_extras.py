@@ -116,3 +116,13 @@ def test_site_nao_redireciona_para_dentro_da_rede(monkeypatch):
     monkeypatch.setattr(httpx, "Client", lambda **k: original(transport=httpx.MockTransport(responde), **k))
     assert internet.ler_pagina("http://loja.com/x") is None and pedidos == ["loja.com"]
     assert not internet.endereco_publico("http://tail/")
+
+
+def test_celular_pelo_tailscale_nao_passa_por_pc():
+    from services import permissoes
+    from types import SimpleNamespace as N
+    pc = N(client=N(host="127.0.0.1"), headers={})
+    celular = N(client=N(host="127.0.0.1"), headers={"x-forwarded-for": "100.1.2.3"})
+    assert permissoes.veio_do_pc(pc) and not permissoes.veio_do_pc(celular)
+    with pytest.raises(Exception):
+        extras.so_deste_pc(celular)

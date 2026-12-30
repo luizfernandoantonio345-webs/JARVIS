@@ -762,7 +762,7 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
     if not session_id:
         session_id = f'ws_{uuid.uuid4().hex[:16]}'
     from services import permissoes
-    permissoes.marcar_origem(session_id, bool(ws.client) and ws.client.host in ('127.0.0.1', '::1', 'testclient'))
+    permissoes.marcar_origem(session_id, permissoes.veio_do_pc(ws))
 
     try:
         init_msg = idle_msg('Friday online. Awaiting your command, Sir.')

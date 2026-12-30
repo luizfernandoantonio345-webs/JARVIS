@@ -31,7 +31,7 @@ class ChatResponse(BaseModel):
 
 def _origem(sessao: str, http: Request) -> None:
     from services import permissoes
-    permissoes.marcar_origem(sessao, bool(http.client) and http.client.host in ("127.0.0.1", "::1", "testclient"))
+    permissoes.marcar_origem(sessao, permissoes.veio_do_pc(http))
 
 
 @router.post("", response_model=ChatResponse)
