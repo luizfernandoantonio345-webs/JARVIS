@@ -176,6 +176,13 @@ def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
     docs = _documentos(pedido) if len(pedido) >= 12 else ""
     if docs:
         messages.append({"role": "system", "content": docs})
+    try:
+        import extras
+        extra = extras.contexto(pedido, session_id)
+    except Exception:
+        extra = ""
+    if extra:
+        messages.append({"role": "system", "content": extra[:1500]})
     messages.extend(_historico_recente(session_id))
     messages.append({"role": "user", "content": _caber(pedido)})
     return messages
@@ -525,6 +532,11 @@ def etapas_rapidas(message: str, session_id: str = "default",
         registrar[0] = True
 
     message = habilidades.traduzir(message) or message         # atalho aprendido
+    import extras
+    message = extras.traduzir(message, session_id)
+    pronto = extras.direto(_raw_query(message), session_id) if len(message) < 2000 else None
+    if pronto:
+        return ("acao", *pronto), message
     proprio = _memoria_direta(message, session_id)             # "quais projetos eu tenho?", "anota no projeto X que..."
     if proprio:
         return ("acao", *proprio), message
@@ -558,7 +570,7 @@ def responder(message: str, session_id: str = "default", registrar: list | None 
     if pronto:
         yield from _pronto(*pronto)
         return
-    feito = (yield from _com_base(message, session_id)) or (yield from _com_ferramentas(message, session_id))
+    feito = (yield from _com_extras(message, session_id)) or (yield from _com_base(message, session_id)) or (yield from _com_ferramentas(message, session_id))
     if not feito:
         yield from process_message_stream(message, session_id)
 
@@ -577,6 +589,29 @@ def _memoria_direta(message: str, session_id: str) -> tuple[str, str] | None:
     except Exception as e:
         log.warning("[BASE] %s", e)
         return None
+
+
+def _com_extras(message: str, session_id: str):
+    """Gerador: o primeiro extra (backend/extras) que souber responder."""
+    import extras
+    pergunta = _raw_query(message)
+    if len(pergunta) > 4000:
+        return False
+    for m, f in extras.respondedores():
+        serve = getattr(m, "serve", None)                    # filtro barato: evita mostrar um passo a toa
+        if serve and not extras._chamar(m, serve, pergunta, session_id):
+            continue
+        passo = getattr(m, "PASSO", "") if serve else ""
+        if passo:
+            yield {"type": "step", "id": extras.nome(m), "estado": "ativo", "texto": passo}
+        r = extras._chamar(m, f, pergunta, session_id)
+        if passo:
+            yield {"type": "step", "id": extras.nome(m), "estado": "ok" if r else "erro", "texto": passo}
+        if r:
+            _persist_response(session_id, message, r[0], action=extras.nome(m))
+            yield from _pronto("acao", *r)
+            return True
+    return False
 
 
 def _com_base(message: str, session_id: str):
@@ -684,7 +719,18 @@ def eventos(message: str, session_id: str = "default") -> Iterator[Evento]:
         except Exception as exc:
             log.exception("[CHAT] falha ao responder")
             yield {"type": "error", "detail": str(exc)}
-    yield from com_caderno(_seguro(), session_id, message, registrar, t0)
+    partes: list[str] = []
+    for ev in com_caderno(_seguro(), session_id, message, registrar, t0):
+        if ev["type"] == "token":
+            partes.append(ev.get("content") or "")
+        elif ev["type"] == "reset":
+            partes.clear()
+        elif ev["type"] == "turbo":
+            partes = [ev.get("response") or ""]
+        yield ev
+    if not (session_id or "").startswith(PREFIXO_PROVA):
+        import extras
+        extras.depois(_raw_query(message), "".join(partes), session_id)
 
 
 def sse(ev: Evento) -> str:

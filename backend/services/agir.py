@@ -79,7 +79,7 @@ def quer_acao(mensagem: str) -> bool:
     t = _sem_nome(_norm(mensagem))
     if len(t) < 6 or _CONCEITO.match(t) or (_CRIA_TEXTO.search(t) and not _FALA_LEMBRETE.search(t)):
         return False
-    return bool(_PEDE.search(t) or _SOBRE_MIM.search(t))
+    return bool(_PEDE.search(t) or _SOBRE_MIM.search(t) or fx.especiais(mensagem))
 
 
 def composto(mensagem: str) -> bool:
@@ -402,7 +402,7 @@ def _precisa_confirmar(nome: str, args: Any, leu_de_fora: bool) -> str:
         return ""
     if nome == "cancelar_lembrete" and isinstance(args, dict) and _norm(str(args.get("assunto"))) in ("todos", "tudo"):
         return "cancelar TODOS os lembretes"
-    if leu_de_fora:
+    if leu_de_fora or f.confirma:
         return _descrever(nome, args)
     return ""
 
@@ -539,7 +539,7 @@ def agir(mensagem: str, sessao: str, historico: list[dict] | None = None,
          simular: bool = False) -> Iterator[dict]:
     """Gerador: emite os passos para a tela e devolve Saida, ou None se o modelo
     nao usou ferramenta (ou o Ollama falhou antes de fazer algo)."""
-    catalogo = fx.schemas()
+    catalogo = fx.schemas(mensagem)
     feitas: list[Feita] = []
     esperando: list[tuple[str, Any]] = []
     texto = ""

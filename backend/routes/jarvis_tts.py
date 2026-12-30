@@ -126,7 +126,8 @@ async def _perfil_de_voz(perfil: str | None) -> dict:
     try:
         from core.identidade import perfil_de_voz
         from voice_v2.voice_profiles import parametros_de_fala
-        return await parametros_de_fala(perfil or perfil_de_voz(cfg.tts_profile))
+        import extras
+        return extras.voz(await parametros_de_fala(perfil or perfil_de_voz(cfg.tts_profile)))
     except Exception:
         return {"voice": cfg.tts_voice, "rate": cfg.tts_rate, "pitch": cfg.tts_pitch}
 
@@ -142,7 +143,8 @@ async def sintetizar_wav(texto: str) -> bytes | None:
     """Voz para tocar SEM a janela (escuta local com a interface fechada):
     edge-tts (com prazo) decodificado para WAV, ou o Piper local."""
     global _edge_falhou_em
-    texto = (texto or "").strip()[:500]
+    import extras
+    texto = extras.ao_falar((texto or "").strip())[:500]
     if not texto:
         return None
     if time.time() - _edge_falhou_em >= 60:
@@ -176,7 +178,8 @@ async def tts(
     if not text or not text.strip():
         raise HTTPException(400, "text obrigatorio")
 
-    text = text.strip().replace("FRIDAY", "Friday")[:500]   # em maiusculas pode sair soletrado
+    import extras
+    text = extras.ao_falar(text.strip().replace("FRIDAY", "Friday"))[:500]   # em maiusculas pode sair soletrado
 
     # O edge-tts e um servico online da Microsoft: travou varias vezes com
     # 20-40 s de espera e 500 -> Friday mudo. Prazo curto e voz local (Piper)

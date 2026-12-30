@@ -225,7 +225,10 @@ async def serve_frontend():
             arq = os.path.join(FRONTEND_DIR, m.group(1))
             return f'/static/{m.group(1)}?v={int(os.path.getmtime(arq))}' if os.path.exists(arq) else m.group(0)
         with open(index, encoding='utf-8') as f:
-            html = re.sub(r'/static/([\w./-]+\.(?:js|css))(?=")', _versao, f.read())
+            import extras
+            from pathlib import Path
+            pagina = f.read().replace('</body>', extras.da_tela(Path(FRONTEND_DIR)) + '\n</body>', 1)
+            html = re.sub(r'/static/([\w./-]+\.(?:js|css))(?=")', _versao, pagina)
         return HTMLResponse(html, headers={'Cache-Control': 'no-cache'})
     return {'message': 'Friday API v9.0'}
 
@@ -400,6 +403,19 @@ def _mount_routers():
 # Registrar todas as rotas imediatamente ao importar o módulo
 _mount_routers()
 
+
+def _montar_extras():
+    import extras
+    extras.montar(app)
+
+    @app.get('/x', tags=['extras'])
+    def lista_de_extras():
+        """Os extras, se estao ligados e a ultima falha de cada um."""
+        return {'extras': extras.estado()}
+
+
+_montar_extras()
+
 # v6: recursos atrás de feature flags. Com todas desligadas só existem
 # GET /api/features e o WS /ws/v6 (vazio): o app se comporta como a v5.
 try:
@@ -452,7 +468,9 @@ async def startup():
     asyncio.create_task(_lembretes())
     if os.getenv('JARVIS_TEST_MODE') != '1' and os.getenv('JARVIS_NO_DESKTOP') != '1':
         from services import base_pessoal
+        import extras
         asyncio.create_task(base_pessoal.laco())
+        extras.iniciar(asyncio.get_running_loop(), _falar_ao_dono)
     asyncio.create_task(_prewarm_ollama())
     asyncio.create_task(_check_model_health())
 

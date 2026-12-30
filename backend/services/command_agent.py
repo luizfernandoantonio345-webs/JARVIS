@@ -996,7 +996,7 @@ def executar(i: dict) -> str | dict | None:
                 if len(txt) <= 400:
                     return txt
                 # a semana inteira falada leva minutos: a lista fica na tela
-                return {"card": txt.replace("; ", ";\n").replace(". ", ".\n"),
+                return {"card": re.sub(r"(?<=\d)\. (?=[A-ZÀ-Ú])", ".\n\n", re.sub(r"(?<=\d); ", ";\n", txt)),
                         "fala": f"{lembretes.rotina_de_hoje()} A semana completa está na tela, senhor."[:400]}
             hoje_ = datetime.now()
             if dia == "amanha":

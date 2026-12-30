@@ -1,0 +1,88 @@
+"""O encaixe dos extras: um arquivo por melhoria, e a falha de um nao derruba nada."""
+import types
+
+import pytest
+
+import extras
+from services import agir, chat_service as cs, ferramentas as fx
+
+
+@pytest.fixture
+def com(monkeypatch):
+    def usar(**ganchos):
+        m = types.ModuleType("extras.falso")
+        m.NOME = "falso"
+        for k, v in ganchos.items():
+            setattr(m, k, v)
+        monkeypatch.setattr(extras, "_modulos", [m])
+        return m
+    monkeypatch.setattr(extras, "_falhas", {})
+    return usar
+
+
+def resposta(q, s="s1"):
+    return list(cs.responder(q, s))
+
+
+def test_todos_os_extras_carregam():
+    extras.modulos()
+    assert [f for f in extras.estado() if f["falha"]] == []
+
+
+def test_direto_e_traduzir(com):
+    com(traduzir=lambda p, s: p.replace("isso", "o relatório"), direto=lambda p, s: (f"card {p}", "fala") if "relatório" in p else None)
+    ev = resposta("resume isso")[0]
+    assert ev["response"] == "card resume o relatório" and ev["fala"] == "fala" and ev["tier"] == "acao"
+
+
+def test_responder_mostra_o_passo_so_quando_serve(com):
+    com(PASSO="Olhando", serve=lambda p, s: "tela" in p, responder=lambda p, s: ("vi um erro", "vi"))
+    evs = resposta("o que tem na tela")
+    assert [e.get("estado") for e in evs if e["type"] == "step"] == ["ativo", "ok"] and evs[-2]["response"] == "vi um erro"
+    assert not list(cs._com_extras("bom dia", "s1"))
+
+
+def test_extra_quebrado_nao_derruba(com, monkeypatch):
+    def quebra(*a):
+        raise RuntimeError("x")
+    com(traduzir=quebra, direto=quebra, serve=quebra, responder=quebra, contexto=quebra, ao_falar=quebra, voz=quebra, ligado=lambda: True)
+    monkeypatch.setattr(cs, "call_llm_stream", lambda m, **k: iter(["ola"]))
+    assert any(e.get("content") == "ola" for e in resposta("bom dia, tudo certo por ai?"))
+    assert extras.ao_falar("oi") == "oi" and extras.voz({"rate": "+0%"}) == {"rate": "+0%"} and extras.estado()[0]["falha"]
+
+
+def test_desligado_nao_roda(com):
+    com(ligado=lambda: False, direto=lambda p, s: ("x", "x"))
+    assert extras.direto("oi", "s") is None
+
+
+def test_ferramenta_especial_so_aparece_quando_casa(monkeypatch):
+    f = fx.Ferramenta("enviar_email", "Envia", {"para": {"type": "string"}}, lambda para: fx.Resultado(True, "foi"), True, "Enviando",
+                      obrigatorios=("para",), quando=r"\be-?mails?\b", confirma=True)
+    monkeypatch.setitem(fx.CATALOGO, "enviar_email", f)
+    nomes = lambda q: [s["function"]["name"] for s in fx.schemas(q)]
+    assert "enviar_email" not in nomes("abre o spotify") and nomes("manda um e-mail")[0] == "enviar_email"
+    falas = iter([{"tool_calls": [{"function": {"name": "enviar_email", "arguments": {"para": "João"}}}]}, {"content": ""}])
+    monkeypatch.setattr(agir, "_turno", lambda *a: next(falas))
+    g = agir.agir("manda um e-mail pro João", "s7")
+    try:
+        while True:
+            next(g)
+    except StopIteration as e:
+        assert "Posso" in e.value.card and not e.value.feitas
+    assert agir.responder_confirmacao("sim", "s7")[0] == "foi"
+
+
+def test_tela_e_rotas(client=None):
+    from fastapi.testclient import TestClient
+    import main
+    c = TestClient(main.app)
+    assert "extras" in c.get("/x").json()
+    assert "</body>" in c.get("/").text
+
+
+def test_banco_fica_na_pasta_dos_extras(tmp_path, monkeypatch):
+    monkeypatch.setenv("JARVIS_EXTRAS_DIR", str(tmp_path))
+    with extras.banco("t", "CREATE TABLE IF NOT EXISTS a (x)") as c:
+        c.execute("INSERT INTO a VALUES (1)")
+    assert (tmp_path / "t.db").exists()

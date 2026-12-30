@@ -46,6 +46,8 @@ class Ferramenta:
     externo: bool = False                        # traz texto de fora (site, arquivo)
     obrigatorios: tuple[str, ...] = ()
     disponivel: Callable[[], bool] = field(default=lambda: True)
+    quando: str = ""                             # regex (sem acento): so e oferecida se o pedido casar
+    confirma: bool = False                       # sempre pede o "sim" antes (enviar, apagar, publicar)
 
     def schema(self) -> dict:
         return {"type": "function", "function": {
@@ -57,15 +59,27 @@ CATALOGO: dict[str, Ferramenta] = {}
 
 
 def ferramenta(nome: str, descricao: str, parametros: dict, *, acao: bool, rotulo: str,
-               externo: bool = False, obrigatorios: tuple[str, ...] = (), disponivel=lambda: True):
+               externo: bool = False, obrigatorios: tuple[str, ...] = (), disponivel=lambda: True,
+               quando: str = "", confirma: bool = False):
     def deco(fn):
-        CATALOGO[nome] = Ferramenta(nome, descricao, parametros, fn, acao, rotulo, externo, obrigatorios, disponivel)
+        CATALOGO[nome] = Ferramenta(nome, descricao, parametros, fn, acao, rotulo, externo, obrigatorios, disponivel, quando, confirma)
         return fn
     return deco
 
 
-def schemas() -> list[dict]:
-    return [f.schema() for f in CATALOGO.values() if f.disponivel()]
+MAX_ESPECIAIS = 6         # o contexto do modelo e de 4096: cada ferramenta custa ~90 tokens
+
+
+def especiais(pedido: str) -> list[Ferramenta]:
+    """Ferramentas dos extras que tem a ver com este pedido."""
+    import extras
+    extras.modulos()                             # importar os extras registra as ferramentas deles
+    t = _norm(pedido)
+    return [f for f in CATALOGO.values() if f.quando and re.search(f.quando, t) and f.disponivel()][:MAX_ESPECIAIS]
+
+
+def schemas(pedido: str = "") -> list[dict]:
+    return [f.schema() for f in [*especiais(pedido), *(f for f in CATALOGO.values() if not f.quando and f.disponivel())]]
 
 
 def _norm(x: str) -> str:
