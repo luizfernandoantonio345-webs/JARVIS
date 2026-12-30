@@ -455,8 +455,39 @@ def guardar_fato(fato: str) -> Resultado:
     return Resultado(True, f"Guardado: {fato}", "Guardado, senhor.", _tirar)
 
 
-@ferramenta("procurar_na_memoria", "Procura no que o Senhor já contou ou conversou antes.",
-            {"assunto": {"type": "string"}}, acao=False, rotulo="Procurando na memória", obrigatorios=("assunto",))
+@ferramenta("anotar_projeto", "Anota algo num projeto do Senhor: o que falta, o que ficou pronto ou uma informação.",
+            {"projeto": {"type": "string"}, "nota": {"type": "string"},
+             "tipo": {"type": "string", "enum": ["falta", "feito", "info"]}},
+            acao=True, rotulo="Anotando no projeto", obrigatorios=("projeto", "nota"),
+            disponivel=lambda: _base_ligada())
+def anotar_projeto(projeto: str, nota: str, tipo: str = "info") -> Resultado:
+    from services import base_pessoal as bp
+    if _SIGILO.search(nota):
+        return Resultado(False, "Não guardo senhas nem dados de cartão nas notas, senhor. Use um gerenciador de senhas.")
+    t = _norm(tipo)
+    itens = [nota]
+    if t == "falta":                              # "falta o login, o pagamento e os testes": um item para cada
+        itens = [x.strip() for x in re.split(r"\s*[,;]\s*(?:e\s+)?|\s+e\s+(?=(?:o|a|os|as)\s)", nota) if len(x.strip()) > 1] or [nota]
+    voltas, escritos = [], []
+    for x in itens[:MAX_ITENS]:
+        e, v = bp.anotar(x, projeto, t if t in ("falta", "feito") else "info")
+        escritos.append(e)
+        voltas.append(v)
+    p = bp.achar_projeto(projeto)
+    nome = p["nome"] if p else projeto
+    cab = {"falta": "Falta", "feito": "Marquei como pronto"}.get(t, "Anotado")
+    txt = f"{cab} no projeto {nome}:\n" + "\n".join(f"- {e}" for e in escritos)
+    return Resultado(True, txt, f"{'Marquei como pronto' if t == 'feito' else 'Anotei'} no projeto {nome}: {'; '.join(escritos)}.",
+                     lambda: [v() for v in reversed(voltas)])
+
+
+def _base_ligada() -> bool:
+    from services import base_pessoal
+    return base_pessoal.ligado()
+
+
+@ferramenta("procurar_na_memoria", "Procura no que o Senhor já contou, nas anotações, estudos, documentos e projetos dele.",
+            {"assunto": {"type": "string"}}, acao=False, rotulo="Procurando na memória", obrigatorios=("assunto",), externo=True)
 def procurar_na_memoria(assunto: str, sessao: str = "default") -> Resultado:
     from actions import save_memory as sm
     alvo = {w for w in _norm(assunto).split() if len(w) > 2}
@@ -471,6 +502,12 @@ def procurar_na_memoria(assunto: str, sessao: str = "default") -> Resultado:
         achados += [f"- o Senhor disse: {m[:200]}" for m, _ in get_relevant_memory(sessao, assunto, limit=3)]
     except Exception as e:
         log.debug("[FERRAMENTA] memoria de conversas: %s", e)
+    if _base_ligada():
+        from services import base_pessoal as bp
+        try:
+            achados = [f"- {a['arquivo']}: {a['texto'][:600]}" for a in bp.buscar(assunto, limite=3)] + achados
+        except Exception as e:
+            log.debug("[FERRAMENTA] base pessoal: %s", e)
     if not achados:
         return Resultado(True, f"Não tenho registro sobre {assunto}.")
     return Resultado(True, "\n".join(dict.fromkeys(achados[:10])))

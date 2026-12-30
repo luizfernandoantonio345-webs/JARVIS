@@ -232,6 +232,13 @@ _PERGUNTA = re.compile(r"^\s*(?:por que|porque|por qual|por quanto|por onde|por 
                        r"sera que|voce sabe|me explica|explica)\b")
 
 
+_NAO_E_MUSICA = re.compile(
+    r"^\s*(?:(?:um|uma|o|a|os|as|esse|essa|este|esta|meu|minha) )*(?:e ?-?mails?|mensagem|mensagens|msg|zap|whats\w*|recado|sms|"
+    r"arquivos?|documentos?|relatorios?|planilhas?|pdf|curriculo|contrato|orcamento|proposta|localizacao|convite|lembretes?|tarefas?)\b|"
+    r"\bna (?:minha )?(?:lista|agenda)\b|\bnas (?:minhas )?(?:tarefas|anotacoes)\b|\bno calendario\b")
+_PARA_ALGUEM = re.compile(r"\b(?:pro|pra|para|ao) (?!mim\b|mi\b|gente\b|nos\b|tocar\b|ouvir\b|dormir\b|relaxar\b|animar\b|estudar\b|treinar\b)\w+")
+
+
 def _r_tocar(f: Frase) -> dict | None:
     if _PERGUNTA.match(f.a) and not re.search(r"\b(spotify|youtube|playlist)\b", f.a):
         return None
@@ -249,6 +256,13 @@ def _r_tocar(f: Frase) -> dict | None:
     resto = f.a[m.end():]
     # "manda as manchetes", "coloca a previsao do tempo": e informacao, nao musica
     if re.search(r"\b(noticias|noticia|manchetes|previsao|clima|cotacao|dolar|euro|bitcoin)\b", resto):
+        return None
+    # "manda um e-mail pro Joao" tocou uma musica no Spotify (30/12): recado,
+    # arquivo ou lista nao e musica, a nao ser que ele diga que e
+    if not verbo.startswith("to") and _NAO_E_MUSICA.search(resto) and not re.search(r"\b(musica|som|spotify|youtube|playlist)\b", resto):
+        return None
+    if verbo in ("manda", "mande", "mandar") and _PARA_ALGUEM.search(resto) and not re.search(
+            r"\b(musica|som|spotify|youtube|playlist)\b", resto):
         return None
     # "liga o terminal" e abrir, nao tocar; "ouvir"/"escutar" sozinhos idem
     if verbo in ("liga", "escutar", "ouvir") and not re.search(r"\b(musica|som|spotify|youtube|playlist)\b", resto):
@@ -335,6 +349,8 @@ def _r_abrir(f: Frase) -> dict | None:
                  r"(?:o |a |os |as |meu |minha |no |na )?(?:aplicativo |app |programa |site )?(?:do |da |de )?(.+)$", f.t)
     if not m:
         return None
+    if re.match(r"(?:pro|pra|para)\b", m.group(1)):
+        return None                                  # "liga pro Joao" e telefonema
     return {"intent": "abrir", "alvo": m.group(1).strip()}
 
 
@@ -485,6 +501,9 @@ def _nlu_llm(texto: str) -> dict | None:
         log.warning("[CMD] NLU do modelo falhou: %s", e)
         return None
     it = d.get("intent")
+    if it == "tocar" and (_NAO_E_MUSICA.search(_norm(str(d.get("busca") or ""))) or
+                          re.match(r"(?:manda|mande|mandar|envia|envie|enviar|liga|ligue|ligar) .*\b(?:pro|pra|para|ao)\b", _norm(texto))):
+        return None
     if it == "tocar":
         plat = d.get("plataforma")
         return {"intent": "tocar", "busca": str(d.get("busca") or "").strip(),
@@ -973,7 +992,12 @@ def executar(i: dict) -> str | dict | None:
         if it == "lembrete_hoje":
             dia = i.get("dia")
             if dia == "semana":
-                return lembretes.rotina_da_semana(i.get("dias") or "0123456")
+                txt = lembretes.rotina_da_semana(i.get("dias") or "0123456", com_datas=bool(i.get("com_datas")))
+                if len(txt) <= 400:
+                    return txt
+                # a semana inteira falada leva minutos: a lista fica na tela
+                return {"card": txt.replace("; ", ";\n").replace(". ", ".\n"),
+                        "fala": f"{lembretes.rotina_de_hoje()} A semana completa está na tela, senhor."[:400]}
             hoje_ = datetime.now()
             if dia == "amanha":
                 return lembretes.rotina_do_dia(hoje_ + timedelta(days=1))

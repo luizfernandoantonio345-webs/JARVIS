@@ -102,7 +102,8 @@ _PERGUNTA = re.compile(r"(\?|^\s*(qual|quais|quem|quando|onde|quanto|quantos|com
 # "minha nota", "meus compromissos": dado do Senhor, nao da internet
 _LOCAL = re.compile(r"\b(meu pc|meu computador|minha m[aá]quina|no meu|na minha|arquivo|pasta|abr[ae]|"
                     r"toca|tocar|volume|lembre|lembrete|timer|alarme|minhas?|meus?|eu (fiz|tirei|almocei|"
-                    r"jantei|fui|estive|deixei|comprei|paguei))\b", re.I)
+                    r"jantei|fui|estive|deixei|comprei|paguei|anotei|estudei|escrevi)|"
+                    r"(?:o )?que eu (?:tenho|preciso|devo|vou)|eu te (?:falei|disse|contei)|sobre mim)\b", re.I)
 
 
 # Bloco de codigo (a extensao do VSCode manda o trecho selecionado assim):

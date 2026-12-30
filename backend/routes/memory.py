@@ -54,6 +54,19 @@ async def add_semantic_memory(body: SemanticAddRequest):
     return {"status": "ok", "id": memory_id}
 
 
+@router.get("/base")
+def base_estado():
+    """Memoria pessoal: pastas lidas, quantos arquivos e quais projetos."""
+    from services import base_pessoal
+    return base_pessoal.estado()
+
+
+@router.post("/base/atualizar")
+def base_atualizar():
+    from services import base_pessoal
+    return base_pessoal.indexar()
+
+
 @router.get("/domains")
 async def memory_domains():
     return {"domains": await DomainMemory().list_known_domains(), "stats": await DomainMemory().get_stats()}

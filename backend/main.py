@@ -450,6 +450,9 @@ async def startup():
     asyncio.create_task(_init_voice())
     asyncio.create_task(_aquecer_rag())
     asyncio.create_task(_lembretes())
+    if os.getenv('JARVIS_TEST_MODE') != '1' and os.getenv('JARVIS_NO_DESKTOP') != '1':
+        from services import base_pessoal
+        asyncio.create_task(base_pessoal.laco())
     asyncio.create_task(_prewarm_ollama())
     asyncio.create_task(_check_model_health())
 

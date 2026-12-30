@@ -525,6 +525,9 @@ def etapas_rapidas(message: str, session_id: str = "default",
         registrar[0] = True
 
     message = habilidades.traduzir(message) or message         # atalho aprendido
+    proprio = _memoria_direta(message, session_id)             # "quais projetos eu tenho?", "anota no projeto X que..."
+    if proprio:
+        return ("acao", *proprio), message
     if agir.composto(message):
         return None, message                                   # varios pedidos: as regras entendem um so
 
@@ -555,9 +558,46 @@ def responder(message: str, session_id: str = "default", registrar: list | None 
     if pronto:
         yield from _pronto(*pronto)
         return
-    feito = yield from _com_ferramentas(message, session_id)
+    feito = (yield from _com_base(message, session_id)) or (yield from _com_ferramentas(message, session_id))
     if not feito:
         yield from process_message_stream(message, session_id)
+
+
+def _memoria_direta(message: str, session_id: str) -> tuple[str, str] | None:
+    """O que a memoria pessoal responde ou grava sem precisar do modelo."""
+    from services import agir, base_pessoal
+    pergunta = _raw_query(message)
+    if not base_pessoal.ligado() or len(pergunta) > 500:
+        return None
+    try:
+        nota = base_pessoal.pedido_de_nota(pergunta)
+        if nota:
+            return agir.uma("anotar_projeto", nota, session_id, simular=(session_id or "").startswith(PREFIXO_PROVA))
+        return base_pessoal.direto(pergunta)
+    except Exception as e:
+        log.warning("[BASE] %s", e)
+        return None
+
+
+def _com_base(message: str, session_id: str):
+    """Gerador: pergunta sobre as anotacoes, estudos e projetos do Senhor."""
+    from services import agir, base_pessoal
+    pergunta = _raw_query(message)
+    if agir.composto(pergunta) or not base_pessoal.pessoal(pergunta):
+        return False
+    yield {"type": "step", "id": "base", "estado": "ativo", "texto": "Procurando nas suas anotações"}
+    try:
+        r = base_pessoal.responder(pergunta)
+    except Exception as e:
+        log.warning("[BASE] %s", e)
+        r = None
+    yield {"type": "step", "id": "base", "estado": "ok" if r else "erro",
+           "texto": "Procurei nas suas anotações" if r else "Nada nas suas anotações sobre isso"}
+    if not r:
+        return False
+    _persist_response(session_id, message, r[0], action="base")
+    yield from _pronto("acao", *r)
+    return True
 
 
 def _com_ferramentas(message: str, session_id: str):
