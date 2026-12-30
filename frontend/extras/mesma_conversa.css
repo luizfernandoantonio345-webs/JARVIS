@@ -1,0 +1,22 @@
+/* A conversa inteira, em qualquer aparelho (mesma_conversa.js). Cores do visual novo. */
+.mc-fundo{position:fixed;inset:0;z-index:904;display:grid;place-items:end center;background:rgba(0,4,10,.55);
+  padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+.mc-fundo[hidden]{display:none}
+.mc-painel{display:flex;flex-direction:column;width:min(640px,100%);max-height:70vh;max-height:70dvh;cursor:default;outline:none;overflow:hidden;
+  color:var(--nv-text,#d9f6ff);background:rgba(4,14,22,.96);border:1px solid var(--nv-line-2,rgba(0,229,255,.34));
+  border-radius:var(--nv-r,14px);font:15px/1.45 var(--nv-font,system-ui,sans-serif)}
+.mc-topo{display:flex;align-items:center;gap:8px;padding:10px 10px 8px 16px}
+.mc-topo h2{flex:1;margin:0;font-size:15px;font-weight:600}
+.mc-topo button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--nv-line,rgba(0,229,255,.2));background:transparent;
+  color:var(--nv-text,#d9f6ff);font:600 12.5px var(--nv-font,system-ui,sans-serif);cursor:pointer}
+.mc-topo button:focus-visible{outline:2px solid var(--nv-ac,#00e5ff);outline-offset:2px}
+.mc-topo button:disabled{opacity:.5}
+.mc-topo .mc-x{width:40px;padding:0}
+.mc-lista{list-style:none;margin:0;padding:4px 16px 16px;overflow-y:auto;overscroll-behavior:contain;user-select:text;-webkit-user-select:text}
+.mc-lista li{margin:10px 0;max-width:88%}
+.mc-lista .mc-eu{margin-left:auto;text-align:right}
+.mc-lista p{display:inline-block;margin:2px 0 0;padding:8px 12px;border-radius:12px;background:rgba(0,229,255,.07);text-align:left;
+  white-space:pre-wrap;overflow-wrap:anywhere}
+.mc-lista .mc-eu p{background:rgba(0,229,255,.18)}
+.mc-quem{display:block;font-size:12px;color:var(--nv-dim,rgba(175,215,228,.8))}
+.mc-lista .mc-vazio{max-width:none;text-align:center;color:var(--nv-dim,rgba(175,215,228,.8))}

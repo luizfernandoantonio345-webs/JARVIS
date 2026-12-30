@@ -4,7 +4,13 @@
 const _h = window.location.hostname || 'localhost';
 const API_URL = window.location.protocol.startsWith('http') ? window.location.origin : 'http://localhost:8000';
 // session_id persiste entre recarregamentos via localStorage
+// Cada aparelho tem a sua (o "sim" de uma confirmação só vale onde ela apareceu);
+// o histórico é um só: ver frontend/extras/mesma_conversa.js
 let _sessionId = localStorage.getItem('jarvis_session') || '';
+if(!_sessionId){
+  _sessionId='ws_'+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
+  try{localStorage.setItem('jarvis_session',_sessionId);}catch(e){}
+}
 
 // ── TOKEN DE AUTENTICAÇÃO FRIDAY ──────────────────────────────────────────────
 // Salva token se vier na URL (?auth=TOKEN) — ex: link gerado por generate_token.bat
@@ -364,7 +370,7 @@ function sendMessage(msg){
   document.getElementById('lring').classList.add('on');
   startElapsed();
   // Add user entry to conv log
-  addConvEntry('user',msg);
+  addConvEntry('user',msg);window.JarvisConversa?.enviei(msg);
   // Add thinking dots for Friday
   const thinkId='ce_think_'+Date.now();
   convHistory.push({id:thinkId,role:'jarvis',text:'',thinking:true,ts:tsNow()});
