@@ -555,3 +555,10 @@ def test_ler_pedido_e_rapido(mundo):
         nv.ler_pedido("acompanha " + "essa pagina preco " * 100)
         nv.ler_pedido("onde compro " + "a mais " * 280)
     assert (time.perf_counter() - t) / 100 < 0.005
+
+
+@pytest.fixture(autouse=True)
+def _de_dia(monkeypatch):
+    """A ronda cala de madrugada: sem isto, o resultado dependia da hora do servidor."""
+    from extras import iniciativa
+    monkeypatch.setattr(iniciativa, "_silencio", lambda t: False)
