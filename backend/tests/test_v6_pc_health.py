@@ -154,7 +154,8 @@ def test_raizes_sao_pastas_temporarias(pc):
     roots = cleanup.temp_roots()
     assert roots and all(r.is_dir() for r in roots)
     assert Path.home().resolve() not in roots and Path("/").resolve() not in roots
-    assert all("tmp" in str(r).lower() or "temp" in str(r).lower() or "cache" in str(r).lower() for r in roots)
+    # CrashDumps so existe no Windows depois que algum programa trava
+    assert all(any(x in str(r).lower() for x in ("tmp", "temp", "cache", "crashdumps")) for r in roots)
 
 
 # ── processos ────────────────────────────────────────────────────────────────

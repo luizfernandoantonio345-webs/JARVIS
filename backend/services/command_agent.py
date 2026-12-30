@@ -886,6 +886,23 @@ def _x_desfazer() -> str:
     if not d:
         r = lembretes.desfazer_ultimo()
         return r or "Não há nada para desfazer, senhor."
+    return _desfazer(d)
+
+
+def _desfazer(d: dict) -> str:
+    from services import lembretes
+    if d["tipo"] == "ferramentas":       # varias acoes de um pedido so (services/agir.py)
+        falhas = 0
+        for volta in reversed(d["dados"]):
+            try:
+                volta()
+            except Exception as e:
+                falhas += 1
+                log.warning("[CMD] desfazer: %s", e)
+        n = len(d["dados"])
+        if falhas:
+            return f"Desfiz {n - falhas} de {n} ações, senhor."
+        return "Desfeito, senhor." if n == 1 else f"Desfeito: voltei as {n} ações, senhor."
     tipo = d["tipo"]
     if tipo == "volume":
         vol, mudo = d["dados"]

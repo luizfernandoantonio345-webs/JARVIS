@@ -116,3 +116,15 @@ def test_dica_vai_para_o_modelo_local():
                                   {"role": "system", "content": dica},
                                   {"role": "user", "content": "oi"}])
     assert any(m["content"] == dica for m in msgs)
+
+
+def test_vetor_reserva_e_o_mesmo_depois_de_reiniciar():
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    cod = "from services.memory_service import _embed_fallback as f; v = f('quem descobriu o brasil'); print([i for i, x in enumerate(v) if x])"
+    raiz = str(Path(__file__).resolve().parents[1])
+    saidas = {subprocess.run([sys.executable, "-c", cod], cwd=raiz, capture_output=True, text=True,
+                             env={**os.environ, "PYTHONHASHSEED": n, "PYTHONPATH": raiz}).stdout.strip().split("\n")[-1] for n in ("1", "2")}
+    assert len(saidas) == 1 and "[" in saidas.pop()

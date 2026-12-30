@@ -11,11 +11,12 @@ extensao (/chat/stream), pelo /chat, pelo WebSocket e pela voz:
   4. comandos da v6 (abas, timers, globo...)
   5. comandos de PC e respostas instantaneas (hora, conta, uso do PC)
   6. conhecimento proprio (resposta aprovada pelo Senhor)
-  7. modelo: pesquisa na internet quando o assunto e atual; senao uma
+  7. ferramentas: o modelo escolhe e o sistema executa (services/agir.py)
+  8. modelo: pesquisa na internet quando o assunto e atual; senao uma
      chamada so, com a memoria do Senhor, documentos relevantes e o historico.
 
 Eventos (dicts; a rota de stream manda cada um como "data: {...}"):
-  {"type": "turbo", "tier": "instant|v6|conhecimento", "response": "...", "fala"?: "..."}
+  {"type": "turbo", "tier": "instant|v6|conhecimento|acao", "response": "...", "fala"?: "..."}
   {"type": "token", "content": "..."}
   {"type": "step",  "id": "...", "estado": "ativo|ok|erro", "texto": "..."}
   {"type": "sources", "consulta": "...", "items": [...]}
@@ -361,6 +362,11 @@ def process_message_stream(message: str, session_id: str) -> Generator[Evento, N
         yield {"type": "reset"}
         yield {"type": "token", "content": corrigida}
         response = corrigida
+    honesta = _sem_mentira(message, response)
+    if honesta != response:
+        yield {"type": "reset"}
+        yield {"type": "token", "content": honesta}
+        response = honesta
     try:
         response, pesquisou = yield from _corrigir_recusa(message, session_id, response)
     except Exception as e:
@@ -506,7 +512,10 @@ def etapas_rapidas(message: str, session_id: str = "default",
     if dono:
         return ("instant", dono, None), message
 
-    from services import caderno, conhecimento, habilidades
+    from services import agir, caderno, conhecimento, habilidades
+    confirmada = agir.responder_confirmacao(message, session_id)   # "sim" a uma acao que esperava
+    if confirmada:
+        return ("acao", *confirmada), message
     nota = (habilidades.comando(message)                      # "quando eu disser X, faça Y"
             or caderno.retorno(message, session_id)            # "isso está errado" / "boa resposta"
             or conhecimento.correcao(message, session_id))     # "o certo é ..."
@@ -516,6 +525,8 @@ def etapas_rapidas(message: str, session_id: str = "default",
         registrar[0] = True
 
     message = habilidades.traduzir(message) or message         # atalho aprendido
+    if agir.composto(message):
+        return None, message                                   # varios pedidos: as regras entendem um so
 
     # v6 antes dos comandos de PC, que leriam "abrir o globo" como abrir um app
     v6 = _comando_v6(message, session_id)
@@ -544,11 +555,40 @@ def responder(message: str, session_id: str = "default", registrar: list | None 
     if pronto:
         yield from _pronto(*pronto)
         return
-    yield from process_message_stream(message, session_id)
+    feito = yield from _com_ferramentas(message, session_id)
+    if not feito:
+        yield from process_message_stream(message, session_id)
+
+
+def _com_ferramentas(message: str, session_id: str):
+    """Gerador: o modelo escolhe e usa ferramentas (services/agir.py). True se
+    isso respondeu; False deixa para a conversa normal."""
+    from services import agir, internet
+    pergunta = _raw_query(message)
+    varios = agir.composto(pergunta)
+    if not (varios or agir.quer_acao(pergunta)) or (internet.precisa_internet(pergunta) and not varios):
+        return False
+    prova = (session_id or "").startswith(PREFIXO_PROVA)     # a prova pergunta, nunca mexe em nada
+    saida = yield from agir.agir(pergunta, session_id, _historico_recente(session_id), simular=prova)
+    if saida is None:
+        return False
+    _persist_response(session_id, message, saida.card, action="acao")
+    yield from _pronto("acao", saida.card, saida.fala)
+    return True
+
+
+def _sem_mentira(message: str, response: str) -> str:
+    """Conversa normal nao executa nada. Se o modelo disser que fez, corrige."""
+    from services import agir
+    if agir.pede_texto(_raw_query(message)) or not agir.afirma_ter_feito(response):
+        return response
+    log.info("[AGIR] resposta afirmava uma acao que nao houve; corrigida")
+    resto = agir._sem_promessas(response)
+    return f"{resto} {agir.NAO_FIZ}".strip()
 
 
 _CAMINHO_TURBO = {"instant": ("comando", "regra"), "v6": ("v6", "regra"),
-                  "conhecimento": ("conhecimento", "conhecimento")}
+                  "conhecimento": ("conhecimento", "conhecimento"), "acao": ("comando", "ferramenta")}
 
 
 def com_caderno(eventos: Iterable[Evento], session_id: str, pergunta: str, registrar: list,
