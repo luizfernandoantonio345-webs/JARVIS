@@ -8,11 +8,12 @@ Regras que nao dependem do modelo:
   * se ele so conversar, devolve None e a conversa normal responde;
   * resposta normal que afirma ter feito algo ("criei o lembrete") sem
     ferramenta e trocada: tenta fazer de verdade ou admite que nao fez;
-  * acao pedida depois de ler texto de fora (site, arquivo) so com o "sim" do
-    Senhor: uma pagina nao da ordens.
+  * quem decide se ela faz ou pergunta e services/permissoes.decidir; o "sim"
+    vale uma vez, na mesma sessao, por 2 minutos, so para o que foi mostrado.
 """
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import re
@@ -21,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Iterator
 
-from services import blindagem, ferramentas as fx
+from services import blindagem, ferramentas as fx, permissoes
 from services.fidelidade import (  # noqa: F401  (outros modulos e testes usam por aqui)
     _DIA_DITO, _HORA_DITA, _HORARIO, _assunto, _bonito, _numeros, _so_o_pedido, trechos_com_hora)
 
@@ -190,15 +191,12 @@ _SIM = re.compile(r"^(?:sim|pode|pode sim|confirmo|confirma|isso|isso mesmo|clar
 _NAO = re.compile(r"^(?:nao|n|cancela|deixa|deixa pra la|esquece|melhor nao|nao precisa|negativo)(?: (?:obrigado|friday|jarvis|precisa|quero))*$")
 
 
-def _precisa_confirmar(nome: str, args: Any, leu_de_fora: bool) -> str:
+def _precisa_confirmar(nome: str, args: Any, leu_de_fora: bool, sessao: str = "") -> str:
+    """O que perguntar ao Senhor, ou "" se pode fazer."""
     f = fx.CATALOGO.get(nome)
-    if not f or not f.acao:
+    if not f or permissoes.decidir(f, args, permissoes.contexto(sessao, leu_de_fora)) not in (permissoes.PERGUNTA, permissoes.RECUSA):
         return ""
-    if nome == "cancelar_lembrete" and isinstance(args, dict) and _norm(str(args.get("assunto"))) in ("todos", "tudo"):
-        return "cancelar TODOS os lembretes"
-    if leu_de_fora or f.confirma:
-        return _descrever(nome, args)
-    return ""
+    return _descrever(nome, args)
 
 
 def _sairia_do_pc(nome: str, leu_de_fora: bool) -> bool:
@@ -207,16 +205,51 @@ def _sairia_do_pc(nome: str, leu_de_fora: bool) -> bool:
     return leu_de_fora and nome == "pesquisar_internet"
 
 
+MAX_MOSTRAR = 600            # o "sim" so vale para o que ele viu: texto maior aparece cortado, com aviso
+
+
+def _curto(v: Any) -> str:
+    x = "; ".join(map(str, v)) if isinstance(v, list) else str(v)
+    return x if len(x) <= MAX_MOSTRAR else f"{x[:MAX_MOSTRAR]}… (e mais {len(x) - MAX_MOSTRAR} letras)"
+
+
 def _descrever(nome: str, args: Any) -> str:
+    """O que, em quem/onde e, quando nao da, que nao da para desfazer."""
     a = args if isinstance(args, dict) else {}
     itens = a.get("itens")
     if nome == "criar_lembretes" and isinstance(itens, list):
-        return "marcar " + "; ".join(f"“{i.get('texto')}” {i.get('quando')}" for i in itens[:5] if isinstance(i, dict))
+        return "marcar " + "; ".join(f"“{i.get('texto')}” {i.get('quando')}" for i in itens if isinstance(i, dict))
     if nome == "criar_tarefas" and isinstance(itens, list):
-        return "adicionar " + "; ".join(f"“{i}”" for i in itens[:5])
-    alvo = next((str(v) for v in a.values() if v not in (None, "")), "")
-    return {"tocar_musica": "tocar", "abrir": "abrir", "guardar_fato": "guardar", "cancelar_lembrete": "cancelar o lembrete de",
-            "controlar_som": "mudar o som:"}.get(nome, nome) + f" “{alvo[:120]}”"
+        return "adicionar " + "; ".join(f"“{i}”" for i in itens)
+    if nome == "cancelar_lembrete" and len(alvo := fx.lembretes_de(str(a.get("assunto") or ""))) != 1 or (
+            nome == "cancelar_lembrete" and fx.sao_todos(a.get("assunto"))):
+        quais = ", ".join(f"“{t}”" for _, t in alvo[:15]) + (f" e mais {len(alvo) - 15}" if len(alvo) > 15 else "")
+        if fx.sao_todos(a.get("assunto")):
+            return "cancelar TODOS os lembretes" + (f" ({len(alvo)}: {quais})" if alvo else "")
+        if alvo:
+            return f"cancelar {len(alvo)} lembretes: {quais}"
+    dados = [(k, _curto(v)) for k, v in a.items() if v not in (None, "", [])]
+    verbo = {"tocar_musica": "tocar", "abrir": "abrir", "guardar_fato": "guardar", "cancelar_lembrete": "cancelar o lembrete de",
+             "controlar_som": "mudar o som:"}.get(nome)
+    if verbo:
+        return verbo + " " + " ".join(f"“{v}”" for _, v in dados)
+    f = fx.CATALOGO.get(nome)
+    fim = " (não dá para desfazer)" if f and f.nivel == permissoes.PERGUNTA and not f.volta else ""
+    return nome.replace("_", " ") + (" (" + "; ".join(f"{k}: “{v}”" for k, v in dados) + ")" if dados else "") + fim
+
+
+def _alcance(chamadas: list[tuple[str, Any]]) -> set[int]:
+    """Os lembretes que estas chamadas cancelariam agora."""
+    return {i for n, a in chamadas if n == "cancelar_lembrete" and isinstance(a, dict)
+            for i, _ in fx.lembretes_de(str(a.get("assunto") or ""))}
+
+
+def perguntar(sessao: str, chamadas: list[tuple[str, Any]]) -> str:
+    """Guarda as acoes e devolve a pergunta; so rodam com o "sim"."""
+    chamadas = copy.deepcopy(chamadas)
+    _pendentes[sessao] = {"chamadas": chamadas, "ate": time.time() + CONFIRMA_S, "alcance": _alcance(chamadas)}
+    volta = all((f := fx.CATALOGO.get(n)) and f.volta for n, _ in chamadas)
+    return ("Dá para desfazer depois. " if volta else "") + "Posso " + ", e ".join(_descrever(n, a) for n, a in chamadas) + ", senhor?"
 
 
 def responder_confirmacao(mensagem: str, sessao: str) -> tuple[str, str] | None:
@@ -237,14 +270,20 @@ def responder_confirmacao(mensagem: str, sessao: str) -> tuple[str, str] | None:
     if not _SIM.match(t):
         _pendentes.pop(sessao, None)            # mudou de assunto: o "sim" de depois nao vale
         return None
-    _pendentes.pop(sessao, None)
-    feitas = [Feita(n, a, fx.executar(n, a, sessao)) for n, a in p["chamadas"]]
+    if _pendentes.pop(sessao, None) is not p:    # outra aba respondeu primeiro
+        return None
+    if "alcance" in p and not _alcance(p["chamadas"]) <= p["alcance"]:
+        return (f"A lista mudou desde a pergunta. {perguntar(sessao, p['chamadas'])}",) * 2
+    feitas = [Feita(n, a, fx.executar(n, a, sessao, confirmado=True)) for n, a in p["chamadas"]]
     _guardar_desfazer(p.get("antes", []) + feitas)   # o que o plano ja tinha feito volta junto
     return _relato(feitas)
 
 
 def uma(nome: str, args: dict, sessao: str, simular: bool = False) -> tuple[str, str]:
     """Uma ferramenta pedida com todas as letras, sem passar pelo modelo."""
+    f = fx.CATALOGO.get(nome)
+    if not simular and f and f.disponivel() and permissoes.decidir(f, args, permissoes.contexto(sessao)) == permissoes.PERGUNTA:
+        return (perguntar(sessao, [(nome, args)]),) * 2
     feitas = [Feita(nome, args, fx.executar(nome, args, sessao, simular))]
     if not simular:
         _guardar_desfazer(feitas)
@@ -275,6 +314,8 @@ class Saida:
 def _relato(feitas: list[Feita]) -> tuple[str, str]:
     """Texto das acoes, so com o que as ferramentas devolveram."""
     card = "\n\n".join(f.r.texto for f in feitas if f.r.texto)
+    if any(f.r.ok and f.r.desfazer for f in feitas):
+        card += "\n\nDá para desfazer: diga “desfaz”."
     fala = " ".join((f.r.fala or f.r.texto).split("\n")[0] for f in feitas)
     return card, fala
 
@@ -393,14 +434,14 @@ def agir(mensagem: str, sessao: str, historico: list[dict] | None = None,
                 if _sairia_do_pc(nome, leu_de_fora):
                     msgs.append({"role": "tool", "content": "NÃO executado: não pesquiso na internet depois de ler arquivos do Senhor."})
                     continue
-                if not simular and _precisa_confirmar(nome, args, leu_de_fora):
+                f = fx.CATALOGO.get(nome)
+                if not simular and f and permissoes.decidir(f, args, permissoes.contexto(sessao, leu_de_fora)) == permissoes.PERGUNTA:
                     esperando.append((nome, args))
                     msgs.append({"role": "tool", "content": "Aguardando a confirmação do Senhor. Ainda NÃO foi feito."})
                     continue
-                f = fx.CATALOGO.get(nome)
                 pid = f"acao{len(feitas)}"
                 yield {"type": "step", "id": pid, "estado": "ativo", "texto": f.rotulo if f else nome}
-                r = fx.executar(nome, args, sessao, simular)
+                r = fx.executar(nome, args, sessao, simular, leu_de_fora=leu_de_fora)
                 yield {"type": "step", "id": pid, "estado": "ok" if r.ok else "erro",
                        "texto": (f.rotulo if f else nome) + ("" if r.ok else ": não deu")}
                 feitas.append(Feita(nome, args, r))
@@ -445,7 +486,6 @@ def agir(mensagem: str, sessao: str, historico: list[dict] | None = None,
     if interrompido:
         card, fala = f"{card}\n\n{interrompido}".strip(), f"{fala} {interrompido}".strip()
     if esperando:
-        _pendentes[sessao] = {"chamadas": esperando, "ate": time.time() + CONFIRMA_S}
-        q = "Posso " + ", e ".join(_precisa_confirmar(n, a, True) for n, a in esperando) + ", senhor?"
+        q = perguntar(sessao, esperando)
         card, fala = f"{card}\n\n{q}".strip(), f"{fala} {q}".strip()
     return Saida(card, fala, feitas)

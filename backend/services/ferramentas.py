@@ -21,6 +21,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
+from services import permissoes
+
 log = logging.getLogger("jarvis.ferramentas")
 
 MAX_ITENS = 40            # lembretes/tarefas por chamada
@@ -48,6 +50,12 @@ class Ferramenta:
     disponivel: Callable[[], bool] = field(default=lambda: True)
     quando: str = ""                             # regex (sem acento): so e oferecida se o pedido casar
     confirma: bool = False                       # sempre pede o "sim" antes (enviar, apagar, publicar)
+    nivel: str = ""                              # livre | avisa | pergunta; vazio = deduzido (services/permissoes)
+    volta: bool = field(init=False, default=False)   # o codigo dela sabe desfazer
+
+    def __post_init__(self):
+        self.volta = self.acao and self.nome not in permissoes.INOFENSIVAS and permissoes.sabe_desfazer(self.funcao)
+        self.nivel = permissoes.nivel_certo(self)
 
     def schema(self) -> dict:
         return {"type": "function", "function": {
@@ -60,9 +68,9 @@ CATALOGO: dict[str, Ferramenta] = {}
 
 def ferramenta(nome: str, descricao: str, parametros: dict, *, acao: bool, rotulo: str,
                externo: bool = False, obrigatorios: tuple[str, ...] = (), disponivel=lambda: True,
-               quando: str = "", confirma: bool = False):
+               quando: str = "", confirma: bool = False, nivel: str = ""):
     def deco(fn):
-        CATALOGO[nome] = Ferramenta(nome, descricao, parametros, fn, acao, rotulo, externo, obrigatorios, disponivel, quando, confirma)
+        CATALOGO[nome] = Ferramenta(nome, descricao, parametros, fn, acao, rotulo, externo, obrigatorios, disponivel, quando, confirma, nivel)
         return fn
     return deco
 
@@ -313,20 +321,35 @@ def ver_lembretes(dia: str = "todos") -> Resultado:
     return Resultado(True, lb.listar())
 
 
+def sao_todos(assunto: Any) -> bool:
+    return bool(re.fullmatch(r"(?:todos|todas|tudo)(?: (?:os |meus |os meus )?lembretes)?", _norm(str(assunto or ""))))
+
+
+def lembretes_de(assunto: str) -> list[tuple[int, str]]:
+    """(id, texto) do que cancelar este assunto alcança. "amanha" e a data, como na regra fixa."""
+    from services import lembretes as lb
+    a = _norm(assunto)
+    if not a:
+        return []
+    with lb._conn() as c:
+        rows = c.execute("SELECT id, texto, quando FROM lembretes WHERE feito=0 ORDER BY quando").fetchall()
+    dia = {"hoje": 0, "amanha": 1}.get(a)
+    if dia is not None:
+        data = (datetime.now() + timedelta(days=dia)).date()
+        return [(i, t) for i, t, q in rows if datetime.fromtimestamp(q).date() == data]
+    return [(i, t) for i, t, _ in rows if sao_todos(a) or a in _norm(t)]
+
+
 @ferramenta("cancelar_lembrete", "Cancela lembretes que falam de um assunto.",
             {"assunto": {"type": "string", "description": "palavra do lembrete; 'todos' cancela todos"}},
             acao=True, rotulo="Cancelando lembrete", obrigatorios=("assunto",))
 def cancelar_lembrete(assunto: str) -> Resultado:
-    from services import lembretes as lb
-    a = _norm(assunto)
-    if not a:
+    if not _norm(assunto):
         return Resultado(False, "Qual lembrete devo cancelar, senhor?")
-    with lb._conn() as c:
-        rows = c.execute("SELECT id, texto FROM lembretes WHERE feito=0").fetchall()
-    ids = [i for i, t in rows if a in ("todos", "tudo") or a in _norm(t)]
-    if not ids:
+    alvo = lembretes_de(assunto)
+    if not alvo:
         return Resultado(False, f"Não achei lembrete sobre {assunto}, senhor.")
-    textos = [t for i, t in rows if i in ids]
+    ids, textos = [i for i, _ in alvo], [t for _, t in alvo]
     _estado_lembretes(ids, 0, 2)
     txt = f"Cancelei o lembrete de {textos[0]}." if len(ids) == 1 else (
         f"Cancelei {len(ids)} lembretes:\n" + "\n".join(f"- {t}" for t in textos))
@@ -633,15 +656,22 @@ def argumentos_validos(f: Ferramenta, args: Any) -> tuple[dict, str]:
     return limpos, f"faltou: {', '.join(falta)}" if falta else ""
 
 
-def executar(nome: str, args: Any, sessao: str = "default", simular: bool = False) -> Resultado:
+def executar(nome: str, args: Any, sessao: str = "default", simular: bool = False, *,
+             confirmado: bool = False, leu_de_fora: bool = False) -> Resultado:
+    """`confirmado` so depois do "sim" do Senhor (services/agir.responder_confirmacao)."""
     f = CATALOGO.get(nome)
     if f is None or not f.disponivel():
         return Resultado(False, f"Não tenho a ferramenta “{nome}”.")
     limpos, erro = argumentos_validos(f, args)
     if erro:
         return Resultado(False, f"Não consegui usar “{nome}”: {erro}.")
-    if simular and f.acao:
+    decisao = permissoes.decidir(f, limpos, permissoes.contexto(sessao, leu_de_fora))
+    if (simular or decisao == permissoes.SIMULA) and (f.acao or f.nivel != permissoes.LIVRE):
         return Resultado(True, f"(simulado) {nome} {limpos}")
+    if not confirmado and decisao in (permissoes.PERGUNTA, permissoes.RECUSA):
+        log.warning("[FERRAMENTA] %s sem o sim do Senhor: nao executada", nome)
+        return Resultado(False, f"Não fiz “{f.rotulo.lower()}”: preciso do seu sim, senhor."
+                         + (" Numa rotina eu não faço isso sozinha." if decisao == permissoes.RECUSA else ""))
     if nome == "procurar_na_memoria":
         limpos["sessao"] = sessao
     try:
