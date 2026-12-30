@@ -531,9 +531,13 @@ def etapas_rapidas(message: str, session_id: str = "default",
     if registrar is not None:
         registrar[0] = True
 
-    message = habilidades.traduzir(message) or message         # atalho aprendido
+    if not (session_id or "").startswith(PREFIXO_PROVA):       # a prova nunca executa um atalho de madrugada
+        message = habilidades.traduzir(message) or message     # atalho aprendido
     import extras
-    message = extras.traduzir(message, session_id)
+    traduzida = extras.traduzir(message, session_id)
+    if registrar is not None and registrar[0] and traduzida != message:
+        registrar[0] = traduzida                               # o caderno guarda o pedido, nao o "sim"
+    message = traduzida
     pronto = extras.direto(_raw_query(message), session_id) if len(message) < 2000 else None
     if pronto:
         return ("acao", *pronto), message
@@ -691,6 +695,8 @@ def com_caderno(eventos: Iterable[Evento], session_id: str, pergunta: str, regis
             partes.append(ev.get("detail") or "")
         elif tipo == "done" and not caminho:
             caminho = "web" if ev.get("action") == "web" else "modelo"
+    if isinstance(registrar[0], str):
+        pergunta = registrar[0]
     if not registrar[0]:
         return
     origem = llm_service.ultima_origem() or origem

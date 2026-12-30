@@ -28,7 +28,7 @@ _SEP = r"(?:(?:é|e) (?:pra|para)|quer dizer|significa|(?:voc[eê]\s+)?(?:fa[cç
 # no texto original: o alvo guarda acentos e maiusculas (musica, sites...)
 _ENSINAR = re.compile(
     r"^\s*(?:(?:ei|ok|oi|hey)\s+)?(?:(?:friday|jarvis)\b[\s,]*)?quando eu (?:disser|falar|pedir|mandar)\s+(.+?)"
-    rf"\s*(?:,\s*(?:{_SEP}\s+)?|\s+{_SEP}\s+)(.+)$", re.I)
+    rf"\s*(?:,\s*(?:(?:{_SEP}|é)\s+)?|\s+{_SEP}\s+)(.+)$", re.I)
 _ESQUECER = re.compile(r"^(?:esquece|esqueca|apaga|remove|tira) (?:o )?atalho (?:do |da |de )?(.+)$")
 _LISTAR = re.compile(r"^(?:quais|que) (?:sao )?(?:os )?(?:atalhos|habilidades)(?: (?:que )?(?:voce )?(?:aprendeu|tem|sabe))?$")
 _APROVAR = re.compile(r"^(?:aprova|aprovar|pode aprender|aprende) (?:o |esse |este |os )?(?:atalhos?|sugest\w+)$")

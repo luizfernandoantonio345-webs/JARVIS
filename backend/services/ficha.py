@@ -45,7 +45,7 @@ def texto() -> str:
     modelo = modelo_conversa()
     linhas = [f"• Modelo de conversa: {modelo}, rodando no PC do Senhor pelo Ollama (local; a internet vem pela pesquisa do sistema)."]
     if cfg.anthropic_api_key:
-        linhas.append(f"• Apoio externo ligado: Claude ({cfg.claude_model}) para perguntas difíceis.")
+        linhas.append(f"• Apoio externo ligado: Claude ({cfg.claude_model}) para perguntas difíceis, só com a permissão do Senhor.")
     faz = ["lembretes e rotina com aviso no iPhone", "hora, data e contas", "abrir aplicativos e sites",
            "tocar música no Spotify e no YouTube", "volume", "pesquisa na internet com fontes",
            "criar projetos de código"]
