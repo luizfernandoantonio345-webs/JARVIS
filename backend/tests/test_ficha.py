@@ -1,4 +1,4 @@
-"""Ficha real do JARVIS e perguntas sobre a vida do usuario."""
+"""Ficha real da Friday e perguntas sobre a vida do usuario."""
 from __future__ import annotations
 
 import pytest

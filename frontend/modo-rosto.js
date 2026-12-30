@@ -1,5 +1,5 @@
 /*
- * Modo "so o rosto" (visual novo): a tela mostra so o rosto do JARVIS, a
+ * Modo "so o rosto" (visual novo): a tela mostra so o rosto da Friday, a
  * legenda do que ele fala e o microfone. Cards, barra superior, menu e
  * rodape so aparecem quando o usuario pede, por voz ou texto:
  *

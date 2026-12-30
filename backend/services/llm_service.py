@@ -10,7 +10,7 @@ Roteamento:
                        planejador, geracao de codigo): vai ao modelo como veio,
                        sem persona e sem compactacao. Falha levanta LLMIndisponivel.
   interno=False     -> conversa com o Senhor: entra a persona (a curta no modelo
-                       local, a longa na API). Falha devolve o aviso "JARVIS offline".
+                       local, a longa na API). Falha devolve o aviso "Friday offline".
 
 As duas chaves sao opcionais; sem elas tudo roda local.
 """
@@ -50,7 +50,7 @@ class LLMIndisponivel(RuntimeError):
 
 
 def mensagem_offline() -> str:
-    return (f"JARVIS offline - Ollama nao responde em {_config.ollama_url}. "
+    return (f"Friday offline - Ollama nao responde em {_config.ollama_url}. "
             "Verifique se o servico esta rodando e se JARVIS_OLLAMA_URL esta correto.")
 
 

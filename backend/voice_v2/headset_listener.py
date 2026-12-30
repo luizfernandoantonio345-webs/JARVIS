@@ -1,5 +1,5 @@
 """
-J.A.R.V.I.S. Headset Audio Listener
+F.R.I.D.A.Y. Headset Audio Listener
 Continuously listens to headset/microphone and triggers speech detection.
 """
 import asyncio
@@ -118,7 +118,7 @@ class HeadsetListener:
                 blocksize=self.CHUNK_SIZE,
                 callback=callback,
             ):
-                log.info('[HEADSET] Listening — speak to JARVIS')
+                log.info('[HEADSET] Listening — speak to Friday')
                 while self._running:
                     time.sleep(0.1)
         except Exception as e:

@@ -1,16 +1,16 @@
 /*
- * Nucleo vivo do JARVIS (visual novo, ui-nova.js).
+ * Nucleo vivo da Friday (visual novo, ui-nova.js).
  *
  * WebGL (padrao):
  *   - shader de plasma: esfera de energia com ruido fractal, filamentos,
  *     brilho de borda (Fresnel) e halo, reagindo ao estado e a voz;
  *   - shader de particulas (~6 mil, brilho aditivo): a esfera vira um rosto
- *     holografico 3D quando o JARVIS fala; boca, olhos e sobrancelhas sao
+ *     holografico 3D quando a Friday fala; boca, olhos e sobrancelhas sao
  *     animados na GPU.
  * Canvas 2D por cima: aneis orbitais, moldura do HUD e brilho dos olhos.
  * Sem WebGL: tudo em Canvas 2D (mesmo comportamento, menos particulas).
  *
- * A janela do JARVIS roda na GPU integrada; a NVIDIA fica com o modelo de IA.
+ * A janela da Friday roda na GPU integrada; a NVIDIA fica com o modelo de IA.
  *
  *   repouso  -> energia fluindo devagar, aneis lentos
  *   ouvindo  -> verde; aneis e energia seguem o volume do microfone

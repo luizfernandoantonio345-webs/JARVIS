@@ -39,7 +39,7 @@ def test_aviso_so_na_segunda_e_uma_vez(cad):
     assert semana.enviar_se_segunda(datetime(2026, 12, 22, 2, 5), lambda t, c: enviados.append(c)) is None  # terca
     assert semana.enviar_se_segunda(datetime(2026, 12, 21, 2, 5), lambda t, c: enviados.append(c))           # segunda
     assert semana.enviar_se_segunda(datetime(2026, 12, 21, 9, 0), lambda t, c: enviados.append(c)) is None
-    assert len(enviados) == 1 and enviados[0].startswith("Semana do JARVIS")
+    assert len(enviados) == 1 and enviados[0].startswith("Semana da Friday")
 
 
 def test_caderno_desligado(monkeypatch):

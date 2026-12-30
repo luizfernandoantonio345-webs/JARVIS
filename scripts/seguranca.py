@@ -1,5 +1,5 @@
 """
-seguranca.py -- Liga a autenticacao do JARVIS (Guardian) e gera tokens.
+seguranca.py -- Liga a autenticacao da Friday (Guardian) e gera tokens.
 
 Substitui o setup_security.bat / generate_token.bat do Windows.
 

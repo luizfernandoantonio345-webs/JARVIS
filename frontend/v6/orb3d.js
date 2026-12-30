@@ -1,5 +1,5 @@
 // Orb 3D (FEATURE_ORB): esfera de ~8 mil particulas que reage ao estado do
-// JARVIS e a amplitude real da voz.
+// Friday e a amplitude real da voz.
 //
 // Evolui o orb da v5 em vez de criar outro: le o mesmo estado que o drawOrb()
 // do app.js usa (microfone, voz do TTS, speaking/isRecording) e se posiciona

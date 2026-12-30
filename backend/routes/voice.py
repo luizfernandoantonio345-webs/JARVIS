@@ -74,7 +74,7 @@ async def voice_transcribe(request: Request, audio: UploadFile = File(..., descr
                            previa: str = Form("0", description="1 = a pessoa ainda pode continuar falando")):
     """So transcreve (Whisper local + reducao de ruido + filtro de confianca).
 
-    Usado pela interface depois do "JARVIS": o texto volta para o navegador,
+    Usado pela interface depois do "Friday": o texto volta para o navegador,
     que envia ao /chat/stream como se tivesse sido digitado.
 
     previa=1: chamado durante a pausa. Com `encerrar_ms`, a tela pode encerrar

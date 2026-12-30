@@ -1,11 +1,11 @@
 @echo off
-title J.A.R.V.I.S. — Setup de Segurança
+title F.R.I.D.A.Y. — Setup de Segurança
 color 0B
 cd /d "%~dp0"
 
 echo.
 echo  =============================================
-echo   J.A.R.V.I.S. — CONFIGURAR SEGURANÇA
+echo   F.R.I.D.A.Y. — CONFIGURAR SEGURANÇA
 echo  =============================================
 echo.
 
@@ -51,7 +51,7 @@ if not exist ".env" (
         copy ".env.escola" ".env" >nul
         echo  .env criado a partir de .env.escola
     ) else (
-        echo  # JARVIS Config > ".env"
+        echo  # Friday Config > ".env"
         echo  JARVIS_HOST=0.0.0.0 >> ".env"
         echo  JARVIS_PORT=8000 >> ".env"
         echo  JARVIS_MODEL=qwen2:0.5b >> ".env"
@@ -98,7 +98,7 @@ goto :done
 echo.
 echo  =============================================
 echo   PROXIMOS PASSOS:
-echo   1. Inicie o JARVIS: start_jarvis.bat
+echo   1. Inicie a Friday: start_jarvis.bat
 echo   2. Use a URL com token no iPhone via Tailscale
 echo   3. O token fica salvo no browser automaticamente
 echo  =============================================

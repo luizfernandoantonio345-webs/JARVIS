@@ -368,7 +368,7 @@ if __name__ == "__main__":
     test1 = json.dumps({
         "path": "test_file.txt",
         "mode": "write",
-        "content": "Hello, JARVIS!"
+        "content": "Hello, Friday!"
     })
     print("Test 1 (JSON write):")
     print(execute(test1))

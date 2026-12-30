@@ -1,7 +1,7 @@
 {
-  "name": "JARVIS — Personal AI",
-  "short_name": "JARVIS",
-  "description": "J.A.R.V.I.S. — Just A Rather Very Intelligent System. Personal AI Assistant.",
+  "name": "FRIDAY — Personal AI",
+  "short_name": "FRIDAY",
+  "description": "F.R.I.D.A.Y. — assistente pessoal. Personal AI Assistant.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",
@@ -27,7 +27,7 @@
     {
       "name": "Novo Chat",
       "short_name": "Chat",
-      "description": "Abrir nova conversa com JARVIS",
+      "description": "Abrir nova conversa com FRIDAY",
       "url": "/?action=chat"
     }
   ],

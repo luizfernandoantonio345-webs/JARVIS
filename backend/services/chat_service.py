@@ -1,5 +1,5 @@
 """
-Cerebro do JARVIS: uma pergunta entra, eventos saem.
+Cerebro da Friday: uma pergunta entra, eventos saem.
 
 `responder()` e o UNICO caminho de uma pergunta, usado pela tela e pela
 extensao (/chat/stream), pelo /chat, pelo WebSocket e pela voz:
@@ -387,7 +387,7 @@ def _expressao_matematica(msg: str) -> str | None:
     So devolve expressao se a frase INTEIRA for conta: antes as palavras eram
     apagadas e o resto calculado ("15% de 240" virava "15 % 240")."""
     t = msg.lower().strip().rstrip("?!. ")
-    t = re.sub(r"^(jarvis[, ]*)?(me )?(calcule|calcula|calculate|compute|quanto (é|e|vale|da|dá)|resultado de)\s*", "", t)
+    t = re.sub(r"^((?:friday|jarvis)[, ]*)?(me )?(calcule|calcula|calculate|compute|quanto (é|e|vale|da|dá)|resultado de)\s*", "", t)
     t = re.sub(r"(\d),(\d)", r"\1.\2", t)          # 2,5 -> 2.5
     t = re.sub(r"(\d+(?:\.\d+)?)\s*%\s*(de|do|da|sobre)\s*", r"(\1/100)*", t)
     t = re.sub(r"(\d+(?:\.\d+)?)\s*%", r"(\1/100)", t)
@@ -583,7 +583,7 @@ def com_caderno(eventos: Iterable[Evento], session_id: str, pergunta: str, regis
     # depois do ultimo evento: a tela ja recebeu tudo, o insert nao atrasa a resposta
     resposta = "".join(partes)
     caderno.registrar(session_id, pergunta, resposta, caminho or "modelo", origem, ms)
-    # modo professor: o que o Claude respondeu fica para o JARVIS responder sozinho depois
+    # modo professor: o que o Claude respondeu fica para a Friday responder sozinha depois
     if (caminho or "modelo") == "modelo" and origem.startswith("claude:"):
         try:
             from services import conhecimento
@@ -632,7 +632,7 @@ def coletar(evs: Iterable[Evento]) -> dict:
             acao = ev.get("action") or ""
     texto = "".join(partes).strip()
     if not texto and erro:
-        texto = erro if erro.startswith("JARVIS offline") else f"Erro no sistema, senhor: {erro}"
+        texto = erro if erro.startswith("Friday offline") else f"Erro no sistema, senhor: {erro}"
     return {"response": texto, "fala": fala, "action": acao, "erro": erro}
 
 

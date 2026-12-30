@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Atualiza a tabela de fabricantes (OUI) do JARVIS.
+"""Atualiza a tabela de fabricantes (OUI) da Friday.
 
 Baixa o arquivo publico do Wireshark (so leitura de dado publico; NAO envia
 nada do dono) e grava em backend/data/oui.txt no formato que services/ti.py le.

@@ -63,7 +63,7 @@ _SINAIS_DE_TAREFA = tuple(re.compile(p, re.IGNORECASE) for p in (
 
 _CONVERSA_CURTA = re.compile(
     r"^\s*(oi|ol[áa]|e a[íi]|bom dia|boa tarde|boa noite|tudo bem|beleza|valeu|"
-    r"obrigad[oa]|t[áa]|ok|sim|n[ãa]o|jarvis|hey jarvis|hi|hello|thanks)\s*[!.?]*\s*$",
+    r"obrigad[oa]|t[áa]|ok|sim|n[ãa]o|(?:friday|jarvis)|hey (?:friday|jarvis)|hi|hello|thanks)\s*[!.?]*\s*$",
     re.IGNORECASE)
 
 

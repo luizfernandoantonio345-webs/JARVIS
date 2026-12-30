@@ -29,7 +29,7 @@ def _quando(frase):
 
 @pytest.mark.parametrize("frase,hora,texto", [
     ("me lembra em 20 minutos de tirar o bolo", "28/11 14:20", "tirar o bolo"),
-    ("JARVIS, me lembra às 15h30 de ligar para o João", "28/11 15:30", "ligar para o joao"),
+    ("Friday, me lembra às 15h30 de ligar para o João", "28/11 15:30", "ligar para o joao"),
     ("me lembra amanhã às 9 da reunião", "29/11 09:00", "reuniao"),
     ("me avisa daqui a uma hora e meia pra buscar as crianças", "28/11 15:30", "buscar as criancas"),
     ("me lembra em meia hora de beber água", "28/11 14:30", "beber agua"),

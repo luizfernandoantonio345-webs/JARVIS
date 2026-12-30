@@ -1,5 +1,5 @@
 /*
- * Abertura do JARVIS: ao abrir a janela, um trecho da musica do proprio
+ * Abertura da Friday: ao abrir a janela, um trecho da musica do proprio
  * usuario (data/intro/, fora do git; ver routes/intro.py) entra com fade, o
  * rosto pulsa no ritmo e a saudacao falada entra no fim, sobre o fade, como
  * no filme. Sem arquivo, so a saudacao.
@@ -136,6 +136,7 @@ async function iniciar() {
   } catch (_) { return; }
   if (!cfg || !cfg.ativo) return;
   await rostoPronto(5000);
+  if (window._outraJanelaFala) return;   // outra janela do PC ja faz a abertura
   if (cfg.audio && await tocar(cfg)) return;
   if (cfg.saudacao) setTimeout(() => saudar(cfg.saudacao), 700);
 }

@@ -1,5 +1,5 @@
 """
-Encryption module for sensitive data in JARVIS.
+Encryption module for sensitive data in Friday.
 Provides EncryptedString for API keys, tokens, and passwords.
 """
 import os

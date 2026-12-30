@@ -1,8 +1,8 @@
-# JARVIS — Rota de melhorias
+# Friday — Rota de melhorias
 
 Data: 2026-12-11 · Branch `v6-linux`
 
-Objetivo: o JARVIS fica mais inteligente com o uso e depende cada vez menos de
+Objetivo: a Friday fica mais inteligente com o uso e depende cada vez menos de
 qualquer IA de fora (Ollama, Claude ou outra).
 
 ## A ideia central: quatro camadas de inteligência própria
@@ -16,8 +16,8 @@ rodando no PC.
 | Camada | O que guarda | Quem responde | Status |
 |---|---|---|---|
 | **A. Caderno** | toda conversa: pergunta, caminho, resposta, origem e resultado | ninguém; é a matéria-prima das outras camadas | pronto |
-| **B. Conhecimento** | respostas e fatos aprovados, buscáveis pelo sentido | o próprio JARVIS, sem modelo, quando a pergunta já foi respondida bem | pronto |
-| **C. Habilidades** | frases que caíram no modelo, mas eram comandos, viram regras | o próprio JARVIS, em milissegundos | pronto |
+| **B. Conhecimento** | respostas e fatos aprovados, buscáveis pelo sentido | a própria Friday, sem modelo, quando a pergunta já foi respondida bem | pronto |
+| **C. Habilidades** | frases que caíram no modelo, mas eram comandos, viram regras | a própria Friday, em milissegundos | pronto |
 | **D. Modelo próprio** | ajuste fino (LoRA) periódico de um modelo aberto com as conversas aprovadas | um modelo que é dele, local, sem internet | pronto (desligado nas respostas até superar o modelo atual) |
 
 Cada pergunta respondida pelas camadas B e C é uma pergunta a menos que
@@ -71,7 +71,7 @@ de verificado.
 2. ✅ **Responder com dados ou dizer "não sei"**: perguntas sobre a rotina, a
    memória e o próprio sistema dele respondidas com dados reais. Ele ganha uma
    descrição verdadeira do que sabe fazer.
-3. ✅ **Não ouvir a própria voz**: o que é ouvido por cima da fala dele é descartado, menos "JARVIS, para".
+3. ✅ **Não ouvir a própria voz**: o que é ouvido por cima da fala dele é descartado, menos "Friday, para".
 4. ✅ **Limpar a memória**: 85 lembranças apagadas com confirmação (a senha do Modo Dono, testes e respostas ruins que voltavam como contexto).
 
 ### Fase 2 — arrumar a base

@@ -1,5 +1,5 @@
 /**
- * TTS no navegador — faz o orb reagir à voz REAL do JARVIS.
+ * TTS no navegador — faz o orb reagir à voz REAL da Friday.
  *
  * O áudio toca no navegador e a Web Audio API mede a amplitude, para o orb
  * responder às vogais e pausas em vez de pulsar numa senoide fixa.
@@ -25,7 +25,7 @@
 const ENDPOINT = '/tts-iron/tts';
 const SUAVIZACAO = 0.84;   // mesmo valor do analisador de microfone do app.js
 // Margem após o fim: o reconhecimento de voz ainda entrega o final da
-// própria fala do JARVIS um instante depois de o áudio parar.
+// própria fala da Friday um instante depois de o áudio parar.
 const MARGEM_ECO_MS = 1200;
 
 let ctx = null;
@@ -213,7 +213,7 @@ async function _rodarFila() {
       if (item.ger !== _geracao) { _fila.shift(); item.resolver(false); continue; }
       if (!som) { _fila.shift(); item.resolver(false); continue; }
       await _ligarAnalise();
-      _avisar('tocando', item.texto.slice(0, 60));
+      _avisar('tocando', item.texto.slice(0, 300));
       let r = await _tocarSom(som, item.ger);
       if (r === 'erro' && som instanceof Fluxo) {
         // Caiu no meio: pede a frase de novo, inteira (o servidor usa a voz local).
@@ -241,6 +241,7 @@ async function _rodarFila() {
 /** Soma uma frase à fila. A síntese começa já, em paralelo com o que toca. */
 export function enfileirar(texto) {
   if (!texto || !texto.trim()) return Promise.resolve(false);
+  if (window._outraJanelaFala) return Promise.resolve(false);   // ver 'voz' no app.js
   _garantir();
   _avisar('pedido', texto.slice(0, 40));
   return new Promise((resolver) => {

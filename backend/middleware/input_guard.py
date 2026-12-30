@@ -1,5 +1,5 @@
 """
-JARVIS Input Guard — Anti-Prompt-Injection + Sanitização
+Friday Input Guard — Anti-Prompt-Injection + Sanitização
 Bloqueia tentativas de manipulação, jailbreak e injection antes de chegarem ao LLM.
 """
 from __future__ import annotations

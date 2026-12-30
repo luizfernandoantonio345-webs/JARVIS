@@ -1,12 +1,12 @@
-# JARVIS v6.0 — Operations Runbook
+# Friday v6.0 — Operations Runbook
 
-Daily operations manual for JARVIS v6.0 production environment.
+Daily operations manual for Friday v6.0 production environment.
 
 ---
 
 ## 1. Normal Operations
 
-### 1.1 Starting JARVIS
+### 1.1 Starting Friday
 
 #### Windows
 
@@ -17,8 +17,8 @@ cd c:\Users\cibernetico\JARVIS
 python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
 
 # Method 2: Service (production)
-nssm start JARVIS
-nssm status JARVIS
+nssm start Friday
+nssm status Friday
 
 # Method 3: Docker
 docker-compose up -d
@@ -40,13 +40,13 @@ sudo systemctl status jarvis
 docker-compose up -d
 ```
 
-### 1.2 Stopping JARVIS
+### 1.2 Stopping Friday
 
 #### Windows
 
 ```powershell
 # Service
-nssm stop JARVIS
+nssm stop Friday
 
 # Docker
 docker-compose down
@@ -62,13 +62,13 @@ sudo systemctl stop jarvis
 docker-compose down
 ```
 
-### 1.3 Restarting JARVIS
+### 1.3 Restarting Friday
 
 #### Windows
 
 ```powershell
 # Service
-nssm restart JARVIS
+nssm restart Friday
 
 # Direct (must stop first)
 # Use Ctrl+C in terminal running process
@@ -93,7 +93,7 @@ sudo systemctl status jarvis
 ```bash
 # 1. Check service status
 systemctl status jarvis  # Linux
-nssm status JARVIS       # Windows
+nssm status Friday       # Windows
 
 # 2. Health endpoint
 curl http://localhost:8000/health

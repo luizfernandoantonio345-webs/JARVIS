@@ -1,4 +1,4 @@
-"""Abertura do JARVIS: um trecho de musica ao abrir a janela e a saudacao.
+"""Abertura da Friday: um trecho de musica ao abrir a janela e a saudacao.
 
 A musica e do proprio usuario (direito autoral: nao vem no projeto). Ele poe
 o arquivo em data/intro/ (fora do git) ou aponta JARVIS_INTRO_ARQUIVO. Sem

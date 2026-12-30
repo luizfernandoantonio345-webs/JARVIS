@@ -1,10 +1,10 @@
-"""Construtor de sites e apps do JARVIS — 100% local (qwen2.5-coder:7b).
+"""Construtor de sites e apps da Friday — 100% local (qwen2.5-coder:7b).
 
-    "JARVIS, cria um site para a barbearia Navalha de Ouro"
-    "JARVIS, faz um app de lista de tarefas"
-    "JARVIS, muda as cores do site para preto e dourado"
-    "JARVIS, volta a versão anterior do site"
-    "JARVIS, quais projetos você criou?"  /  "abre o projeto barbearia"
+    "Friday, cria um site para a barbearia Navalha de Ouro"
+    "Friday, faz um app de lista de tarefas"
+    "Friday, muda as cores do site para preto e dourado"
+    "Friday, volta a versão anterior do site"
+    "Friday, quais projetos você criou?"  /  "abre o projeto barbearia"
 
 Por que nao o laco de ferramentas do agente: testado em 28/11, o modelo de 7B
 escreveu um HTML quebrado e gastou 6 rodadas tentando consertar com edicoes
@@ -19,8 +19,8 @@ Ajustes ("muda a cor") reescrevem o arquivo inteiro a partir do atual, com
 versao guardada para desfazer.
 
 Onde fica: ~/projetos/criacoes/<nome>/ (JARVIS_CRIACOES). Nunca dentro do
-JARVIS. Servido por um servidor proprio em 127.0.0.1:8010 (outra origem): o
-codigo gerado nao roda na origem do JARVIS e nao alcanca a API dele.
+Friday. Servido por um servidor proprio em 127.0.0.1:8010 (outra origem): o
+codigo gerado nao roda na origem da Friday e nao alcanca a API dele.
 """
 from __future__ import annotations
 
@@ -70,10 +70,10 @@ _VERBO_CRIAR = (r"(?:cria|crie|criar|criamos|faz|faca|fazer|faça|monta|monte|mo
                 r"quero|preciso de|me ve|me da)")
 _COISA = (r"(site|sitezinho|pagina|landing page|landing|portfolio|blog|loja virtual|"
           r"app|aplicativo|aplicacao|sistema|jogo|joguinho|calculadora|dashboard|painel|formulario|cardapio)")
-_RE_CRIAR = re.compile(rf"^(?:jarvis\s+)?{_VERBO_CRIAR}\s+(?:pra mim\s+|para mim\s+)?(?:um|uma|o|a|meu|minha)?\s*"
+_RE_CRIAR = re.compile(rf"^(?:(?:friday|jarvis)\s+)?{_VERBO_CRIAR}\s+(?:pra mim\s+|para mim\s+)?(?:um|uma|o|a|meu|minha)?\s*"
                        rf"(?:novo\s+|nova\s+)?{_COISA}\b(.*)$")
 _RE_EDITAR = re.compile(
-    r"^(?:jarvis\s+)?(?:muda|mude|mudar|troca|troque|trocar|altera|altere|alterar|adiciona|adicione|adicionar|"
+    r"^(?:(?:friday|jarvis)\s+)?(?:muda|mude|mudar|troca|troque|trocar|altera|altere|alterar|adiciona|adicione|adicionar|"
     r"coloca|coloque|colocar|poe|ponha|bota|bote|remove|remova|remover|tira|tire|tirar|aumenta|aumente|"
     r"diminui|diminua|deixa|deixe|melhora|melhore|corrige|corrija|arruma|arrume|inclui|inclua|traduz|traduza)\b")
 _RE_ALVO_EDICAO = re.compile(
@@ -82,7 +82,7 @@ _RE_ALVO_EDICAO = re.compile(
     r"tela|modo escuro|tarefa|tarefas|lista|placar|tabela)\b")
 _RE_DESFAZER = re.compile(r"\b(volta|voltar|desfaz|desfaca|desfazer|restaura|restaure)\b.*\b(versao|site|app|projeto|pagina)\b")
 _RE_LISTAR = re.compile(r"\b(quais|lista|listar|liste|mostra|meus)\b.*\b(projetos|sites|apps|aplicativos|criacoes)\b")
-_RE_ABRIR = re.compile(r"^(?:jarvis\s+)?(?:abre|abra|abrir|mostra|mostre)\s+(?:o |a |meu |minha )?(?:projeto|site|app|aplicativo|criacao|script|programa|bot|api)\s+(?:do |da |de )?(.+)$")
+_RE_ABRIR = re.compile(r"^(?:(?:friday|jarvis)\s+)?(?:abre|abra|abrir|mostra|mostre)\s+(?:o |a |meu |minha )?(?:projeto|site|app|aplicativo|criacao|script|programa|bot|api)\s+(?:do |da |de )?(.+)$")
 
 # Projeto em foco: o ultimo criado/aberto. "muda a cor" vale para ele.
 _atual: dict = {"slug": None, "ate": 0.0}
@@ -400,7 +400,7 @@ _servidor: http.server.ThreadingHTTPServer | None = None
 
 
 class _Handler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a):  # silencioso no log do JARVIS
+    def log_message(self, *a):  # silencioso no log da Friday
         pass
 
     def end_headers(self):

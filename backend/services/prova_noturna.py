@@ -2,7 +2,7 @@
 Prova fixa toda noite (fase 1 do plano: nenhum erro corrigido volta).
 
 As 2h, antes do treino das 3h, roda a prova fixa (avaliacao/prova.py) contra o
-proprio JARVIS, num processo separado, e compara com a prova anterior. Caso que
+propria Friday, num processo separado, e compara com a prova anterior. Caso que
 passava e passou a falhar vira aviso por notificacao (como o do celular), uma
 vez por prova. O painel de saude mostra a ultima nota e quantas noites seguidas
 ficou no minimo (no maximo 1 erro). Na segunda, manda tambem o resumo da
@@ -77,12 +77,12 @@ def avaliar(enviar=None) -> str | None:
             return None
     except Exception:
         pass
-    texto = (f"O JARVIS piorou na prova da noite: {atual['acertos']} de {atual['total']} "
+    texto = (f"A Friday piorou na prova da noite: {atual['acertos']} de {atual['total']} "
              f"(antes {anterior['acertos']} de {anterior['total']}). Passou a errar: {', '.join(piores)}.")
     if enviar is None:
         from services import notificacoes
         enviar = notificacoes.enviar_em_segundo_plano
-    enviar("JARVIS — prova da noite piorou", texto)
+    enviar("Friday — prova da noite piorou", texto)
     ESTADO.parent.mkdir(parents=True, exist_ok=True)
     ESTADO.write_text(json.dumps({"avisada": atual["quando"]}))
     log.warning("[PROVA] %s", texto)

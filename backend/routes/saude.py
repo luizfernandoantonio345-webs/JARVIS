@@ -60,7 +60,7 @@ def _voz() -> dict:
         from routes import jarvis_tts as t
         if time.time() - t._edge_falhou_em < 60:
             return {"nome": "Voz", "ok": True, "detalhe": "voz local (Piper): serviço da Microsoft fora do ar"}
-        return {"nome": "Voz", "ok": True, "detalhe": "Antonio (Microsoft) + efeito IA"}
+        return {"nome": "Voz", "ok": True, "detalhe": "Francisca (Microsoft) + efeito IA"}
     except Exception:
         return {"nome": "Voz", "ok": False, "detalhe": "rota de voz não carregou"}
 
@@ -78,8 +78,8 @@ def _escuta() -> dict:
     from voice_v2.escuta_local import instancia
     e = instancia()
     if not e or not e.ativo:
-        return {"nome": "Escuta local", "ok": False, "detalhe": "desligada: \"JARVIS\" usa o Chrome"}
-    return {"nome": "Escuta local", "ok": True, "detalhe": "\"JARVIS\" ouvido no PC (sem Google)"}
+        return {"nome": "Escuta local", "ok": False, "detalhe": "desligada: \"Friday\" usa o Chrome"}
+    return {"nome": "Escuta local", "ok": True, "detalhe": "\"Friday\" ouvido no PC (sem Google)"}
 
 
 def _backup() -> dict:
@@ -100,7 +100,7 @@ def _avisos() -> dict:
 
 
 def _isolamento() -> dict:
-    """Codigo que o JARVIS escreve so roda isolado. No servico, o AppArmor do
+    """Codigo que a Friday escreve so roda isolado. No servico, o AppArmor do
     Ubuntu 24.04 exige o perfil do bwrap (scripts/isolamento_bwrap.sh)."""
     from services import programador
     i = programador.isolamento()

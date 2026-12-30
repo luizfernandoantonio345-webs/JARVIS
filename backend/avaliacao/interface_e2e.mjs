@@ -1,4 +1,4 @@
-// Teste de ponta a ponta da interface do JARVIS (docs/v6/ROADMAP.md, item 11).
+// Teste de ponta a ponta da interface da Friday (docs/v6/ROADMAP.md, item 11).
 //
 // Abre todas as abas do menu, cria/conclui/apaga itens "teste-e2e" em Tarefas,
 // Lembretes, Habitos e Timers (e apaga o que criou), e conversa digitando como
@@ -106,7 +106,7 @@ async function conversar(texto, rx, tempo = 90000) {
     ok(`conversa: "${texto}"`, rx.test(resp.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()), resp.slice(0, 140));
   } catch (e) { ok(`conversa: "${texto}"`, false, e.message.split('\n')[0]); }
 }
-await conversar('qual é o seu nome', /jarvis/);
+await conversar('qual é o seu nome', /friday/);
 await conversar('que horas são', /\d{1,2} ?h|\d{1,2}:\d{2}/);
 await conversar('quanto é 17 vezes 23', /391/);
 await page.screenshot({ path: `${OUT}/conversa.png` });

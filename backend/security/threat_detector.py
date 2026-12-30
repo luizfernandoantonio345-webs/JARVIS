@@ -1,5 +1,5 @@
 """
-JARVIS Threat Detector — Sistema de defesa ativa em tempo real.
+Friday Threat Detector — Sistema de defesa ativa em tempo real.
 
 Detecta e reage a:
   - Brute force (tentativas repetidas de token inválido)

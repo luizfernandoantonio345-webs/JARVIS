@@ -1,5 +1,5 @@
 """
-RAG Service — JARVIS v8.0
+RAG Service — Friday v8.0
 Retrieval-Augmented Generation via ChromaDB + sentence-transformers.
 
 Uso:

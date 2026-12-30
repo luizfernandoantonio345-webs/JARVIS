@@ -1,5 +1,5 @@
 """
-Agent loop — o laço que transforma o JARVIS de gerador de texto em agente.
+Agent loop — o laço que transforma a Friday de gerador de texto em agente.
 
 O ciclo é este, e é ele que faz a diferença:
 
@@ -50,7 +50,7 @@ MAX_ITERATIONS = int(os.getenv("JARVIS_AGENT_MAX_ITERATIONS", "25"))
 COMPACT_AFTER_MESSAGES = int(os.getenv("JARVIS_AGENT_COMPACT_AFTER", "40"))
 REQUEST_TIMEOUT = 180
 
-SYSTEM_PROMPT = """Você é o JARVIS, assistente pessoal do Luiz Fernando, desenvolvedor back-end.
+SYSTEM_PROMPT = """Você é a Friday, assistente pessoal do Luiz Fernando, desenvolvedor back-end.
 
 Você tem ferramentas de verdade. Use-as. Não descreva o que faria — faça.
 

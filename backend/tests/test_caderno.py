@@ -55,7 +55,7 @@ def test_registra_com_origem(cad):
 
 def test_pergunta_repetida_marca_a_anterior(cad):
     cad.registrar("s", "me manda um lembrete do horario da academia", "Algo sem sentido.", "modelo")
-    cad.registrar("s", "Jarvis, me manda o lembrete do horário da academia!", "Às 19h.", "comando")
+    cad.registrar("s", "Friday, me manda o lembrete do horário da academia!", "Às 19h.", "comando")
     assert [r[4] for r in _linhas(cad)] == ["repetida", "neutro"]
 
 
@@ -83,7 +83,7 @@ def test_repeticao_de_outra_sessao_nao_conta(cad):
 
 def test_isso_esta_errado_marca_a_ultima(cad):
     cad.registrar("s", "qual a capital da australia", "Sydney.", "modelo", "ollama:x")
-    fala = cad.retorno("Jarvis, isso está errado.", "s")
+    fala = cad.retorno("Friday, isso está errado.", "s")
     assert fala and "errada" in fala
     assert _linhas(cad)[-1][4] == "errado"
 

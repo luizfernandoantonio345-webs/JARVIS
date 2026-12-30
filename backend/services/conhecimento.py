@@ -199,7 +199,7 @@ def professor(pergunta: str, resposta: str, origem: str) -> int | None:
 
 
 # ── correcao pelo Senhor ─────────────────────────────────────────────────────
-_CORRECAO = re.compile(r"^\s*(?:(?:ei |ok )?jarvis[\s,]*)?(?:o certo (?:e|é)|a (?:resposta )?certa (?:e|é)|"
+_CORRECAO = re.compile(r"^\s*(?:(?:ei |ok )?(?:friday|jarvis)[\s,]*)?(?:o certo (?:e|é)|a (?:resposta )?certa (?:e|é)|"
                        r"o correto (?:e|é)|na verdade(?:,)?|a resposta (?:e|é)|corrigindo(?:,)?)[\s:,-]*(.+)$",
                        re.I | re.S)
 

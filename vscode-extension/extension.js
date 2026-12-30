@@ -88,7 +88,7 @@ class ChatView {
     } catch (e) {
       if (e.name !== 'AbortError') {
         const msg = e.cause && e.cause.code === 'ECONNREFUSED'
-          ? `o JARVIS não está respondendo em ${url}. Veja com: systemctl --user status jarvis`
+          ? `a Friday não está respondendo em ${url}. Veja com: systemctl --user status jarvis`
           : e.message;
         this.postar({ tipo: 'evento', ev: { type: 'error', detail: msg } });
       }
@@ -116,20 +116,20 @@ class ChatView {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${css}">
-<title>JARVIS</title>
+<title>Friday</title>
 </head>
 <body>
 <div id="mensagens" aria-live="polite">
   <div class="vazio" id="vazio">
-    <p><strong>JARVIS</strong> às ordens, senhor.</p>
+    <p><strong>Friday</strong> às ordens, senhor.</p>
     <p>Pergunte aqui, ou selecione um trecho de código e aperte <kbd>Ctrl+Alt+J</kbd>
-    (ou botão direito › <em>Perguntar ao JARVIS sobre a seleção</em>).</p>
-    <p>Diga "boa resposta" ou "isso está errado" para ensinar o JARVIS, como na interface.</p>
+    (ou botão direito › <em>Perguntar à Friday sobre a seleção</em>).</p>
+    <p>Diga "boa resposta" ou "isso está errado" para ensinar a Friday, como na interface.</p>
   </div>
 </div>
 <div id="passo" hidden></div>
 <form id="form">
-  <textarea id="entrada" rows="3" placeholder="Fale com o JARVIS… (Enter envia, Shift+Enter quebra linha)"></textarea>
+  <textarea id="entrada" rows="3" placeholder="Fale com a Friday… (Enter envia, Shift+Enter quebra linha)"></textarea>
   <div class="acoes">
     <button type="button" id="parar" class="secundario" hidden>Parar</button>
     <button type="submit" id="enviar">Enviar</button>
@@ -150,10 +150,10 @@ function activate(context) {
     }),
   );
 
-  // ── barra de status: o JARVIS está no ar? ───────────────────────────────
+  // ── barra de status: a Friday está no ar? ───────────────────────────────
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   status.command = 'jarvis.focar';
-  status.text = '$(sync~spin) JARVIS';
+  status.text = '$(sync~spin) Friday';
   status.show();
   context.subscriptions.push(status);
 
@@ -162,17 +162,17 @@ function activate(context) {
     const { url, token } = await credenciais();
     const s = await api.saude(url, token);
     if (s.ok) {
-      status.text = s.degradado ? '$(warning) JARVIS' : '$(circle-filled) JARVIS';
-      status.tooltip = `JARVIS no ar em ${api.base(url)}\nModelo: ${s.modelo || '?'}${s.degradado ? '\nAlgum serviço degradado' : ''}\nClique para abrir o chat`;
+      status.text = s.degradado ? '$(warning) Friday' : '$(circle-filled) Friday';
+      status.tooltip = `Friday no ar em ${api.base(url)}\nModelo: ${s.modelo || '?'}${s.degradado ? '\nAlgum serviço degradado' : ''}\nClique para abrir o chat`;
       status.backgroundColor = s.degradado
         ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     } else {
-      status.text = '$(debug-disconnect) JARVIS';
-      status.tooltip = `JARVIS ${s.erro} em ${api.base(url)}\nVeja: systemctl --user status jarvis`;
+      status.text = '$(debug-disconnect) Friday';
+      status.tooltip = `Friday ${s.erro} em ${api.base(url)}\nVeja: systemctl --user status jarvis`;
       status.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
     }
     if (ultimoOk === true && !s.ok) {
-      vscode.window.showWarningMessage(`JARVIS saiu do ar (${s.erro}).`);
+      vscode.window.showWarningMessage(`Friday saiu do ar (${s.erro}).`);
     }
     ultimoOk = s.ok;
   }
@@ -192,7 +192,7 @@ function activate(context) {
 
     vscode.commands.registerCommand('jarvis.definirToken', async () => {
       const valor = await vscode.window.showInputBox({
-        title: 'Conectar ao JARVIS',
+        title: 'Conectar à Friday',
         prompt: 'Cole o link de acesso gerado por scripts/seguranca.py (https://…/?auth=…) ou só o token. Vazio apaga o token.',
         password: true,
         ignoreFocusOut: true,
@@ -207,10 +207,10 @@ function activate(context) {
         const s = await api.saude(url || cfg().url, token);
         vscode.window.showInformationMessage(
           `Token guardado no cofre de senhas${url ? ` e endereço definido (${url})` : ''}. ` +
-          (s.ok ? 'JARVIS respondeu.' : `Mas o JARVIS não respondeu (${s.erro}): o Tailscale está ligado aqui?`));
+          (s.ok ? 'Friday respondeu.' : `Mas a Friday não respondeu (${s.erro}): o Tailscale está ligado aqui?`));
       } else {
         await context.secrets.delete(CHAVE_TOKEN);
-        vscode.window.showInformationMessage('Token do JARVIS apagado.');
+        vscode.window.showInformationMessage('Token da Friday apagado.');
       }
       checar();
     }),
@@ -225,7 +225,7 @@ function activate(context) {
         return;
       }
       const pergunta = await vscode.window.showInputBox({
-        title: 'Perguntar ao JARVIS sobre a seleção',
+        title: 'Perguntar à Friday sobre a seleção',
         value: 'Explique este código',
         valueSelection: [0, 'Explique este código'.length],
         prompt: 'Ex.: "Tem algum bug aqui?", "Como eu testo isso?", "Explique este código"',

@@ -21,7 +21,7 @@ def con(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("a,b,igual", [
-    ("o que é JWT", "Jarvis, o que significa JWT e para que serve?", True),
+    ("o que é JWT", "Friday, o que significa JWT e para que serve?", True),
     ("qual a capital da Austrália", "qual é a capital da Áustria", False),
     ("quem descobriu o Brasil", "quem foi que descobriu o Brasil?", True),
     ("o que é Docker", "o que é Kubernetes", False),
@@ -32,7 +32,7 @@ def test_chave(a, b, igual):
 
 def test_aprende_e_responde_sem_modelo(con):
     con.aprender("o que é JWT", "JWT é JSON Web Token, um token assinado para autenticação.", "usuario")
-    assert con.responder("Jarvis, o que é JWT?").startswith("JWT é JSON Web Token")
+    assert con.responder("Friday, o que é JWT?").startswith("JWT é JSON Web Token")
     assert con.responder("o que é Docker") is None
 
 

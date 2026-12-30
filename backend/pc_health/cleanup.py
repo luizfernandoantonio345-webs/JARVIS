@@ -66,7 +66,7 @@ def temp_roots() -> list[Path]:
 
 
 def _protected_dirs() -> list[Path]:
-    """Pastas dentro do temp que nunca sao tocadas (dados do proprio JARVIS)."""
+    """Pastas dentro do temp que nunca sao tocadas (dados da propria Friday)."""
     prot = []
     for var in ("JARVIS_V6_DB", "JARVIS_RECORDINGS_DIR"):
         v = os.environ.get(var)

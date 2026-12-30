@@ -1,5 +1,5 @@
 """
-Configuração global de testes do JARVIS.
+Configuração global de testes da Friday.
 Fixtures, marcadores e helpers compartilhados.
 """
 from __future__ import annotations

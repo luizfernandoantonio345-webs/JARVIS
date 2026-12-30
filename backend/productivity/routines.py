@@ -7,7 +7,7 @@ Passos aceitos (campo "type"):
     open_app  {app}            reaproveita actions/open_app.py da v5
     timer     {minutes, label} inicia um timer
     notify    {text}           notificacao do SO + interface
-    say       {text}           o JARVIS fala o texto
+    say       {text}           a Friday fala o texto
     wait      {seconds}        pausa (ate 300 s)
     command   {text}           roda um comando de voz da v6 ("iniciar pomodoro")
     routine   {name}           roda outra rotina (profundidade maxima 3)
@@ -163,9 +163,14 @@ def run(routine: dict, depth: int = 0) -> dict:
             "total": len(results), "speech": speech}
 
 
+def _sem_nome(t: str) -> str:
+    """Rotina salva com "bom dia jarvis" continua valendo para "bom dia friday"."""
+    return re.sub(r"\bjarvis\b", "friday", t)
+
+
 def match_trigger(frase: str) -> dict | None:
     """Rotina cujo gatilho e exatamente a frase (ja normalizada)."""
     for r in store.routine_list():
-        if frase in r["triggers"]:
+        if _sem_nome(frase) in map(_sem_nome, r["triggers"]):
             return r
     return None

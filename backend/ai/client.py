@@ -12,7 +12,7 @@ Regras:
   * o disjuntor abre so quando o Ollama nao aceita conexao. Resposta lenta
     (timeout de leitura) nao derruba o chat inteiro;
   * falha vira excecao (`OllamaIndisponivel` / `OllamaErro`). `call()` ainda
-    devolve o texto "JARVIS offline" para quem espera string.
+    devolve o texto "Friday offline" para quem espera string.
 """
 from __future__ import annotations
 
@@ -211,7 +211,8 @@ class _ThinkFilter:
 # ── Persona curta do modelo local ────────────────────────────────────────────
 
 _LOCAL_SYSTEM_PROMPT = (
-    "Você é JARVIS, assistente pessoal do Senhor. "
+    "Você é a Friday, assistente pessoal do Senhor. Seu nome é Friday, nunca JARVIS. "
+    "Fale de si no feminino. "
     "Responda em português do Brasil, conciso e direto. "
     "Chame o usuário de 'Senhor'. Em conversa, no máximo 3 frases; para código ou "
     "explicação pedida, o necessário. "
@@ -239,12 +240,12 @@ _LOCAL_SYSTEM_PROMPT = (
     "'Não tenho esse registro, Senhor.' e nunca invente rotina ou resultado."
 )
 
-# Pergunta sobre o proprio JARVIS: so entao a ficha real vai junto (~150
+# Pergunta sobre a propria Friday: so entao a ficha real vai junto (~150
 # tokens), senao o modelo inventa ("sou baseado no GPT").
-_EU = r"\b(?:voc[eê]|vc|seu|sua|seus|suas|te|jarvis)\b"
+_EU = r"\b(?:voc[eê]|vc|seu|sua|seus|suas|te|(?:friday|jarvis))\b"
 _ASSUNTO = (r"\b(?:modelo|sistema|sabe|consegue|faz|fazer|melhor\w*|cri\w+|funciona\w*|intelig\w*|"
             r"vers[aã]o|aprend\w*|capa[cz]\w*|limita\w*|ia)\b")
-_SOBRE_MIM = re.compile(rf"{_EU}.{{0,60}}{_ASSUNTO}|{_ASSUNTO}.{{0,60}}{_EU}|\bquem (?:é|e) (?:voc[eê]|o jarvis)\b",
+_SOBRE_MIM = re.compile(rf"{_EU}.{{0,60}}{_ASSUNTO}|{_ASSUNTO}.{{0,60}}{_EU}|\bquem (?:é|e) (?:voc[eê]|(?:friday|jarvis))\b",
                         re.I)
 
 _USER_MEMORY_MARKER = "[MEMORIA DO USUARIO]"  # bloco de actions.save_memory.load_user_memory
@@ -331,7 +332,7 @@ class JarvisAIClient:
 
     def _offline_message(self) -> str:
         return (
-            f"JARVIS offline - Ollama nao responde em {self.ollama_url}. "
+            f"Friday offline - Ollama nao responde em {self.ollama_url}. "
             "Verifique se o servico esta rodando e se JARVIS_OLLAMA_URL esta correto."
         )
 
@@ -417,7 +418,7 @@ class JarvisAIClient:
 
     def call(self, messages: List[Dict], stream=False, timeout: float | None = None,
              compactar: bool = True, **opts) -> str:
-        """Como responder(), mas devolve o aviso "JARVIS offline" em vez de
+        """Como responder(), mas devolve o aviso "Friday offline" em vez de
         levantar (rotas antigas esperam sempre uma string)."""
         try:
             return self.responder(messages, timeout=timeout, compactar=compactar, **opts)
@@ -514,7 +515,7 @@ class JarvisAIClient:
             logger.warning("Embed falhou: %s", response.status_code)
         except Exception as e:
             # Falha de embedding NAO abre o disjuntor: antes um erro aqui
-            # deixava o chat inteiro respondendo "JARVIS offline".
+            # deixava o chat inteiro respondendo "Friday offline".
             logger.warning("Embed erro: %s", e)
         return []
 

@@ -1,4 +1,4 @@
-# Relatório Geral — JARVIS CyberSec Module v2.0
+# Relatório Geral — Friday CyberSec Module v2.0
 
 ## Status de Instalação
 - `backend/cybersecurity/`: **parcial** (o instalador `install_jarvis_cybersec_v2.ps1` presente em `d:/JAVIS/` estava truncado e não completou criação de módulos recon/exploit/post_exploit/defense/ir/orchestrator/router e nem integração no `backend/main.py`).

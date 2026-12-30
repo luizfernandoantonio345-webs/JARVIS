@@ -70,7 +70,7 @@ class TestSafetyGate:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# JARVIS PERSONA
+# Friday PERSONA
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestJarvisPersona:
@@ -98,7 +98,7 @@ class TestJarvisPersona:
     def test_system_prompt_mentions_jarvis(self):
         try:
             from core.jarvis_persona import MAIN_SYSTEM_PROMPT
-            assert "JARVIS" in MAIN_SYSTEM_PROMPT or "jarvis" in MAIN_SYSTEM_PROMPT.lower()
+            assert "Friday" in MAIN_SYSTEM_PROMPT or "jarvis" in MAIN_SYSTEM_PROMPT.lower()
         except ImportError:
             pytest.skip()
 

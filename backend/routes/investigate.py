@@ -1,5 +1,5 @@
 """
-OSINT Investigation Route — JARVIS v7.0
+OSINT Investigation Route — Friday v7.0
 Investigação de informações públicas: telefone, IP, email, domínio
 """
 from __future__ import annotations

@@ -1,5 +1,5 @@
 [Unit]
-Description=Backup diário do JARVIS
+Description=Backup diário da Friday
 
 [Timer]
 OnCalendar=daily

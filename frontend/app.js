@@ -6,7 +6,7 @@ const API_URL = window.location.protocol.startsWith('http') ? window.location.or
 // session_id persiste entre recarregamentos via localStorage
 let _sessionId = localStorage.getItem('jarvis_session') || '';
 
-// ── TOKEN DE AUTENTICAÇÃO JARVIS ──────────────────────────────────────────────
+// ── TOKEN DE AUTENTICAÇÃO FRIDAY ──────────────────────────────────────────────
 // Salva token se vier na URL (?auth=TOKEN) — ex: link gerado por generate_token.bat
 (()=>{
   const usp=new URLSearchParams(window.location.search);
@@ -154,7 +154,7 @@ const ckt=[[-0.31,-0.19,0.13,-0.19],[0.13,-0.19,0.13,0.07],[-0.19,0.13,0.23,0.13
 function drawOrb(){
   cxO.clearRect(0,0,W,H);
   const m=getMic();
-  // Prioridade: microfone (usuario falando) > voz real do JARVIS > nada.
+  // Prioridade: microfone (usuario falando) > voz real da Friday > nada.
   // A senoide falsa que ficava aqui pulsava em ritmo fixo, sem relacao com
   // as palavras, porque o TTS tocava no backend e o navegador nunca via o
   // audio. Agora tts-voice.js toca no navegador e devolve o nivel real.
@@ -364,7 +364,7 @@ function sendMessage(msg){
   startElapsed();
   // Add user entry to conv log
   addConvEntry('user',msg);
-  // Add thinking dots for JARVIS
+  // Add thinking dots for Friday
   const thinkId='ce_think_'+Date.now();
   convHistory.push({id:thinkId,role:'jarvis',text:'',thinking:true,ts:tsNow()});
   _thinkingEntryId=thinkId;renderConvPanel();
@@ -397,7 +397,7 @@ function sendMessage(msg){
             window.JarvisDetalhes?.fim(ev.response,{forcar:!!(ev.fala&&ev.fala!==ev.response)});
             addConvEntry('jarvis',ev.response);_falarResposta(_fala,ev.tier==='instant');spoke=true;
             // Pergunta de volta ("Qual musica, senhor?"): ouve a resposta sem
-            // precisar de "JARVIS" de novo, como a Alexa.
+            // precisar de "Friday" de novo, como a Alexa.
             if(porVoz&&ev.tier==='instant'&&/\?\s*$/.test(_fala))_ouvirResposta();
             addEvent('ok',`RESP [${ev.tier||'turbo'}]: ${_fala.substring(0,60)}…`);
           }else if(ev.type==='step'){
@@ -439,6 +439,11 @@ function _wsSetStatus(state,color){
   el.textContent='WS: '+state;
   el.style.color=color||'';
 }
+function _assumirVoz(sempre){
+  if((sempre||window._outraJanelaFala)&&ws&&ws.readyState===1)ws.send(JSON.stringify({type:'assumir'}));
+}
+window.addEventListener('focus',()=>_assumirVoz());
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>_assumirVoz(),{capture:true,passive:true}));
 function connectWS(){
   if(wsRetry>_wsMaxRetry){
     _wsSetStatus('ERRO','rgba(255,107,107,0.8)');
@@ -449,6 +454,8 @@ function connectWS(){
     ws=new WebSocket(_wsUrl());
     ws.onopen=()=>{
       _wsSetStatus('ONLINE','rgba(78,255,145,0.85)');wsRetry=0;
+      window._outraJanelaFala=false;   // conexao nova: o backend avisa se outra janela fala
+      if(document.hasFocus())_assumirVoz(true);
       addEvent('ok','WebSocket conectado');
       // Measure ping latency
       _wsPingSent=Date.now();
@@ -458,6 +465,15 @@ function connectWS(){
       try{
         const m=JSON.parse(ev.data);
         if(m.type==='ping'){ws.send(JSON.stringify({type:'pong'}));return;}
+        // Duas janelas abertas no PC: so a que o dono usa fala (ver ConnectionManager)
+        if(m.type==='voz'){
+          window._outraJanelaFala=!m.principal;
+          if(!m.principal){
+            window.JarvisTTS?.calar();window.JarvisIntro?.parar();
+            addEvent('info','VOZ: outra janela da Friday está falando');
+          }
+          return;
+        }
         // Comando ouvido pela escuta LOCAL (backend, sem Google): a janela executa
         if(m.type==='comando_voz'){
           const t=(m.texto||'').trim();
@@ -602,14 +618,14 @@ function runCmd(raw){
   let ran=false;
   // Comando de tela so quando a frase E o comando ("fechar", "mostrar tudo").
   // Antes bastava CONTER a palavra: "e normal o PC esquentar?" ou "como
-  // fechar um processo" nunca chegavam ao JARVIS.
+  // fechar um processo" nunca chegavam à Friday.
   const chave=cmd.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^(jarvis[\s,]+)/,'').replace(/[.!?,;:]+/g,' ').replace(/\s+/g,' ').trim();
   if(Object.prototype.hasOwnProperty.call(CMDS,chave)){CMDS[chave]();addConvEntry('user',raw);addEvent('info','CMD: '+chave);ran=true;}
   if(!ran&&cmd.length>2){sendMessage(raw);showAll();}
 }
 // Respostas do chat (SSE) nao passavam pelo TTS: so as que vinham pelo WS
 // com status 'speaking' falavam. Codigo nao e lido em voz alta.
-function _ttsMudo(){return typeof _ttsIsMuted!=='undefined'&&_ttsIsMuted;}
+function _ttsMudo(){return !!window._outraJanelaFala||typeof _ttsIsMuted!=='undefined'&&_ttsIsMuted;}
 function _limparParaFala(texto){
   return texto
     .replace(/```[\s\S]*?```/g,' O código está no painel. ')
@@ -677,7 +693,7 @@ const _ttsStream={
 window.addEventListener('jarvis-tts',e=>{
   const{estado,info}=e.detail||{};
   // relata cada passo da fala ao backend (journalctl --user -u jarvis | grep DIAG)
-  try{if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'diag',ev:'voz:'+estado,info:String(info||'').slice(0,60),audio:window.JarvisTTS&&window.JarvisTTS.diag()}));}catch(_){}
+  try{if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'diag',ev:'voz:'+estado,info:String(info||'').slice(0,300),audio:window.JarvisTTS&&window.JarvisTTS.diag()}));}catch(_){}
   if(estado==='bloqueado'){addEvent('warn','VOZ BLOQUEADA: '+info);showToast('🔊 CLIQUE NA TELA PARA ATIVAR A VOZ','info');}
   else if(estado==='erro'){addEvent('err','VOZ FALHOU: '+info);showToast('Falha na voz: '+info,'error');}
   else if(estado==='tocando'){setSpeaking(true,4000);}
@@ -685,15 +701,15 @@ window.addEventListener('jarvis-tts',e=>{
 
 // ── PALAVRA DE ATIVACAO ──
 // O reconhecimento fica ouvindo sempre, mas so envia o que vier depois de
-// "JARVIS". "JARVIS, que horas sao?" envia "que horas sao?". So "JARVIS"
-// arma por 8 s e a proxima frase e o comando. Enquanto o JARVIS fala, tudo
+// "Friday". "FRIDAY, que horas sao?" envia "que horas sao?". So "Friday"
+// arma por 8 s e a proxima frase e o comando. Enquanto a Friday fala, tudo
 // e ignorado (senao ele ouve a propria voz pela caixa de som).
 // So no INICIO da frase (ate 2 palavras antes: "ei", "ok", "oi"...). Antes
 // valia em qualquer posicao, e falas de TV/conversa que passavam pelo
 // reconhecimento viravam pergunta. "jarbas" saiu: e nome comum.
-// Variantes de como o Chrome escreve "JARVIS". Pode ser permissivo: o
-// Whisper precisa confirmar o "JARVIS" no audio antes de qualquer comando.
-const _WAKE_RE=/^\s*(?:\S+\s+){0,2}?(jarvis|jarves|jarvas|jarvi|javis|jervis|djarvis|jar vis|jarbis|jarbas|garvis|charvis|harvis|já vis|já vi|travis|davis)\b[\s,.:!?-]*/i;
+// Variantes de como o Chrome escreve "Friday". Pode ser permissivo: o
+// Whisper precisa confirmar o "Friday" no audio antes de qualquer comando.
+const _WAKE_RE=/^\s*(?:\S+\s+){0,2}?(friday|fridai|fridei|fridey|fraidei|fraidey|fraiday|fraidai|fraide|fraidi|freidei|freiday|freide|frai dei|frei dei|fry day|fried day|free day|jarvis|javas|jarves|jarvas|jarvi|javis|jervis|djarvis|jar vis|jarbis|jarbas|garvis|charvis|harvis|já vis|já vi|travis|davis)\b[\s,.:!?-]*/i;
 const _WAKE_JANELA_MS=8000;
 let _wakeArmadoAte=0;
 // a musica de abertura (intro.js) tambem segura a escuta: nao vira comando
@@ -706,26 +722,26 @@ function _extrairComandoVoz(transcript){
 function _armarWake(){
   _wakeArmadoAte=Date.now()+_WAKE_JANELA_MS;
   if(typeof setWakeWordVisual==='function'){setWakeWordVisual(true);setTimeout(()=>{if(Date.now()>=_wakeArmadoAte)setWakeWordVisual(false);},_WAKE_JANELA_MS);}
-  const h=document.getElementById('hint');if(h)h.textContent='[ ◉ JARVIS: PODE FALAR ]';
+  const h=document.getElementById('hint');if(h)h.textContent='[ ◉ Friday: PODE FALAR ]';
 }
 function _desarmarWake(){
   _wakeArmadoAte=0;
   if(typeof setWakeWordVisual==='function')setWakeWordVisual(false);
-  const h=document.getElementById('hint');if(h)h.textContent='[ ◉ DIGA "JARVIS" ]';
+  const h=document.getElementById('hint');if(h)h.textContent='[ ◉ DIGA "FRIDAY" ]';
 }
 // ── COMANDO POR WHISPER LOCAL ──
-// O Chrome so detecta "JARVIS" (rapido, continuo). O comando em si e gravado
+// O Chrome so detecta "Friday" (rapido, continuo). O comando em si e gravado
 // (voice-capture.js, com supressao de ruido do WebRTC) e transcrito no PC
 // pelo Whisper com vocabulario tecnico — o Chrome trocava "Python" por "pai".
 // Protecoes contra entender errado:
-//  - o Whisper tambem precisa ouvir "JARVIS" (falso disparo por TV/conversa
+//  - o Whisper tambem precisa ouvir "Friday" (falso disparo por TV/conversa
 //    e descartado em silencio);
 //  - transcricao de baixa confianca -> "Nao entendi, pode repetir?";
-//  - nada e ouvido enquanto o JARVIS fala.
-// "JavaScript"/"Jax" no comeco = Whisper ouvindo "JARVIS" (visto na voz real)
-const _WAKE_QQ=/\b(jarvis|jarves|jarvas|jervis|javis|djarvis|jarvi|jarbis|garvis|charvis|harvis)\b[\s,.:!?-]*|^\s*(javascript|jax)\b[\s,.:!?-]*/i;
+//  - nada e ouvido enquanto a Friday fala.
+// "JavaScript"/"Jax" no comeco = Whisper ouvindo "Friday" (visto na voz real)
+const _WAKE_QQ=/\b(friday|fridai|fridei|fridey|fraidei|fraidey|fraiday|fraidai|fraide|fraidi|freidei|freiday|freide|frai dei|frei dei|fry day|fried day|free day|jarvis|javas|jarves|jarvas|jervis|javis|djarvis|jarvi|jarbis|garvis|charvis|harvis)\b[\s,.:!?-]*|^\s*(javascript|jax)\b[\s,.:!?-]*/i;
 let _whisperOk=false,_vozOcupada=false,_srSess=0,_capturaFimEm=0;
-const _STOP_RE=/\b(jarvis|jarves|javis|jervis)\b[\s,.!]*(para|pare|parar|chega|silencio|silêncio|cala|calado|stop|ok obrigado|obrigado|ja chega|já chega)\b|\b(para|chega|silencio|silêncio)[\s,.!]+(jarvis|jarves|javis)\b/i;
+const _STOP_RE=/\b(friday|fridai|fridei|fridey|fraidei|fraidey|fraiday|fraidai|fraide|fraidi|freidei|freiday|freide|frai dei|frei dei|fry day|fried day|free day|jarvis|javas|jarves|javis|jervis)\b[\s,.!]*(para|pare|parar|chega|silencio|silêncio|cala|calado|stop|ok obrigado|obrigado|ja chega|já chega)\b|\b(para|chega|silencio|silêncio)[\s,.!]+(friday|fridai|fridei|fridey|fraidei|fraidey|fraiday|fraidai|fraide|fraidi|freidei|freiday|freide|frai dei|frei dei|fry day|fried day|free day|jarvis|javas|jarves|javis)\b/i;
 const _segTratado=new Set(),_segTexto=new Map();
 async function _transcrever(wav,esperando,previa){
   const fd=new FormData();fd.append('audio',wav,'comando.wav');
@@ -742,28 +758,28 @@ async function _textoDaCaptura(r,esperando){
   fetch(`${API_URL}/voice/retomar`,{method:'POST',headers:_bearerHeaders()}).catch(()=>{});
   return previa;
 }
-// modo: 'wake' (Chrome ouviu JARVIS), 'armado' (frase depois de JARVIS) ou
-// 'ptt' (botao do microfone / barra de espaco: nao precisa dizer JARVIS).
+// modo: 'wake' (Chrome ouviu Friday), 'armado' (frase depois de Friday) ou
+// 'ptt' (botao do microfone / barra de espaco: nao precisa dizer Friday).
 async function _comandoPorWhisper(armado,chave,modo){
   modo=modo||(armado?'armado':'wake');
   _vozOcupada=true;
   if(typeof setWakeWordVisual==='function')setWakeWordVisual(true);
   const h=document.getElementById('hint');
   if(h)h.textContent='[ ◉ OUVINDO... ]';
-  const ouvindo=()=>{window.JarvisMic.bipe();if(h)h.textContent='[ ◉ PODE FALAR, SENHOR ]';addEvent('voice','JARVIS: ouvindo…');};
+  const ouvindo=()=>{window.JarvisMic.bipe();if(h)h.textContent='[ ◉ PODE FALAR, SENHOR ]';addEvent('voice','Friday: ouvindo…');};
   const ehResposta=modo==='resposta';if(ehResposta)modo='ptt';
   if(modo==='ptt')ouvindo();
   try{
     const aoPausar=async(wav,estendida)=>{
       const j=await _transcrever(wav,armado||modo==='ptt'||estendida,true);
-      // so "JARVIS" ate agora: o comando ainda vem, a pausa inteira continua valendo
+      // so "Friday" ate agora: o comando ainda vem, a pausa inteira continua valendo
       if(j&&!/[\p{L}\d]/u.test((j.text||'').replace(_WAKE_QQ,'')))delete j.encerrar_ms;
       return j;
     };
     const r=await window.JarvisMic.capturar(modo==='ptt'
       ?{preRollMs:300,jaFalando:false,esperaFalaMs:6000,aoPausar}
       :{preRollMs:modo==='armado'?1200:2500,jaFalando:true,
-        // so "JARVIS" ate agora (pelo que o Chrome ouviu): bipe e continua gravando
+        // so "Friday" ate agora (pelo que o Chrome ouviu): bipe e continua gravando
         soWake:modo==='wake'?()=>{const t=_segTexto.get(chave)||'';const x=_extrairComandoVoz(t);return x.wake&&!x.cmd;}:null,
         aoSoWake:ouvindo,aoPausar});
     armado=armado||modo==='ptt';
@@ -786,15 +802,15 @@ async function _comandoPorWhisper(armado,chave,modo){
       _falarResposta('Não entendi, senhor. Pode repetir?');_armarWake();
       return;
     }
-    // Resposta a uma pergunta ("Qual musica?"): ouvir sem "JARVIS" pega a TV.
+    // Resposta a uma pergunta ("Qual musica?"): ouvir sem "Friday" pega a TV.
     // Com confianca baixa ("Obrigado a todos", 41%) pede de novo em vez de tocar.
     if(ehResposta&&j.confidence!=null&&j.confidence<0.5){
       addEvent('voice',`RESPOSTA INCERTA (${Math.round(j.confidence*100)}%): ${j.text.substring(0,40)}`);
       _falarResposta('Não entendi o nome, senhor. Pode repetir?');_ouvirResposta();return;
     }
-    // Frase mal ouvida ("JARVIS, vai te pegar o meu?", 43%) ia ao modelo e
+    // Frase mal ouvida ("Friday, vai te pegar o meu?", 43%) ia ao modelo e
     // voltava uma recusa sem sentido. Abaixo de 45%: pede para repetir e
-    // ja escuta de novo (sem precisar dizer "JARVIS").
+    // ja escuta de novo (sem precisar dizer "Friday").
     if(!ehResposta&&j.confidence!=null&&j.confidence<0.45){
       addEvent('voice',`VOZ INCERTA (${Math.round(j.confidence*100)}%): ${j.text.substring(0,50)}`);
       _falarResposta('Não entendi bem, senhor. Pode repetir?');_ouvirResposta();return;
@@ -804,9 +820,9 @@ async function _comandoPorWhisper(armado,chave,modo){
     if(m)cmd=j.text.slice(m.index+m[0].length);
     // depois do bipe a pessoa respondeu: o chamado ja foi confirmado
     else if(armado||r.estendida)cmd=j.text;
-    else{addEvent('voice','IGNORADO (sem "JARVIS" no áudio): '+j.text.substring(0,50));return;}
+    else{addEvent('voice','IGNORADO (sem "Friday" no áudio): '+j.text.substring(0,50));return;}
     cmd=cmd.replace(/^[\s,.:;!?-]+/,'').trim();
-    if(!cmd){addEvent('voice','JARVIS: chamado, mas nenhum comando depois');_desarmarWake();return;}
+    if(!cmd){addEvent('voice','Friday: chamado, mas nenhum comando depois');_desarmarWake();return;}
     _desarmarWake();
     cmdText.value=cmd;cmdInput.classList.add('show');
     addEvent('voice','OUVI: '+cmd.substring(0,60)+conf);
@@ -818,7 +834,7 @@ async function _comandoPorWhisper(armado,chave,modo){
     if(Date.now()>=_wakeArmadoAte)_desarmarWake();
   }
 }
-// Depois que o JARVIS termina de fazer a pergunta, bipe e escuta a resposta.
+// Depois que a Friday termina de fazer a pergunta, bipe e escuta a resposta.
 function _ouvirResposta(){
   if(!_whisperOk||!window.JarvisMic)return;
   const t0=Date.now();
@@ -831,7 +847,7 @@ function _ouvirResposta(){
 }
 // Janela aberta no proprio PC (localhost) ou em outro aparelho (iPhone pelo
 // Tailscale). A escuta local do backend usa o microfone DO PC: no iPhone ela
-// nao ouve nada, entao la o "JARVIS" e ouvido pela propria pagina.
+// nao ouve nada, entao la o "Friday" e ouvido pela propria pagina.
 const _JANELA_DO_PC=['localhost','127.0.0.1','::1','[::1]'].includes(location.hostname);
 function initSpeech(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -846,25 +862,25 @@ function initSpeech(){
   fetch(`${API_URL}/status/saude`,{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).then(d=>{
     const local=(d.itens||[]).find(i=>i.nome==='Escuta local');
     if(local&&local.ok){
-      addEvent('ok','"JARVIS" ouvido no PC (escuta local, sem Google)');
-      document.getElementById('hint').textContent='[ ◉ DIGA "JARVIS" ]';
+      addEvent('ok','"Friday" ouvido no PC (escuta local, sem Google)');
+      document.getElementById('hint').textContent='[ ◉ DIGA "FRIDAY" ]';
     }else{_iniciarSRChrome(SR);}
   }).catch(()=>_iniciarSRChrome(SR));
 }
-// ── "JARVIS" NO IPHONE / OUTRO APARELHO ──
+// ── "FRIDAY" NO IPHONE / OUTRO APARELHO ──
 // O Safari nao tem reconhecimento continuo confiavel (e mandaria o audio a
 // Apple). Aqui cada trecho de fala vai ao Whisper do PC pelo Tailscale, e so
-// vira comando se comecar com "JARVIS" -- igual a escuta local do PC.
+// vira comando se comecar com "Friday" -- igual a escuta local do PC.
 // Limite do iOS: so ouve com o app aberto na tela (tela bloqueada = mudo).
 const _ESCUTA_CONF_MIN=0.5;
 async function _escutaContinua(){
-  addEvent('ok','"JARVIS" ouvido neste aparelho (Whisper do PC, sem Google/Apple)');
-  document.getElementById('hint').textContent='[ ◉ DIGA "JARVIS" ]';
+  addEvent('ok','"Friday" ouvido neste aparelho (Whisper do PC, sem Google/Apple)');
+  document.getElementById('hint').textContent='[ ◉ DIGA "FRIDAY" ]';
   const espera=ms=>new Promise(r=>setTimeout(r,ms));
   for(;;){
     try{
       if(_vozOcupada||_jarvisFalando()||document.hidden||window.JarvisMic.capturando()){await espera(250);continue;}
-      // fala do proprio JARVIS no meio do trecho: descarta (ouviria a si mesmo)
+      // fala da propria Friday no meio do trecho: descarta (ouviria a si mesmo)
       const vigia=setInterval(()=>{if(_jarvisFalando()||_vozOcupada)window.JarvisMic.cancelar();},150);
       let r;
       try{r=await window.JarvisMic.capturar({preRollMs:400,jaFalando:false,esperaFalaMs:20000,aparar:true,aoPausar:wav=>_transcrever(wav,false,true)});}
@@ -875,9 +891,9 @@ async function _escutaContinua(){
       try{j=await _textoDaCaptura(r,false);}catch(e){await espera(2000);}
       if(!j||!j.accepted||(j.confidence||0)<_ESCUTA_CONF_MIN||_vozOcupada)continue;
       const m=j.text.match(_WAKE_QQ);
-      if(!m||m.index>12)continue;              // sem "JARVIS" no comeco: ignora
+      if(!m||m.index>12)continue;              // sem "Friday" no comeco: ignora
       const cmd=j.text.slice(m.index+m[0].length).replace(/^[\s,.:;!?-]+/,'').trim();
-      if(!cmd){                                 // so "JARVIS": bipe e escuta o comando
+      if(!cmd){                                 // so "Friday": bipe e escuta o comando
         if(window.JarvisTTS)window.JarvisTTS.calar();
         await _comandoPorWhisper(true,null,'ptt');continue;
       }
@@ -892,15 +908,15 @@ async function _escutaContinua(){
 function _iniciarSRChrome(SR){
   addEvent('warn','Escuta local indisponível: usando o reconhecimento do Chrome');
   const recognition=new SR();recognition.lang='pt-BR';recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=1;
-  recognition.onstart=()=>{_srSess++;_segTratado.clear();_segTexto.clear();document.getElementById('hint').textContent='[ ◉ DIGA "JARVIS" ]';};
+  recognition.onstart=()=>{_srSess++;_segTratado.clear();_segTexto.clear();document.getElementById('hint').textContent='[ ◉ DIGA "FRIDAY" ]';};
   recognition.onresult=(e)=>{for(let i=e.resultIndex;i<e.results.length;i++){
     const chave=_srSess+':'+i;
     const transcript=e.results[i][0].transcript;
     _segTexto.set(chave,transcript);
     if(_segTratado.has(chave)||_vozOcupada)continue;
     if(_jarvisFalando()){
-      // "JARVIS, para" / "chega" / "silencio" corta a fala no meio. Exige o
-      // "JARVIS" junto: "para" sozinho aparece na propria fala dele.
+      // "Friday, para" / "chega" / "silencio" corta a fala no meio. Exige o
+      // "Friday" junto: "para" sozinho aparece na propria fala dele.
       if(_STOP_RE.test(transcript)){
         window.JarvisTTS.calar();_segTratado.add(chave);
         addEvent('voice','FALA INTERROMPIDA');_capturaFimEm=Date.now();
@@ -912,7 +928,7 @@ function _iniciarSRChrome(SR){
     if(!wake&&!armado)continue;               // conversa ambiente: ignora
     if(_whisperOk){                           // dispara ja no resultado parcial
       _segTratado.add(chave);
-      // A mesma fala ja foi capturada (Super+J + "JARVIS" falado): sem isso
+      // A mesma fala ja foi capturada (Super+J + "Friday" falado): sem isso
       // "o que e Python" era respondido duas vezes.
       if(Date.now()-_capturaFimEm<2500)continue;
       _comandoPorWhisper(armado&&!wake,chave);
@@ -936,7 +952,7 @@ let _pttWhisper=false;
 async function startRecording(){
   // Botao/espaco pelo mesmo caminho preciso (Whisper + ruido + confianca).
   // O caminho antigo gravava 12 s fixos sem vocabulario e mandava direto a
-  // um agente: "JARVIS, toca musica do Spotify" virou "Ja, so ta a musica".
+  // um agente: "Friday, toca musica do Spotify" virou "Ja, so ta a musica".
   if(_whisperOk&&window.JarvisMic){
     if(_vozOcupada)return;
     if(window.JarvisTTS)window.JarvisTTS.calar();
@@ -1243,7 +1259,7 @@ setTimeout(fetchAgentStatus,3000);
 
 // ── BOOT EVENTS ───────────────────────────────────────────────────────────────
 setTimeout(()=>{
-  addEvent('ok','JARVIS online');
+  addEvent('ok','Friday online');
   addEvent('ok','Segurança: InputGuard + AuditLog + RateLimit + WSGuard');
   addEvent('info','Backend: '+API_URL);
   addEvent('info','Sessão: '+(_sessionId.substring(0,16)||'nova'));
@@ -1318,7 +1334,7 @@ async function loadMemories(){
     const r=await fetch(`${API_URL}/memory`,{signal:AbortSignal.timeout(3000)});
     const d=await r.json();
     const sessions=d.sessions||[];
-    if(!sessions.length){list.innerHTML='<div class="mem-empty">Nenhuma memória ainda.<br>Use o JARVIS para criar memórias.</div>';return;}
+    if(!sessions.length){list.innerHTML='<div class="mem-empty">Nenhuma memória ainda.<br>Use a Friday para criar memórias.</div>';return;}
 
     // Carregar memória da sessão atual
     const mr=await fetch(`${API_URL}/memory/${_sessionId||'default'}`,{signal:AbortSignal.timeout(3000)});
@@ -1437,7 +1453,7 @@ initSpeech=function(){
 };
 
 // ══════════════════════════════════════════════════════════════════════════════
-// JARVIS v7.0 — RICH PANEL SYSTEM
+// Friday v7.0 — RICH PANEL SYSTEM
 // OSINT Investigation | Code Analysis | System Architect
 // ══════════════════════════════════════════════════════════════════════════════
 
@@ -1521,7 +1537,7 @@ function extractFilePath(msg){
 function extractArchDescription(msg){
   // Remove trigger words to get the domain description
   return msg
-    .replace(/jarvis[,.]?\s*/gi,'')
+    .replace(/(?:friday|jarvis)[,.]?\s*/gi,'')
     .replace(/^(criar|preciso|quero|me|por favor|cria|desenvolver|montar|arquitetura)\s+(sistema|app|aplicativo|plataforma|uma|um|de|para|criar|um|sistema|app|se|o|a)\s*/gi,'')
     .replace(/^(criar um|criar uma|criar|preciso de|quero um|quero uma|plano para|arquitetura de|design de|como criar um|como criar uma)\s*/gi,'')
     .trim()||msg;
@@ -1899,7 +1915,7 @@ setTimeout(()=>{
 },1200);
 
 // ══════════════════════════════════════════════════════════════════════════════
-// JARVIS v8.0 — BLUETOOTH HEADSET + MOBILE SUPPORT
+// Friday v8.0 — BLUETOOTH HEADSET + MOBILE SUPPORT
 // ══════════════════════════════════════════════════════════════════════════════
 
 // ── SILENT AUDIO KEEP-ALIVE (obrigatório para MediaSession funcionar) ────────
@@ -1976,7 +1992,7 @@ function initHeadsetSupport(){
   if('mediaSession' in navigator){
     try{
       navigator.mediaSession.metadata=new MediaMetadata({
-        title:'J.A.R.V.I.S.',
+        title:'F.R.I.D.A.Y.',
         artist:'Assistente pessoal',
         album:'Personal AI — Online',
       });
@@ -2133,7 +2149,7 @@ window.addEventListener('beforeinstallprompt',e=>{
 
 // ── AVISOS NO IPHONE (Web Push) ───────────────────────────────────────────────
 // Lembretes e "site pronto" chegam como notificacao mesmo com o app fechado.
-// iOS: so com o JARVIS aberto pela Tela de Inicio, e a permissao precisa de
+// iOS: so com a Friday aberto pela Tela de Inicio, e a permissao precisa de
 // um toque (botao). Na janela do PC nao aparece: la os avisos ja tocam na hora.
 function _b64ParaBytes(b64){
   const pad='='.repeat((4-b64.length%4)%4);
@@ -2180,7 +2196,7 @@ function initAvisosIphone(){
     _inscreverAvisos().then(()=>addEvent('ok','AVISOS: ativos neste aparelho')).catch(e=>addEvent('warn','AVISOS: '+e.message));
     return;
   }
-  const b=_botaoAvisos('🔔 Ativar avisos do JARVIS neste aparelho',async()=>{
+  const b=_botaoAvisos('🔔 Ativar avisos da Friday neste aparelho',async()=>{
     b.textContent='…';
     try{
       const p=await Notification.requestPermission();
@@ -2202,7 +2218,7 @@ setTimeout(()=>{
 },1500);
 
 // ══════════════════════════════════════════════════════════════════════════════
-// JARVIS v8.0 — 50+ MELHORIAS DE UX E FUNCIONALIDADES
+// Friday v8.0 — 50+ MELHORIAS DE UX E FUNCIONALIDADES
 // ══════════════════════════════════════════════════════════════════════════════
 
 // ── #1: ENTRADA — HISTÓRICO DE COMANDOS ──────────────────────────────────────
@@ -2258,9 +2274,9 @@ if(inputHistBtn){
 
 // ── #2: EXPORTAR CONVERSA ──────────────────────────────────────────────────────
 function exportConversation(){
-  const lines=[`# JARVIS — Conversa exportada em ${new Date().toLocaleString('pt-BR')}`,`Sessão: ${_sessionId||'—'}`,'---',''];
+  const lines=[`# Friday — Conversa exportada em ${new Date().toLocaleString('pt-BR')}`,`Sessão: ${_sessionId||'—'}`,'---',''];
   convHistory.forEach(e=>{
-    const role=e.role==='user'?'**Você**':'**JARVIS**';
+    const role=e.role==='user'?'**Você**':'**Friday**';
     lines.push(`${role} [${e.ts}]`);
     lines.push(e.text||'');lines.push('');
   });
@@ -2276,7 +2292,7 @@ function exportConversation(){
 // ── #3: EXPORTAR RESPOSTA ATUAL ─────────────────────────────────────────────
 function exportResponse(){
   if(!_fullResponseText){showToast('Nenhuma resposta para exportar','warn');return;}
-  const header=`# JARVIS — Resposta exportada\n${new Date().toLocaleString('pt-BR')}\n\n---\n\n`;
+  const header=`# Friday — Resposta exportada\n${new Date().toLocaleString('pt-BR')}\n\n---\n\n`;
   const blob=new Blob([header+_fullResponseText],{type:'text/markdown;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
@@ -2803,7 +2819,7 @@ setTimeout(()=>{
 },2000);
 
 // ══════════════════════════════════════════════════════════════════════════════
-// JARVIS v9.0 — 90 FEATURES PREMIUM
+// Friday v9.0 — 90 FEATURES PREMIUM
 // ══════════════════════════════════════════════════════════════════════════════
 
 // ── STATS TRACKING ────────────────────────────────────────────────────────────
@@ -2877,7 +2893,7 @@ function openStats(){
   const s2=document.getElementById('statsSection2');
   if(s2){
     const adapt=Math.min(Math.round(((_stats.totalMessages||0)/500)*100),100);
-    s2.innerHTML=`<div class="stats-title" style="font-size:6px;margin-top:4px">NÍVEL DE ADAPTAÇÃO DO JARVIS</div>
+    s2.innerHTML=`<div class="stats-title" style="font-size:6px;margin-top:4px">NÍVEL DE ADAPTAÇÃO DA FRIDAY</div>
       <div style="margin-top:6px">
         <div class="stats-bar-row"><span class="stats-bar-label">Estilo pessoal</span><div class="stats-bar-track"><div class="stats-bar-fill" style="width:${adapt}%"></div></div><span class="stats-bar-val">${adapt}%</span></div>
         <div class="stats-bar-row"><span class="stats-bar-label">Preferências</span><div class="stats-bar-track"><div class="stats-bar-fill" style="width:${Math.min(adapt*1.1,100)}%"></div></div><span class="stats-bar-val">${Math.min(Math.round(adapt*1.1),100)}%</span></div>
@@ -2894,7 +2910,7 @@ const ACHIEVEMENTS=[
   {id:'msg10',name:'CONVERSADOR',desc:'10 mensagens enviadas',check:()=>_stats.totalMessages>=10},
   {id:'msg100',name:'USUÁRIO DEDICADO',desc:'100 mensagens enviadas',check:()=>_stats.totalMessages>=100},
   {id:'streak3',name:'CONSISTENTE',desc:'3 dias consecutivos',check:()=>_stats.streak>=3},
-  {id:'streak7',name:'SEMANA JARVIS',desc:'7 dias consecutivos',check:()=>_stats.streak>=7},
+  {id:'streak7',name:'SEMANA FRIDAY',desc:'7 dias consecutivos',check:()=>_stats.streak>=7},
   {id:'voice5',name:'VOZ DE COMANDO',desc:'5 comandos de voz',check:()=>_stats.voiceCommands>=5},
   {id:'code5',name:'GERADOR DE CÓDIGO',desc:'5 códigos gerados',check:()=>_stats.codesGenerated>=5},
   {id:'pomo5',name:'FOCO TOTAL',desc:'5 pomodoros completados',check:()=>_stats.pomodorosDone>=5},
@@ -3159,7 +3175,7 @@ async function shareResponse(){
   const text=document.getElementById('restext')?.innerText||_fullResponseText;
   if(!text)return;
   if(navigator.share){
-    try{await navigator.share({title:'JARVIS — Resposta',text:text.substring(0,2000)});showToast('COMPARTILHADO!','success');}
+    try{await navigator.share({title:'Friday — Resposta',text:text.substring(0,2000)});showToast('COMPARTILHADO!','success');}
     catch(e){if(e.name!=='AbortError')copyResponse();}
   }else{copyResponse();showToast('URL COPIADA (Web Share não disponível)','info');}
 }
@@ -3205,7 +3221,7 @@ function _resetLockTimer(){
     const overlay=document.createElement('div');
     overlay.id='lockOverlay';
     overlay.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.9);cursor:pointer;flex-direction:column;gap:10px';
-    overlay.innerHTML=`<div style="font-size:12px;letter-spacing:4px;color:rgba(0,229,255,0.6);text-transform:uppercase">JARVIS BLOQUEADO</div><div style="font-size:7px;color:rgba(0,229,255,0.3);letter-spacing:2px">CLIQUE PARA DESBLOQUEAR</div>`;
+    overlay.innerHTML=`<div style="font-size:12px;letter-spacing:4px;color:rgba(0,229,255,0.6);text-transform:uppercase">FRIDAY BLOQUEADO</div><div style="font-size:7px;color:rgba(0,229,255,0.3);letter-spacing:2px">CLIQUE PARA DESBLOQUEAR</div>`;
     overlay.onclick=()=>{overlay.remove();document.body.style.filter='';_resetLockTimer();};
     document.body.appendChild(overlay);
     addEvent('warn','Auto-lock ativado por inatividade');
@@ -3552,8 +3568,8 @@ function _pedirConfirmacao(m){
   el.querySelector('.ac-nao').focus();
 
   addEvent('warn','AGUARDANDO SUA AUTORIZAÇÃO — '+(m.preview||m.name||''));
-  try{window.JarvisTTS&&window.JarvisTTS.falar('Preciso da sua autorização, senhor. Para confirmar, diga: JARVIS, autorizo. Para negar, diga: não.');}catch(e){}
-  el.querySelector('.ac-dica').textContent='Esc ou "não" nega · "JARVIS, autorizo" confirma';
+  try{window.JarvisTTS&&window.JarvisTTS.falar('Preciso da sua autorização, senhor. Para confirmar, diga: Friday, autorizo. Para negar, diga: não.');}catch(e){}
+  el.querySelector('.ac-dica').textContent='Esc ou "não" nega · "Friday, autorizo" confirma';
 
   // Barra de prazo: responde "quanto tempo eu tenho", não é decoração.
   const prazo=Number(m.timeout_s)||120;
@@ -3569,14 +3585,14 @@ function _pedirConfirmacao(m){
 
 // Resposta FALADA ao pedido de autorizacao (escuta local, Super+J ou texto).
 // Negar: qualquer "nao/cancela/nega". Autorizar: so a frase explicita
-// "autorizo"/"confirmo" (com "JARVIS" na escuta local) -- "sim" ou "pode"
+// "autorizo"/"confirmo" (com "Friday" na escuta local) -- "sim" ou "pode"
 // soltos no ambiente (TV, outra pessoa) nao aprovam acao irreversivel.
 function _respostaFaladaAConfirmacao(texto){
   if(!_confirmAtual)return false;
   const t=(texto||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.!?,]/g,' ').trim();
   if(/^(nao|nega|negado|negar|cancela|cancelar|nao autorizo|para)\b/.test(t)){_responderConfirmacao(false);return true;}
   if(/^(autorizo|confirmo|autorizado|confirmado|eu autorizo|pode executar)\b/.test(t)){_responderConfirmacao(true);return true;}
-  addEvent('warn','Autorização pendente: diga "JARVIS, autorizo" ou "não"');
+  addEvent('warn','Autorização pendente: diga "Friday, autorizo" ou "não"');
   return true;  // enquanto ha pedido aberto, outra frase nao vira comando
 }
 
@@ -3603,7 +3619,7 @@ document.addEventListener('keydown',(e)=>{
   if(e.key==='Escape'&&_confirmAtual)_responderConfirmacao(false);
 });
 
-// ── MODO DONO: abrir o chat sozinho quando o JARVIS pedir a senha ──
+// ── MODO DONO: abrir o chat sozinho quando a Friday pedir a senha ──
 // Quando a resposta contem o desafio ("PRECISO DA SENHA DE AUTORIZACAO"),
 // abre a caixa de chat, poe o cursor dentro e mascara o campo (modo senha).
 // Ao chegar qualquer resposta que NAO seja o desafio, volta ao normal.

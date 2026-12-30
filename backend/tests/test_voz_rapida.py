@@ -21,16 +21,16 @@ def _res(texto, conf=0.9, ok=True):
 # ── quanto esperar ───────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("texto,armado,pausa", [
-    ("JARVIS, pausa.", False, el.PREVIA_S),
-    ("JARVIS, próxima música.", False, el.PREVIA_S),
-    ("JARVIS, volume 30.", False, el.PREVIA_S),
-    ("JARVIS, para!", False, el.PREVIA_S),
-    ("JARVIS.", False, el.PREVIA_S),                          # bipe logo
+    ("Friday, pausa.", False, el.PREVIA_S),
+    ("Friday, próxima música.", False, el.PREVIA_S),
+    ("Friday, volume 30.", False, el.PREVIA_S),
+    ("Friday, para!", False, el.PREVIA_S),
+    ("Friday.", False, el.PREVIA_S),                          # bipe logo
     ("Pausa.", True, el.PREVIA_S),                            # depois do bipe
-    ("JARVIS, o que é Python?", False, el.PAUSA_PERGUNTA_S),
-    ("JARVIS, aumenta o volume.", False, el.PAUSA_FIM_S),     # "... para 80"
-    ("JARVIS, toca Coldplay.", False, el.PAUSA_FIM_S),        # "... no YouTube"
-    ("JARVIS, pesquisa pra mim o", False, el.PAUSA_FIM_S),
+    ("Friday, o que é Python?", False, el.PAUSA_PERGUNTA_S),
+    ("Friday, aumenta o volume.", False, el.PAUSA_FIM_S),     # "... para 80"
+    ("Friday, toca Coldplay.", False, el.PAUSA_FIM_S),        # "... no YouTube"
+    ("Friday, pesquisa pra mim o", False, el.PAUSA_FIM_S),
     ("Pausa.", False, el.PAUSA_FIM_S),                        # conversa/TV
 ])
 def test_pausa_para(texto, armado, pausa):
@@ -38,8 +38,8 @@ def test_pausa_para(texto, armado, pausa):
 
 
 def test_na_duvida_espera_a_pausa_inteira():
-    assert el.pausa_para(_res("JARVIS, pausa.", conf=0.5), False) == el.PAUSA_FIM_S
-    assert el.pausa_para(_res("JARVIS, pausa.", ok=False), False) == el.PAUSA_FIM_S
+    assert el.pausa_para(_res("Friday, pausa.", conf=0.5), False) == el.PAUSA_FIM_S
+    assert el.pausa_para(_res("Friday, pausa.", ok=False), False) == el.PAUSA_FIM_S
 
 
 # ── segmentador ──────────────────────────────────────────────────────────────
@@ -97,7 +97,7 @@ def _cenario(monkeypatch, mesma_pausa, gpu=True):
     monkeypatch.setattr(stt_precise, "rapido", lambda: gpu)
     monkeypatch.setattr(stt_precise, "_guardar_clipe", lambda *a: None)
     monkeypatch.setattr(stt_precise, "transcrever",
-                        lambda d, *a, **k: chamadas.append(len(d)) or _res("JARVIS, pausa."))
+                        lambda d, *a, **k: chamadas.append(len(d)) or _res("Friday, pausa."))
     monkeypatch.setattr(el.EscutaLocal, "_captura", lambda self: None)
 
     async def entregar(cmd):
@@ -134,7 +134,7 @@ def test_sem_gpu_nao_ha_previa(monkeypatch):
 
 
 def test_rota_de_previa(client, monkeypatch):
-    monkeypatch.setattr(stt_precise, "transcrever", lambda *a, **k: _res("JARVIS, pausa."))
+    monkeypatch.setattr(stt_precise, "transcrever", lambda *a, **k: _res("Friday, pausa."))
     arq = lambda: {"audio": ("c.wav", io.BytesIO(b"\0" * 2000), "audio/wav")}
     monkeypatch.setattr(stt_precise, "rapido", lambda: False)
     r = client.post("/voice/transcribe", files=arq(), data={"previa": "1"}).json()
@@ -210,8 +210,8 @@ async def test_queda_no_meio_nao_vai_para_o_cache(edge):
 
 
 async def test_jarvis_para_nao_espera_continuacao(monkeypatch):
-    """"para" tambem e preposicao: "JARVIS, para" esperava 2,5 s pelo resto."""
-    monkeypatch.setattr(stt_precise, "transcrever", lambda *a, **k: _res("JARVIS, para."))
+    """"para" tambem e preposicao: "Friday, para" esperava 2,5 s pelo resto."""
+    monkeypatch.setattr(stt_precise, "transcrever", lambda *a, **k: _res("Friday, para."))
     monkeypatch.setattr(el.EscutaLocal, "_captura", lambda self: None)
     feitos = []
 

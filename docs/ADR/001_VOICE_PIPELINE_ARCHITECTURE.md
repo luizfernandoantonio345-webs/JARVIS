@@ -2,13 +2,13 @@
 
 **Status**: Accepted  
 **Date**: May 25, 2026  
-**Participants**: JARVIS Team  
+**Participants**: Friday Team  
 
 ---
 
 ## Context
 
-JARVIS v6.0 requires robust voice interaction capabilities including:
+Friday v6.0 requires robust voice interaction capabilities including:
 - Real-time speech recognition (Whisper)
 - Natural language processing (Ollama LLM)
 - Speech synthesis (Edge-TTS)
@@ -19,7 +19,7 @@ The system must support:
 - PT-BR language with Antonio Neural voice (masculine)
 - Audio rate control (-12%) and pitch adjustment (-15Hz)
 - Multiple concurrent voice sessions
-- Wake word detection ("Jarvis")
+- Wake word detection ("Friday")
 - Headset/microphone support
 
 ---
@@ -243,5 +243,5 @@ voice_concurrent_sessions     # Parallel voice sessions
 
 ---
 
-**Approved by**: JARVIS Development Team  
+**Approved by**: Friday Development Team  
 **Last Updated**: May 25, 2026

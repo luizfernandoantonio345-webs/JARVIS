@@ -1,14 +1,14 @@
 """
 Habilidades aprendidas (camada C da docs/v6/ROADMAP.md, item 10).
 
-Atalhos de fala: "JARVIS, quando eu disser modo estudo, toca lo-fi no YouTube"
+Atalhos de fala: "Friday, quando eu disser modo estudo, toca lo-fi no YouTube"
 faz "modo estudo" virar "toca lo-fi no YouTube" antes de qualquer outra coisa.
 O alvo passa pelo caminho normal (comandos, confirmacoes, modelo): o atalho
 nao ganha poder nenhum que a frase original nao tinha.
 
 O caderno tambem sugere atalhos sozinho: uma frase que falhou seguida, na
 mesma sessao e em ate 2 min, por outra que deu certo num comando. Sugestao
-so vira atalho quando o Senhor aprova ("JARVIS, aprova o atalho").
+so vira atalho quando o Senhor aprova ("Friday, aprova o atalho").
 
 Mesmo banco e mesma flag do conhecimento (JARVIS_CONHECIMENTO).
 """
@@ -27,7 +27,7 @@ JANELA_SUGESTAO_S = 120
 _SEP = r"(?:(?:é|e) (?:pra|para)|quer dizer|significa|(?:voc[eê]\s+)?(?:fa[cç]a|faz))"
 # no texto original: o alvo guarda acentos e maiusculas (musica, sites...)
 _ENSINAR = re.compile(
-    r"^\s*(?:(?:ei|ok|oi|hey)\s+)?(?:jarvis\b[\s,]*)?quando eu (?:disser|falar|pedir|mandar)\s+(.+?)"
+    r"^\s*(?:(?:ei|ok|oi|hey)\s+)?(?:(?:friday|jarvis)\b[\s,]*)?quando eu (?:disser|falar|pedir|mandar)\s+(.+?)"
     rf"\s*(?:,\s*(?:{_SEP}\s+)?|\s+{_SEP}\s+)(.+)$", re.I)
 _ESQUECER = re.compile(r"^(?:esquece|esqueca|apaga|remove|tira) (?:o )?atalho (?:do |da |de )?(.+)$")
 _LISTAR = re.compile(r"^(?:quais|que) (?:sao )?(?:os )?(?:atalhos|habilidades)(?: (?:que )?(?:voce )?(?:aprendeu|tem|sabe))?$")

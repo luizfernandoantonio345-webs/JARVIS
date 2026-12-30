@@ -79,7 +79,7 @@ def _conn() -> sqlite3.Connection:
 def _norm(texto: str) -> str:
     t = unicodedata.normalize("NFKD", (texto or "").lower())
     t = "".join(ch for ch in t if not unicodedata.combining(ch))
-    t = re.sub(r"\b(ei|ok|oi|hey)?\s*jarvis\b", " ", t)
+    t = re.sub(r"\b(ei|ok|oi|hey)?\s*(?:friday|jarvis)\b", " ", t)
     t = re.sub(r"[^\w\s]", " ", t)
     return re.sub(r"\s+", " ", t).strip()
 
@@ -207,7 +207,7 @@ def retorno(texto: str, sessao: str = "") -> str | None:
             conhecimento.aprender(pergunta, resposta, "aprovado:" + (origem or "?"))
         except Exception as e:
             log.warning("[CADERNO] conhecimento nao gravado: %s", e)
-    return f"Obrigado, {titulo}. Vou guardar essa como uma boa resposta."
+    return f"Obrigada, {titulo}. Vou guardar essa como uma boa resposta."
 
 
 # ── leitura ──────────────────────────────────────────────────────────────────

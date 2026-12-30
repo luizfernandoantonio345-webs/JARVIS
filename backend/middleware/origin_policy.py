@@ -1,4 +1,4 @@
-"""Quem pode comandar o JARVIS pelo navegador.
+"""Quem pode comandar a Friday pelo navegador.
 
 Navegadores NAO aplicam CORS a WebSocket nem a POST "simples" (formulario,
 multipart, sem corpo). Sem esta checagem, qualquer site aberto no Chrome do

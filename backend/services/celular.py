@@ -2,7 +2,7 @@
 Celular fora do Tailscale (docs/v6/ROADMAP.md, item 6).
 
 O iPhone so alcanca o PC pela rede do Tailscale. Desligado, o app nao funciona
-e ninguem percebe: ficou 10 dias assim. A cada 6 h o JARVIS olha o
+e ninguem percebe: ficou 10 dias assim. A cada 6 h a Friday olha o
 `tailscale status`; celular fora ha mais de 2 dias recebe um aviso por
 notificacao (o Web Push vai pela Apple, nao depende do Tailscale), no maximo
 um por dia. Tambem aparece no painel de saude.
@@ -93,12 +93,12 @@ def verificar(agora: float | None = None, status: dict | None = None, enviar=Non
     if agora - float(estado.get("ultimo_aviso", 0)) < INTERVALO_AVISO_S:
         return None
     a = max(fora, key=lambda x: x["dias_fora"])
-    texto = (f"O {a['sistema']} está fora do Tailscale há {int(a['dias_fora'])} dias: o JARVIS não funciona "
+    texto = (f"O {a['sistema']} está fora do Tailscale há {int(a['dias_fora'])} dias: a Friday não funciona "
              "no celular assim. Abra o app Tailscale e ligue a conexão.")
     if enviar is None:
         from services import notificacoes
         enviar = notificacoes.enviar_em_segundo_plano
-    enviar("JARVIS — celular desconectado", texto)
+    enviar("Friday — celular desconectado", texto)
     ESTADO.parent.mkdir(parents=True, exist_ok=True)
     ESTADO.write_text(json.dumps({"ultimo_aviso": agora}))
     log.info("[CELULAR] aviso enviado: %s", texto)

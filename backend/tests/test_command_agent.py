@@ -24,7 +24,7 @@ def _e(msg, sessao="t"):
 
 @pytest.mark.parametrize("msg,busca,plat", [
     ("toca Coldplay", "coldplay", None),
-    ("JARVIS, toca Imagine Dragons no Spotify", "imagine dragons", "spotify"),
+    ("Friday, toca Imagine Dragons no Spotify", "imagine dragons", "spotify"),
     ("Alexa soltar musica Ruja o Leão", "ruja o leão", None),
     ("solta aí Ruja o Leão pra mim", "ruja o leão", None),
     ("coloca um som do Matuê", "matuê", None),
@@ -48,10 +48,10 @@ def test_playlist():
 
 
 @pytest.mark.parametrize("msg", [
-    "JARVIS, solta a música do Spotify",
+    "Friday, solta a música do Spotify",
     "Solta a música do Spotify.",        # real
-    "Já soltamos o Spotify.",            # real: "JARVIS, solta musica no Spotify"
-    "JARVIS solta mostro de Spotify.",   # real: "musica" ouvida como "mostro"
+    "Já soltamos o Spotify.",            # real: "Friday, solta musica no Spotify"
+    "Friday solta mostro de Spotify.",   # real: "musica" ouvida como "mostro"
     "toca o spotify",
 ])
 def test_sem_nome_pergunta_qual_musica_no_spotify(msg):
@@ -104,7 +104,7 @@ def test_pergunta_e_por_sessao():
     ("abre o terminal", {"intent": "abrir", "alvo": "terminal"}),
     ("abre o spotify", {"intent": "abrir", "alvo": "spotify"}),
     ("liga o terminal", {"intent": "abrir", "alvo": "terminal"}),
-    ("JARVIS, que horas são?", {"intent": "hora"}),
+    ("Friday, que horas são?", {"intent": "hora"}),
     ("que dia é hoje", {"intent": "data"}),
 ])
 def test_comandos(msg, esperado):
@@ -170,7 +170,7 @@ class TestExecutar:
         assert ca.executar({"intent": "abrir", "alvo": "youtube"}) == "Abrindo youtube, senhor."
 
     def test_try_command_pergunta_e_depois_toca(self):
-        assert ca.try_command("JARVIS, solta a música do Spotify", "z") == "Qual música no Spotify, senhor?"
+        assert ca.try_command("Friday, solta a música do Spotify", "z") == "Qual música no Spotify, senhor?"
         r = ca.try_command("Coldplay", "z")
         assert r == "Tocando Coldplay - Yellow, no YouTube."
 
@@ -185,7 +185,7 @@ def test_websocket_usa_o_mesmo_entendimento(client):
     """Antes o WS mandava 'que horas sao' ao agente antigo; agora responde na hora."""
     with client.websocket_connect("/ws/jarvis") as ws:
         ws.receive_json()  # idle
-        ws.send_text("JARVIS, que horas são?")
+        ws.send_text("Friday, que horas são?")
         for _ in range(6):
             m = ws.receive_json()
             if m.get("type") == "done":
@@ -255,9 +255,9 @@ def test_nome_falado_curto():
 
 
 @pytest.mark.parametrize("msg,busca,plat", [
-    ("JARVIS, abre o Spotify e toca Sprinter", "sprinter", "spotify"),
+    ("Friday, abre o Spotify e toca Sprinter", "sprinter", "spotify"),
     ("abre o spotify e coloca um rock", "rock", "spotify"),
-    ("JARVIS abre o YouTube e toca Coldplay", "coldplay", "youtube"),
+    ("Friday abre o YouTube e toca Coldplay", "coldplay", "youtube"),
     ("abre o Spotify e solta Ruja o Leão", "ruja o leão", "spotify"),
 ])
 def test_abrir_e_tocar(msg, busca, plat):
@@ -272,7 +272,7 @@ def test_abrir_spotify_e_tocar_musica_sem_nome_pergunta():
 # ── Rodada de testes com a voz real (28/11) ──────────────────────────────────
 
 @pytest.mark.parametrize("msg,alvo", [
-    ("JARVIS, Abram, GitHub.", "github"),          # Whisper: "Abram"
+    ("Friday, Abram, GitHub.", "github"),          # Whisper: "Abram"
     ("abra o Visual Studio", "visual studio"),
     ("abre a pasta de downloads", "pasta de downloads"),
     ("abre as configurações de wifi", "configuracoes de wifi"),
@@ -311,11 +311,11 @@ class TestAbrirQualquerCoisa:
 
 
 def test_volume_abreviado():
-    assert _e("JARVIS, Vol. 30.") == {"intent": "volume", "nivel": 30}
+    assert _e("Friday, Vol. 30.") == {"intent": "volume", "nivel": 30}
 
 
 def test_proxima_musica():
-    assert _e("JARVIS, próxima música") == {"intent": "midia", "acao": "proxima"}
+    assert _e("Friday, próxima música") == {"intent": "midia", "acao": "proxima"}
 
 
 def test_nome_da_musica_errado_e_corrigido(monkeypatch):
@@ -334,7 +334,7 @@ def test_nome_da_musica_errado_e_corrigido(monkeypatch):
 
 
 @pytest.mark.parametrize("msg,intent", [
-    ("JARVIS, vai chover amanhã?", {"intent": "clima", "cidade": None, "dia": 1}),
+    ("Friday, vai chover amanhã?", {"intent": "clima", "cidade": None, "dia": 1}),
     ("como está o tempo em Campinas", {"intent": "clima", "cidade": "campinas", "dia": 0}),
     ("quanto está o dólar hoje?", {"intent": "cotacao", "moedas": ["dolar"]}),
     ("cotação do euro e do bitcoin", {"intent": "cotacao", "moedas": ["euro", "bitcoin"]}),
@@ -381,7 +381,7 @@ class TestDesfazer:
         monkeypatch.setattr(ca, "_mpris", lambda m: self.mpris.append(m) or True)
 
     def test_entende(self):
-        assert _e("JARVIS, desfaz") == {"intent": "desfazer"}
+        assert _e("Friday, desfaz") == {"intent": "desfazer"}
         assert _e("volta como estava") == {"intent": "desfazer"}
 
     def test_desfaz_volume(self):

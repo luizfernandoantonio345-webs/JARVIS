@@ -124,8 +124,9 @@ async def _edge_ao_vivo(texto: str, vp: dict) -> StreamingResponse:
 async def _perfil_de_voz(perfil: str | None) -> dict:
     cfg = get_config()
     try:
+        from core.identidade import perfil_de_voz
         from voice_v2.voice_profiles import parametros_de_fala
-        return await parametros_de_fala(perfil or cfg.tts_profile)
+        return await parametros_de_fala(perfil or perfil_de_voz(cfg.tts_profile))
     except Exception:
         return {"voice": cfg.tts_voice, "rate": cfg.tts_rate, "pitch": cfg.tts_pitch}
 
@@ -171,14 +172,14 @@ async def tts(
     profile: str | None = Query(None, description="Perfil de voz: jarvis, ultron, operacional, neutro"),
     stream: bool = Query(False, description="Envia o audio conforme e gerado"),
 ):
-    """Voz JARVIS Iron Man - PT-BR, grave."""
+    """Voz Friday Iron Man - PT-BR, grave."""
     if not text or not text.strip():
         raise HTTPException(400, "text obrigatorio")
 
-    text = text.strip()[:500]
+    text = text.strip().replace("FRIDAY", "Friday")[:500]   # em maiusculas pode sair soletrado
 
     # O edge-tts e um servico online da Microsoft: travou varias vezes com
-    # 20-40 s de espera e 500 -> JARVIS mudo. Prazo curto e voz local (Piper)
+    # 20-40 s de espera e 500 -> Friday mudo. Prazo curto e voz local (Piper)
     # de reserva; depois de uma falha, 60 s direto no Piper.
     global _edge_falhou_em
     if time.time() - _edge_falhou_em < 60:

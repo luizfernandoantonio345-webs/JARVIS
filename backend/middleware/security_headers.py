@@ -1,5 +1,5 @@
 """
-Security headers middleware for JARVIS.
+Security headers middleware for Friday.
 Adds standard HTTP security headers to all responses.
 """
 from fastapi import FastAPI

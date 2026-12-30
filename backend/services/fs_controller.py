@@ -1,5 +1,5 @@
 """
-FSController — safe filesystem operations for JARVIS.
+FSController — safe filesystem operations for Friday.
 
 Security model:
   - All operations restricted to WORKSPACE_DIR

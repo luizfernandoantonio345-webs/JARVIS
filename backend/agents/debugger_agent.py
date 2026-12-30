@@ -18,7 +18,7 @@ class DebuggerAgent(BaseAgent):
     ROLE = "debugger"
 
     SYSTEM_PROMPT = """\
-You are the Debugger Agent — a precision bug-hunter inside the JARVIS multi-agent system.
+You are the Debugger Agent — a precision bug-hunter inside the Friday multi-agent system.
 
 ## Primary Responsibilities
 - Diagnose runtime errors, exceptions, and stack traces

@@ -1,4 +1,4 @@
-// Teste de integração: roda dentro de um VSCode de verdade, contra o JARVIS real.
+// Teste de integração: roda dentro de um VSCode de verdade, contra a Friday real.
 //   code --user-data-dir /tmp/x --extensionDevelopmentPath=vscode-extension \
 //        --extensionTestsPath=vscode-extension/test/vscode
 // Abre o painel, manda "que horas são" e confere o que a webview mostra.
@@ -55,7 +55,7 @@ async function run() {
   const tela = await ate(async () => {
     const d = await diag();
     return !d.ocupado && d.bolhas.length >= 2 ? d : null;
-  }, 90000, 'resposta do JARVIS na tela');
+  }, 90000, 'resposta da Friday na tela');
 
   const [u, j] = tela.bolhas.slice(-2);
   log(`usuário: ${u.texto}`);
@@ -63,7 +63,7 @@ async function run() {
   assert.match(u.classe, /usuario/);
   assert.strictEqual(u.texto, 'que horas são');
   assert.match(j.classe, /jarvis/);
-  assert.doesNotMatch(j.classe, /erro/, `JARVIS respondeu com erro: ${j.texto}`);
+  assert.doesNotMatch(j.classe, /erro/, `Friday respondeu com erro: ${j.texto}`);
   assert.match(j.texto, /\d{1,2}h\d{2}|\d{1,2}:\d{2}/, 'resposta sem horário');
 
   // nova conversa limpa a tela

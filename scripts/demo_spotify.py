@@ -3,7 +3,7 @@
 Rode num terminal NORMAL (Ctrl+Alt+T, fora do VS Code):
 
     cd ~/projetos/JARVIS
-    .venv/bin/python scripts/demo_spotify.py "JARVIS, abre o Spotify e toca Sprinter"
+    .venv/bin/python scripts/demo_spotify.py "Friday, abre o Spotify e toca Sprinter"
 
 Opcoes:
     --pausar 8     pausa depois de 8 s (padrao: continua tocando)
@@ -49,12 +49,12 @@ def ms(t0):
 
 # ── demo ──────────────────────────────────────────────────────────────────────
 ap = argparse.ArgumentParser()
-ap.add_argument("frase", nargs="?", default="JARVIS, abre o Spotify e toca Sprinter")
+ap.add_argument("frase", nargs="?", default="Friday, abre o Spotify e toca Sprinter")
 ap.add_argument("--pausar", type=float, default=0)
 ap.add_argument("--sem-tocar", action="store_true")
 args = ap.parse_args()
 
-print(f"\n{C}{B}  J.A.R.V.I.S.  ×  Spotify{N}")
+print(f"\n{C}{B}  F.R.I.D.A.Y.  ×  Spotify{N}")
 print(f"{D}  do comando de voz à música tocando — Web API + MPRIS (D-Bus){N}")
 print(f"{D}  {'─' * 58}{N}")
 
@@ -67,7 +67,7 @@ intencao = ca.entender(args.frase, "demo", usar_llm=True)
 if not intencao or intencao["intent"] not in ("tocar", "perguntar"):
     falha(f"não entendi como pedido de música: {intencao}")
 if intencao["intent"] == "perguntar":
-    item(f"Faltou o nome da música → JARVIS pergunta: “{intencao['texto']}”", A)
+    item(f"Faltou o nome da música → Friday pergunta: “{intencao['texto']}”", A)
     sys.exit(0)
 tipo = "playlist" if (intencao.get("tipo") == "playlist" or ca._eh_genero(intencao["busca"])) else "track"
 item(f"intenção : tocar música   {ms(t0)}")
@@ -116,7 +116,7 @@ else:
 nome = ca._nome_falado(escolhido["nome"])
 fala = (f"Tocando a playlist {nome}, no Spotify." if tipo == "playlist"
         else f"Tocando {nome}, de {escolhido['artista']}, no Spotify.")
-print(f"\n  {C}{B}JARVIS:{N} “{fala}”\n")
+print(f"\n  {C}{B}Friday:{N} “{fala}”\n")
 
 if args.pausar and not args.sem_tocar:
     time.sleep(args.pausar)

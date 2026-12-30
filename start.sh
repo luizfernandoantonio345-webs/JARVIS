@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# start.sh -- Sobe o JARVIS no Linux (equivalente ao start.bat do Windows).
+# start.sh -- Sobe a Friday no Linux (equivalente ao start.bat do Windows).
 # Usa o Ollama do HOST (nao o do docker-compose, que roda sem GPU).
 # Uso: ./start.sh        (Ctrl+C encerra o backend)
 set -euo pipefail
@@ -20,7 +20,7 @@ env_get() {
 
 echo
 echo " ============================================="
-echo "  J.A.R.V.I.S. -- Neural Core (Linux)"
+echo "  F.R.I.D.A.Y. -- Neural Core (Linux)"
 echo " ============================================="
 echo
 
@@ -82,7 +82,7 @@ ok "Modelo $MODEL disponivel"
 
 # ── [5] Porta livre ─────────────────────────────────────────
 if ss -ltn "sport = :$PORT" 2>/dev/null | grep -q LISTEN; then
-    die "A porta $PORT ja esta em uso (JARVIS ja rodando?)." \
+    die "A porta $PORT ja esta em uso (Friday ja rodando?)." \
         "Veja quem usa: ss -ltnp 'sport = :$PORT'" \
         "Encerre esse processo ou mude JARVIS_PORT no .env."
 fi
@@ -97,18 +97,18 @@ export PYTHONIOENCODING=utf-8
 export OLLAMA_KEEP_ALIVE=-1  # LLM sempre carregado (ver backend/ai/client.py)
 
 # ── [7] Backend ─────────────────────────────────────────────
-info "Iniciando backend JARVIS em $HOST:$PORT..."
+info "Iniciando backend Friday em $HOST:$PORT..."
 python -m uvicorn backend.main:app --host "$HOST" --port "$PORT" --log-level warning &
 UVICORN_PID=$!
 encerrar() {
-    echo; info "Encerrando JARVIS..."
+    echo; info "Encerrando Friday..."
     kill "$UVICORN_PID" 2>/dev/null || true
     wait "$UVICORN_PID" 2>/dev/null || true
-    # O modelo fica fixo na GPU enquanto o JARVIS roda (keep_alive -1); ao sair
+    # O modelo fica fixo na GPU enquanto a Friday roda (keep_alive -1); ao sair
     # descarrega, senao 4,6 GB de VRAM ficam presos ate um "ollama stop".
     curl -s --max-time 5 "$OLLAMA_URL/api/generate" \
         -d "{\"model\":\"$MODEL\",\"keep_alive\":0}" >/dev/null 2>&1 || true
-    ok "JARVIS encerrado (modelo descarregado da GPU)."
+    ok "Friday encerrado (modelo descarregado da GPU)."
     exit 0  # encerramento pedido (Ctrl+C / systemctl stop) nao e falha
 }
 trap encerrar INT TERM
@@ -129,7 +129,7 @@ curl -s --max-time 60 "$OLLAMA_URL/api/generate" \
 
 echo
 echo " ============================================="
-echo "  JARVIS ONLINE"
+echo "  FRIDAY ONLINE"
 echo
 echo "  Interface : http://localhost:$PORT"
 echo "  API Docs  : http://localhost:$PORT/docs"
