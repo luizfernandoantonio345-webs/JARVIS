@@ -302,7 +302,9 @@ def _ler_lembretes(ids: list[int]) -> list[tuple]:
 def _estado_lembretes(ids: list[int], de: int, para: int) -> None:
     from services import lembretes as lb
     with lb._conn() as c:
-        c.executemany("UPDATE lembretes SET feito=? WHERE id=? AND feito=?", [(para, i, de) for i in ids])
+        cur = c.executemany("UPDATE lembretes SET feito=? WHERE id=? AND feito=?", [(para, i, de) for i in ids])
+        if ids and not cur.rowcount:
+            raise RuntimeError("esses lembretes já mudaram")
 
 
 @ferramenta("ver_lembretes", "Lista os lembretes e compromissos marcados.",
@@ -374,7 +376,7 @@ def ver_tarefas() -> Resultado:
 # ── PC: musica, volume, aplicativos ──────────────────────────────────────────
 
 # O executor de comandos responde em portugues, sem um codigo de erro.
-_NAO_FEZ = re.compile(r"^(n[aã]o |nenhum|o spotify recusou|n[aã]o h[aá])", re.I)
+_NAO_FEZ = re.compile(r"^(n[aã]o |nenhum|o spotify recusou|o spotify n[aã]o respondeu|n[aã]o h[aá])", re.I)
 
 
 def _pc(intencao: dict) -> Resultado:
