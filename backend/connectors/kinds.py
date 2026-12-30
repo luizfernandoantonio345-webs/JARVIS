@@ -345,7 +345,7 @@ async def _fs_test(cfg: Cfg, sec: Sec) -> str:
 
 def _entry(root: Path, p: Path) -> dict:
     st = p.stat()
-    return {"nome": p.name, "caminho": str(p.relative_to(root)), "pasta": p.is_dir(),
+    return {"nome": p.name, "caminho": p.relative_to(root).as_posix(), "pasta": p.is_dir(),
             "tamanho": st.st_size if p.is_file() else None, "modificado": st.st_mtime}
 
 
@@ -386,7 +386,7 @@ async def _fs_read(cfg: Cfg, sec: Sec, args: dict) -> Any:
     raw = p.read_bytes()
     if b"\x00" in raw[:4096]:
         raise ConnectorError("arquivo binário")
-    return {"arquivo": str(p.relative_to(root)), "texto": raw.decode("utf-8", errors="replace")[:20000]}
+    return {"arquivo": p.relative_to(root).as_posix(), "texto": raw.decode("utf-8", errors="replace")[:20000]}
 
 
 # ── Context7 (documentacao de bibliotecas) ───────────────────────────────────

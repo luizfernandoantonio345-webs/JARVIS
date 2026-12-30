@@ -212,7 +212,7 @@ def entregar(resposta: Resposta) -> None:
 CEDIDOS = frozenset({"lembrete_em", "lembrete_as"})
 
 
-def tentar(texto: str) -> str | None:
+def tentar(texto: str, ui: bool = True) -> str | None:
     """
     Atalho para os pontos de entrada: intercepta, entrega a UI e devolve o
     texto da resposta (ou None para seguir o fluxo normal). Roda ANTES do
@@ -222,5 +222,6 @@ def tentar(texto: str) -> str | None:
     r = interceptar(texto)
     if r is None or r.comando in CEDIDOS:
         return None
-    entregar(r)
+    if ui:   # ui=False: sessao de prova, a tela de quem esta usando fica onde esta
+        entregar(r)
     return r.texto

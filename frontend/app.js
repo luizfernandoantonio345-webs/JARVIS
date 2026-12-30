@@ -727,6 +727,21 @@ const _WAKE_QQ=/\b(jarvis|jarves|jarvas|jervis|javis|djarvis|jarvi|jarbis|garvis
 let _whisperOk=false,_vozOcupada=false,_srSess=0,_capturaFimEm=0;
 const _STOP_RE=/\b(jarvis|jarves|javis|jervis)\b[\s,.!]*(para|pare|parar|chega|silencio|silêncio|cala|calado|stop|ok obrigado|obrigado|ja chega|já chega)\b|\b(para|chega|silencio|silêncio)[\s,.!]+(jarvis|jarves|javis)\b/i;
 const _segTratado=new Set(),_segTexto=new Map();
+async function _transcrever(wav,esperando,previa){
+  const fd=new FormData();fd.append('audio',wav,'comando.wav');
+  if(esperando)fd.append('esperando','1');   // depois do bipe: fala esperada
+  if(previa)fd.append('previa','1');         // a pessoa ainda pode continuar falando
+  const resp=await fetch(`${API_URL}/voice/transcribe`,{method:'POST',body:fd,headers:_bearerHeaders()});
+  return resp.ok?resp.json():null;
+}
+// O que foi gravado, em texto: a previa feita durante a pausa ou uma transcricao nova.
+async function _textoDaCaptura(r,esperando){
+  const previa=r.previa?await r.previa:null;
+  if(!previa)return _transcrever(r.wav,esperando);
+  // a escuta do PC estava parada enquanto a janela gravava
+  fetch(`${API_URL}/voice/retomar`,{method:'POST',headers:_bearerHeaders()}).catch(()=>{});
+  return previa;
+}
 // modo: 'wake' (Chrome ouviu JARVIS), 'armado' (frase depois de JARVIS) ou
 // 'ptt' (botao do microfone / barra de espaco: nao precisa dizer JARVIS).
 async function _comandoPorWhisper(armado,chave,modo){
@@ -739,22 +754,23 @@ async function _comandoPorWhisper(armado,chave,modo){
   const ehResposta=modo==='resposta';if(ehResposta)modo='ptt';
   if(modo==='ptt')ouvindo();
   try{
+    const aoPausar=async(wav,estendida)=>{
+      const j=await _transcrever(wav,armado||modo==='ptt'||estendida,true);
+      // so "JARVIS" ate agora: o comando ainda vem, a pausa inteira continua valendo
+      if(j&&!/[\p{L}\d]/u.test((j.text||'').replace(_WAKE_QQ,'')))delete j.encerrar_ms;
+      return j;
+    };
     const r=await window.JarvisMic.capturar(modo==='ptt'
-      ?{preRollMs:300,jaFalando:false,esperaFalaMs:6000}
+      ?{preRollMs:300,jaFalando:false,esperaFalaMs:6000,aoPausar}
       :{preRollMs:modo==='armado'?1200:2500,jaFalando:true,
         // so "JARVIS" ate agora (pelo que o Chrome ouviu): bipe e continua gravando
         soWake:modo==='wake'?()=>{const t=_segTexto.get(chave)||'';const x=_extrairComandoVoz(t);return x.wake&&!x.cmd;}:null,
-        aoSoWake:ouvindo});
+        aoSoWake:ouvindo,aoPausar});
     armado=armado||modo==='ptt';
     if(!r.wav){addEvent('voice','VOZ: nada captado');return;}
     if(h)h.textContent='[ ◉ ENTENDENDO... ]';
     let j=null;
-    try{
-      const fd=new FormData();fd.append('audio',r.wav,'comando.wav');
-      if(armado||r.estendida)fd.append('esperando','1');   // depois do bipe: fala esperada
-      const resp=await fetch(`${API_URL}/voice/transcribe`,{method:'POST',body:fd,headers:_bearerHeaders()});
-      if(resp.ok)j=await resp.json();
-    }catch(e){}
+    try{j=await _textoDaCaptura(r,armado||r.estendida);}catch(e){}
     if(!j){
       // Whisper fora do ar: usa o que o Chrome ouviu
       const t=_segTexto.get(chave)||'';const{cmd}=_extrairComandoVoz(t);
@@ -851,13 +867,12 @@ async function _escutaContinua(){
       // fala do proprio JARVIS no meio do trecho: descarta (ouviria a si mesmo)
       const vigia=setInterval(()=>{if(_jarvisFalando()||_vozOcupada)window.JarvisMic.cancelar();},150);
       let r;
-      try{r=await window.JarvisMic.capturar({preRollMs:400,jaFalando:false,esperaFalaMs:20000,aparar:true});}
+      try{r=await window.JarvisMic.capturar({preRollMs:400,jaFalando:false,esperaFalaMs:20000,aparar:true,aoPausar:wav=>_transcrever(wav,false,true)});}
       finally{clearInterval(vigia);}
       if(!r.wav||r.motivo==='substituida'||_vozOcupada||_jarvisFalando())continue;
       if(r.segundos>12)continue;               // TV/conversa longa, nao e comando
-      const fd=new FormData();fd.append('audio',r.wav,'escuta.wav');
       let j=null;
-      try{const resp=await fetch(`${API_URL}/voice/transcribe`,{method:'POST',body:fd,headers:_bearerHeaders()});if(resp.ok)j=await resp.json();}catch(e){await espera(2000);}
+      try{j=await _textoDaCaptura(r,false);}catch(e){await espera(2000);}
       if(!j||!j.accepted||(j.confidence||0)<_ESCUTA_CONF_MIN||_vozOcupada)continue;
       const m=j.text.match(_WAKE_QQ);
       if(!m||m.index>12)continue;              // sem "JARVIS" no comeco: ignora

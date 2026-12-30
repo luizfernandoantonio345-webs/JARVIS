@@ -88,7 +88,10 @@ for _layer, (_pad, _desc, _exemplo) in _SIMPLES.items():
     comando(f"globo_{_layer}", "globe", [_MOSTRA + _pad + r"(?: no globo)?"], [_exemplo])(_simples(_layer, _desc))
 
 
-@comando("globo_abrir", "globe", [r"(?:abr(?:e|ir)|mostr(?:a|ar)) o globo"], ["abrir o globo"])
+# "Abra Globo" (imperativo, sem artigo) caia no command_agent, que pesquisava
+# um aplicativo "globo" no navegador. "abra globo play" continua sendo o app.
+@comando("globo_abrir", "globe", [r"(?:abr(?:e|a|ir)|mostr(?:a|ar|e)) (?:o )?globo(?: terrestre)?"],
+         ["abrir o globo", "abra globo"])
 def _abrir(m: re.Match, frase: str) -> Resposta:
     return Resposta("Abrindo o globo.", {"type": "navigate", "page": "globe"})
 

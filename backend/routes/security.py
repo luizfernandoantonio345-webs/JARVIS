@@ -70,10 +70,7 @@ class DeviceBanRequest(BaseModel):
 
 def _get_guardian():
     """Guardian ativo, ou 503 explicando por que nao (antes: 500 generico)."""
-    try:
-        from security.guardian import get_guardian
-    except ImportError:
-        from backend.security.guardian import get_guardian
+    from security.guardian import get_guardian
     try:
         return get_guardian()
     except RuntimeError:
@@ -98,14 +95,8 @@ _DISABLED_STATUS = {
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
-@router.get("/status")
-async def security_status():
-    """Dashboard completo de segurança (alias de /guardian)."""
-    guardian = _guardian_ou_none()
-    if guardian is None:
-        # Sem JARVIS_SECRET_KEY (padrao local) o Guardian nao sobe.
-        return dict(_DISABLED_STATUS)
-    return guardian.security_status()
+# GET /security/status: atendido por routes/health.py (registrada antes).
+# O dashboard completo do Guardian fica em /security/guardian.
 
 
 @router.get("/guardian")

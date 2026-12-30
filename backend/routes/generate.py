@@ -25,12 +25,14 @@ _LANG_EXTS = {
 _LANG_MAP_EXT = {v: k for k, v in _LANG_EXTS.items()}
 
 
-def _call_llm(system: str, user: str, timeout: int = 90) -> str:
+def _call_llm(system: str, user: str, timeout: int = 180) -> str:
+    """Geracao de codigo/documento: a instrucao vai como veio e a resposta
+    pode ser longa (512 tokens cortava o codigo no meio)."""
     from ai.client import get_ai_client
     return get_ai_client().call([
         {"role": "system", "content": system},
         {"role": "user", "content": user},
-    ])
+    ], timeout=timeout, compactar=False, num_predict=2048)
 
 
 def _detect_lang(code: str, hint: str = "") -> str:

@@ -30,9 +30,7 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
-from difflib import unified_diff
 from pathlib import Path
 from typing import Any
 
@@ -360,7 +358,6 @@ def execute(input_str: str) -> str:
 # Test entry point
 # ──────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
-    import sys
     
     logging.basicConfig(
         level=logging.INFO,

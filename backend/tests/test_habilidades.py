@@ -66,9 +66,8 @@ def test_sugestao_ignora_sessoes_e_intervalos_diferentes(hab, monkeypatch):
 
 
 def test_rota_usa_o_atalho_e_anota_a_frase_original(client, hab, monkeypatch):
-    from routes import chat as chat_mod
-    monkeypatch.setattr(chat_mod, "_with_memory_context", lambda m: m)
-    monkeypatch.setattr(chat_mod, "_comando_v6", lambda m: None)
+    from services import chat_service as chat_mod
+    monkeypatch.setattr(chat_mod, "_comando_v6", lambda m, s="": None)
     monkeypatch.setattr(chat_mod, "_modo_dono", lambda m: None)
     vistos = []
     monkeypatch.setattr(chat_mod, "try_command", lambda m, s: vistos.append(m) or {"reply": "ok"})

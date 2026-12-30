@@ -119,10 +119,23 @@ def _r_meu_nome(t: str) -> dict | None:
     return None
 
 
+# Hora e data de AGORA. A frase tem que terminar na pergunta: "que horas e o
+# jogo?", "a que horas abre o banco", "que dia e o natal?" e "em que dia caiu o
+# muro de Berlim?" sao perguntas de conhecimento e vao ao modelo.
+_FIM_HORA = r"(?: (?:agora|ai|ja|hoje|senhor|jarvis|por favor))*$"
+_RE_HORA = re.compile(r"(?:^|\b(?:sabe|me diz|me fala|diz|fala|pode me dizer)\s)(?:que horas? (?:sao|e|eh)"
+                      r"|quantas horas (?:sao|tem)|horas sao|hora atual|tem horas|as horas)" + _FIM_HORA
+                      + r"|^(?:que horas|horas|hora)" + _FIM_HORA)
+_RE_DATA = re.compile(r"(?:^|\b(?:sabe|me diz|me fala|diz|fala|pode me dizer)\s)(?:que dia (?:e|eh|sera)(?: hoje)?"
+                      r"|qual (?:e |eh )?(?:a data|o dia)(?: de hoje| hoje)?|que data (?:e|eh)(?: hoje)?"
+                      r"|(?:a )?data de hoje|dia de hoje|hoje (?:e|eh) que dia|estamos em que dia)" + _FIM_HORA
+                      + r"|^(?:que dia|que data|data|dia)" + _FIM_HORA)
+
+
 def _r_hora(t: str) -> dict | None:
-    if re.search(r"\b(que horas|horas sao|hora atual|que hora|me diz as horas)\b", t):
+    if _RE_HORA.search(t):
         return {"intent": "hora"}
-    if re.search(r"\b(que dia|data de hoje|dia e hoje|que data|dia de hoje)\b", t):
+    if _RE_DATA.search(t):
         return {"intent": "data"}
     return None
 
@@ -461,16 +474,10 @@ def _nlu_llm(texto: str) -> dict | None:
         return None
     try:
         import httpx
-        from ai.client import LLM_KEEP_ALIVE, LLM_NUM_CTX, _think_flag
-        from config import get_config
-        cfg = get_config()
-        r = httpx.post(f"{cfg.ollama_url}/api/chat", json={
-            "model": os.getenv("JARVIS_MODEL") or cfg.model,
-            "messages": [{"role": "system", "content": _PROMPT_NLU}, {"role": "user", "content": texto}],
-            "format": "json", "stream": False, "keep_alive": LLM_KEEP_ALIVE,
-            "options": {"temperature": 0, "num_predict": 80, "num_ctx": LLM_NUM_CTX},
-            **_think_flag(os.getenv("JARVIS_MODEL") or cfg.model),
-        }, timeout=8)
+        from ai.client import ollama_url, payload
+        r = httpx.post(f"{ollama_url()}/api/chat", json=payload(
+            [{"role": "system", "content": _PROMPT_NLU}, {"role": "user", "content": texto}],
+            json_mode=True, temperature=0, num_predict=80), timeout=8)
         d = json.loads(r.json()["message"]["content"])
     except Exception as e:
         log.warning("[CMD] NLU do modelo falhou: %s", e)
@@ -675,23 +682,16 @@ def _corrigir_nome_musica(busca: str) -> str | None:
         return None
     try:
         import httpx
-        from ai.client import LLM_KEEP_ALIVE, LLM_NUM_CTX, _think_flag
-        from config import get_config
-        cfg = get_config()
-        r = httpx.post(f"{cfg.ollama_url}/api/chat", json={
-            "model": os.getenv("JARVIS_MODEL") or cfg.model, "format": "json", "stream": False,
-            "keep_alive": LLM_KEEP_ALIVE, "options": {"temperature": 0, "num_predict": 40, "num_ctx": LLM_NUM_CTX},
-            **_think_flag(os.getenv("JARVIS_MODEL") or cfg.model),
-            "messages": [
-                {"role": "system", "content": (
-                    "O texto veio de reconhecimento de voz em português e é o nome de uma música ou artista, "
-                    "possivelmente escrito errado (nomes em inglês viram palavras em português). "
-                    "Responda o nome real mais provável em JSON {\"nome\": \"...\"}. "
-                    "Exemplos: \"imagem de dragos\" -> Imagine Dragons; \"codeplay\" -> Coldplay; "
-                    "\"rujuleu\" -> Ruja o Leão; \"bohemian rapsódia\" -> Bohemian Rhapsody. "
-                    "Se já estiver certo, repita.")},
-                {"role": "user", "content": busca}],
-        }, timeout=8)
+        from ai.client import ollama_url, payload
+        r = httpx.post(f"{ollama_url()}/api/chat", json=payload([
+            {"role": "system", "content": (
+                "O texto veio de reconhecimento de voz em português e é o nome de uma música ou artista, "
+                "possivelmente escrito errado (nomes em inglês viram palavras em português). "
+                "Responda o nome real mais provável em JSON {\"nome\": \"...\"}. "
+                "Exemplos: \"imagem de dragos\" -> Imagine Dragons; \"codeplay\" -> Coldplay; "
+                "\"rujuleu\" -> Ruja o Leão; \"bohemian rapsódia\" -> Bohemian Rhapsody. "
+                "Se já estiver certo, repita.")},
+            {"role": "user", "content": busca}], json_mode=True, temperature=0, num_predict=40), timeout=8)
         return str(json.loads(r.json()["message"]["content"]).get("nome") or "").strip() or None
     except Exception as e:
         log.warning("[CMD] correcao do nome falhou: %s", e)

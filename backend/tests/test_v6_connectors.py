@@ -78,7 +78,7 @@ def test_cofre_cria_chave_protegida_e_cifra(conn):
     blob = v.seal({"token": TOKEN, "vazio": ""})
     assert TOKEN not in blob and v.open_(blob) == {"token": TOKEN}
     key = v.key_file()
-    assert key.exists() and stat.S_IMODE(os.stat(key).st_mode) == 0o600
+    assert key.exists() and (os.name == "nt" or stat.S_IMODE(os.stat(key).st_mode) == 0o600)
     assert v.key_source() == "arquivo"
 
 
@@ -224,7 +224,7 @@ def test_pasta_lista_busca_le_e_nao_sai_da_raiz(conn):
     s, k = conn["service"], conn["kinds"]
     root = conn["tmp"] / "docs"
     (root / "sub").mkdir(parents=True)
-    (root / "notas.txt").write_text("olá mundo")
+    (root / "notas.txt").write_text("olá mundo", encoding="utf-8")
     (root / "sub" / "plano-notas.md").write_text("# plano")
     (root / "bin.dat").write_bytes(b"\x00\x01")
     (conn["tmp"] / "fora.txt").write_text("segredo")

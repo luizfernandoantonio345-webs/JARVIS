@@ -9,6 +9,9 @@
  * e elas tocam em ordem — a primeira frase sai enquanto o resto ainda está
  * sendo gerado, em vez de esperar a resposta inteira.
  *
+ * A frase da vez toca enquanto o áudio ainda chega (MediaSource). Onde o
+ * navegador não suporta (iPhone), ou se a transmissão cair, toca o arquivo inteiro.
+ *
  * Autoplay: o Chrome só libera som depois de um clique/tecla. O primeiro gesto
  * destrava o áudio; se uma fala for barrada antes disso, ela fica guardada e
  * toca no gesto seguinte, e a página recebe o evento 'jarvis-tts' para avisar.
@@ -34,7 +37,7 @@ let tocando = false;        // há áudio saindo agora
 let nivel = 0;
 let _fimEm = 0;
 let _geracao = 0;           // muda a cada calar(): itens antigos se descartam
-let _fila = [];             // [{texto, blob: Promise<Blob|null>, ger, resolver}]
+let _fila = [];             // [{texto, som: Promise<Blob|Fluxo|null>, ger, resolver}]
 let _rodando = false;
 let _bloqueado = null;      // item barrado pelo autoplay, à espera de gesto
 
@@ -110,17 +113,72 @@ function _efeitoIA(fonte, destino) {
   saida.connect(destino);
 }
 
-function _sintetizar(texto) {
-  const url = `${ENDPOINT}?text=${encodeURIComponent(texto.slice(0, 500))}&lang=pt`;
+const MP3 = 'audio/mpeg';
+const AO_VIVO = typeof MediaSource !== 'undefined' && MediaSource.isTypeSupported(MP3);
+
+/** MP3 que ainda está chegando: guarda os pedaços e avisa quem estiver tocando. */
+class Fluxo {
+  constructor(resp) {
+    this.pedacos = [];
+    this.estado = 'chegando';   // 'completo' | 'caiu'
+    this.aoMudar = null;
+    this._ler(resp.body.getReader());
+  }
+  async _ler(leitor) {
+    try {
+      for (;;) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        this.pedacos.push(value);
+        if (this.aoMudar) this.aoMudar();
+      }
+      this.estado = 'completo';
+    } catch { this.estado = 'caiu'; }
+    if (this.aoMudar) this.aoMudar();
+  }
+}
+
+function _sintetizar(texto, aoVivo = AO_VIVO) {
+  const url = `${ENDPOINT}?text=${encodeURIComponent(texto.slice(0, 500))}&lang=pt${aoVivo ? '&stream=1' : ''}`;
   return fetch(url)
-    .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status))))
+    .then((r) => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const mp3 = (r.headers.get('content-type') || '').startsWith(MP3);
+      // do cache (tamanho conhecido) ou voz local (WAV): o arquivo inteiro
+      return aoVivo && mp3 && r.body && !r.headers.get('content-length') ? new Fluxo(r) : r.blob();
+    })
     .catch((err) => { _avisar('erro', String(err && err.message || err)); return null; });
 }
 
-/** Toca um blob; resolve 'ok' | 'bloqueado' | 'erro' | 'cancelado'. */
-function _tocarBlob(blob, ger) {
+/** Alimenta um MediaSource com os pedaços do fluxo, na ordem. */
+function _fonteAoVivo(fluxo) {
+  const ms = new MediaSource();
+  ms.addEventListener('sourceopen', () => {
+    const sb = ms.addSourceBuffer(MP3);
+    let i = 0;
+    const seguir = () => {
+      if (ms.readyState !== 'open' || sb.updating) return;
+      try {
+        if (i < fluxo.pedacos.length) sb.appendBuffer(fluxo.pedacos[i++]);
+        else if (fluxo.estado === 'completo') ms.endOfStream();
+        else if (fluxo.estado === 'caiu') ms.endOfStream('network');
+      } catch { try { ms.endOfStream('decode'); } catch { /* já fechou */ } }
+    };
+    sb.addEventListener('updateend', seguir);
+    fluxo.aoMudar = seguir;
+    seguir();
+  }, { once: true });
+  return ms;
+}
+
+/** Toca um Blob ou Fluxo; resolve 'ok' | 'bloqueado' | 'erro' | 'cancelado'. */
+function _tocarSom(som, ger) {
+  if (som instanceof Fluxo) {
+    if (som.estado === 'caiu') return Promise.resolve('erro');
+    som = som.estado === 'completo' ? new Blob(som.pedacos, { type: MP3 }) : _fonteAoVivo(som);
+  }
   return new Promise((resolve) => {
-    const src = URL.createObjectURL(blob);
+    const src = URL.createObjectURL(som);
     let feito = false;
     const fim = (r) => {
       if (feito) return;
@@ -151,12 +209,17 @@ async function _rodarFila() {
   try {
     while (_fila.length) {
       const item = _fila[0];
-      const blob = await item.blob;
+      const som = await item.som;
       if (item.ger !== _geracao) { _fila.shift(); item.resolver(false); continue; }
-      if (!blob) { _fila.shift(); item.resolver(false); continue; }
+      if (!som) { _fila.shift(); item.resolver(false); continue; }
       await _ligarAnalise();
       _avisar('tocando', item.texto.slice(0, 60));
-      const r = await _tocarBlob(blob, item.ger);
+      let r = await _tocarSom(som, item.ger);
+      if (r === 'erro' && som instanceof Fluxo) {
+        // Caiu no meio: pede a frase de novo, inteira (o servidor usa a voz local).
+        const inteiro = await _sintetizar(item.texto, false);
+        if (inteiro) r = await _tocarSom(inteiro, item.ger);
+      }
       _avisar('fim', r);
       tocando = false;
       _fimEm = Date.now();
@@ -181,7 +244,7 @@ export function enfileirar(texto) {
   _garantir();
   _avisar('pedido', texto.slice(0, 40));
   return new Promise((resolver) => {
-    _fila.push({ texto, blob: _sintetizar(texto), ger: _geracao, resolver });
+    _fila.push({ texto, som: _sintetizar(texto), ger: _geracao, resolver });
     if (_bloqueado === null) _rodarFila();
   });
 }

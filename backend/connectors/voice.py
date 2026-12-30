@@ -25,7 +25,7 @@ def _ler(kind: str, action: str, args: dict | None = None) -> tuple[list | None,
 
 
 @comando("conexoes_abrir", "connectors",
-         [r"(?:abr(?:e|ir)|mostr(?:a|ar)) (?:as |minhas )?conexoes"],
+         [r"(?:abr(?:e|a|ir)|mostr(?:a|ar)) (?:as |minhas )?conexoes"],
          ["abrir as conexões"])
 def _abrir(m: re.Match, frase: str) -> Resposta:
     n = len(service.list_all())

@@ -5,6 +5,11 @@ import time
 import httpx
 from fastapi import APIRouter
 
+
+def _modelo() -> str:
+    from ai.client import modelo_conversa
+    return modelo_conversa()
+
 router = APIRouter()
 log = logging.getLogger(__name__)
 
@@ -51,7 +56,7 @@ async def health_check():
         "uptime":   f"{h:02d}:{m:02d}:{s:02d}",
         "uptime_seconds": uptime_s,
         "models": {
-            "active":  os_env("JARVIS_MODEL", cfg.local_model),
+            "active":  _modelo(),
             "ollama":  "ok" if ollama_ok else "error",
             "list":    models,
         },
@@ -68,7 +73,7 @@ async def status():
     import os
     return {
         "jarvis":          "online",
-        "model":           os.getenv("JARVIS_MODEL", cfg.local_model),
+        "model":           _modelo(),
         "uptime_seconds":  wd.uptime(),
         "voice":           os.getenv("JARVIS_VOICE_ENABLED", "true") == "true",
         "ollama_url":      cfg.ollama_url,
@@ -135,7 +140,7 @@ async def system_info():
         "jarvis_version": "6.0",
         "python_version": sys.version.split()[0],
         "platform": platform.system() + " " + platform.release(),
-        "model": os.getenv("JARVIS_MODEL", cfg.local_model),
+        "model": _modelo(),
         "ollama_url": cfg.ollama_url,
         "uptime_seconds": uptime_s,
         "uptime_human": f"{int(uptime_s//3600):02d}:{int((uptime_s%3600)//60):02d}:{int(uptime_s%60):02d}",
@@ -300,8 +305,7 @@ async def ready():
 @router.get("/capabilities")
 async def get_capabilities():
     """Lista todas as capacidades do JARVIS v8.0 — endpoints, agentes, power modes."""
-    import os
-    model = os_env("JARVIS_MODEL", "qwen2:0.5b")
+    model = _modelo()
     return {
         "version": _JARVIS_VERSION,
         "model": model,

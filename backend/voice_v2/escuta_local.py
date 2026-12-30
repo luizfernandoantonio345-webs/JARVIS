@@ -8,8 +8,11 @@ do openWakeWord foi testado nos audios reais do dono e nao serve (notas
 Como funciona (barato: o Whisper so roda quando alguem fala):
   1. microfone continuo, 16 kHz, blocos de 30 ms;
   2. detector de fala por energia com piso de ruido adaptativo (percentil);
-  3. trecho de fala terminado (pausa de 0,7 s) -> Whisper na GPU (~0,2 s),
-     com os mesmos filtros de ruido/eco/confianca do stt_precise;
+  3. trecho de fala terminado (pausa de 1,1 s) -> Whisper na GPU (~0,2 s),
+     com os mesmos filtros de ruido/eco/confianca do stt_precise. Com 0,45 s
+     de pausa o Whisper ja adianta uma previa: se a pessoa nao voltar a falar,
+     ela e o resultado, e "JARVIS, pausa" ou uma pergunta completa nao esperam
+     a pausa inteira (ver pausa_para);
   4. comeca com "JARVIS"?  "JARVIS, toca X" -> comando X;
                             so "JARVIS" -> bipe e o proximo trecho e o comando.
   5. entrega: com a janela aberta, a janela executa e fala (mesmo caminho do
@@ -29,6 +32,7 @@ import subprocess
 import threading
 import time
 import wave
+from typing import NamedTuple
 
 import numpy as np
 
@@ -49,6 +53,11 @@ def _env_s(nome: str, padrao: float) -> float:
 # sem o resto). 1,1 s ainda responde rapido em comando curto.
 PAUSA_FIM_S = _env_s("JARVIS_PAUSA_FIM_S", 1.1)
 FALA_MIN_S = 0.3
+# Pausa em que o Whisper adianta a transcricao (so com ele na GPU).
+PREVIA_S = _env_s("JARVIS_PREVIA_S", 0.45)
+# Pergunta completa ("... Python?") encerra antes da pausa inteira.
+PAUSA_PERGUNTA_S = _env_s("JARVIS_PAUSA_PERGUNTA_S", 0.8)
+CONF_ANTECIPA = 0.6
 MAX_S = 20.0
 # Frase que termina em "e", "que", "para"... nao acabou: espera a continuacao.
 CONTINUA_S = _env_s("JARVIS_CONTINUA_S", 2.5)
@@ -84,6 +93,46 @@ def tem_chamado(texto: str) -> tuple[bool, str]:
     if not m:
         return False, ""
     return True, texto[m.end():].strip(" ,.!?")
+
+
+def _comando_fechado(cmd: str) -> bool:
+    """Ordem que nao tem continuacao ("pausa", "proxima musica", "volume 30").
+    "aumenta o volume" fica fora: pode vir "... para 80"."""
+    if _PARAR.fullmatch(cmd):
+        return True
+    from services import command_agent as ca
+    t = ca._norm(cmd).strip(" ,.!?")
+    vol = ca._r_volume(t) or {}
+    return bool(ca._r_midia(t)) or "nivel" in vol or "mudo" in vol
+
+
+def pausa_para(res: dict, armado: bool) -> float:
+    """Quanto silencio encerra a fala, pelo que a previa ja entendeu.
+    Na duvida, a pausa inteira: cortar a frase e pior que esperar."""
+    if not res.get("accepted") or (res.get("confidence") or 0) < CONF_ANTECIPA:
+        return PAUSA_FIM_S
+    texto = res.get("text") or ""
+    chamado, cmd = tem_chamado(texto)
+    if not chamado and not armado:
+        return PAUSA_FIM_S
+    if chamado and not cmd:                       # so "JARVIS": bipe logo
+        return min(PREVIA_S, PAUSA_FIM_S)
+    cmd = cmd or texto.strip(" ,.!?")
+    if _comando_fechado(cmd):                     # antes: "para" tambem e preposicao
+        return min(PREVIA_S, PAUSA_FIM_S)
+    if incompleta(texto):
+        return PAUSA_FIM_S
+    if texto.rstrip().endswith("?"):
+        return min(PAUSA_PERGUNTA_S, PAUSA_FIM_S)
+    return PAUSA_FIM_S
+
+
+class Trecho(NamedTuple):
+    """Uma fala pronta para transcrever."""
+    audio: np.ndarray
+    fim: float                       # hora em que o trecho foi entregue
+    silencio: float | None = None    # pausa no fim do audio (None = PAUSA_FIM_S)
+    pausa_id: int = -1               # pausa que encerrou a fala (acha a previa)
 
 
 def _wav(x: np.ndarray) -> bytes:
@@ -132,6 +181,19 @@ class Segmentador:
         self.seguidos = 0
         self.silencio = 0.0
         self.dur = 0.0
+        self.pausa_id = 0        # muda a cada pausa: previa de outra pausa nao vale
+        self.previa: tuple[int, np.ndarray] | None = None
+        self.encerrou = 0.0      # silencio no fim do ultimo trecho devolvido
+        self._antecipada = (-1, 0.0)
+
+    def antecipar(self, pausa_id: int, pausa_s: float) -> None:
+        """A previa da pausa `pausa_id` diz quanto silencio basta. Chamado de
+        outra thread: o id vai junto, e uma pausa que ja acabou e ignorada."""
+        self._antecipada = (pausa_id, pausa_s)
+
+    def _pausa_fim(self) -> float:
+        pid, s = self._antecipada
+        return min(s, PAUSA_FIM_S) if pid == self.pausa_id else PAUSA_FIM_S
 
     def bloco(self, x: np.ndarray) -> np.ndarray | None:
         """Recebe 30 ms; devolve um trecho de fala completo quando termina."""
@@ -158,10 +220,18 @@ class Segmentador:
 
         self.buf.append(x)
         self.dur += dt
-        self.silencio = 0.0 if acima else self.silencio + dt
-        if self.silencio >= PAUSA_FIM_S or self.dur >= MAX_S:
+        if acima:
+            if self.silencio:
+                self.pausa_id += 1
+            self.silencio = 0.0
+        else:
+            antes, self.silencio = self.silencio, self.silencio + dt
+            if antes < PREVIA_S <= self.silencio and self.dur - self.silencio >= FALA_MIN_S:
+                self.previa = (self.pausa_id, np.concatenate(self.buf))
+        if self.silencio >= self._pausa_fim() or self.dur >= MAX_S:
             trecho = np.concatenate(self.buf)
             self.falando, self.buf, self.seguidos = False, [], 0
+            self.encerrou = self.silencio
             return trecho if self.dur - self.silencio >= FALA_MIN_S else None
         return None
 
@@ -174,8 +244,9 @@ class EscutaLocal:
         self.ativo = False
         self.armado_ate = 0.0
         self.pausado_ate = 0.0   # a janela esta gravando (Super+J): nao duplica
-        # (trecho, hora em que terminou) para saber se caiu sobre a voz do JARVIS
-        self.fila: "asyncio.Queue[tuple[np.ndarray, float]]" = asyncio.Queue()
+        # Trecho: a hora em que terminou diz se caiu sobre a voz do JARVIS
+        self.fila: "asyncio.Queue[Trecho]" = asyncio.Queue()
+        self._previa: tuple[int, asyncio.Task] | None = None
         self.ultimo_texto = ""
         self.voz_desde = 0.0     # intervalo em que o proprio JARVIS esta falando
         self.voz_ate = 0.0
@@ -204,13 +275,49 @@ class EscutaLocal:
 
         def cb(indata, frames, t, status):
             trecho = seg.bloco(indata[:, 0].copy())
+            if seg.previa is not None:
+                previa, seg.previa = seg.previa, None
+                if trecho is None:
+                    self.loop.call_soon_threadsafe(self.adiantar, seg, *previa)
             if trecho is not None:
-                self.loop.call_soon_threadsafe(self.fila.put_nowait, (trecho, time.time()))
+                self.loop.call_soon_threadsafe(
+                    self.fila.put_nowait, Trecho(trecho, time.time(), seg.encerrou, seg.pausa_id))
+                seg.pausa_id += 1
 
         with sd.InputStream(samplerate=SR, channels=1, dtype="float32", blocksize=BLOCO, callback=cb):
             log.info("[ESCUTA] microfone aberto: diga \"JARVIS\" (100% local)")
             while self.ativo:
                 time.sleep(0.2)
+
+    def adiantar(self, seg: Segmentador, pausa_id: int, audio: np.ndarray) -> None:
+        """Transcreve durante a pausa. Uma por vez, e so com o Whisper na GPU."""
+        from voice_v2 import stt_precise
+        if (self._previa and not self._previa[1].done()) or time.time() < self.pausado_ate:
+            return
+        if not stt_precise.rapido():
+            return
+        armado = time.time() < self.armado_ate
+
+        async def _rodar():
+            res = await asyncio.to_thread(stt_precise.transcrever, _wav(audio), True, armado, False)
+            seg.antecipar(pausa_id, pausa_para(res, armado))
+            return res, armado
+        self._previa = (pausa_id, self.loop.create_task(_rodar()))
+
+    async def _transcrever(self, t: Trecho, armado: bool) -> dict:
+        """A previa, se foi feita nesta mesma pausa; senao transcreve agora."""
+        from voice_v2 import stt_precise
+        if self._previa and self._previa[0] == t.pausa_id:
+            _, tarefa = self._previa
+            self._previa = None
+            try:
+                res, com_armado = await tarefa
+                if com_armado == armado:
+                    await asyncio.to_thread(stt_precise._guardar_clipe, _wav(t.audio), res)
+                    return res
+            except Exception as e:
+                log.debug("[ESCUTA] previa falhou, transcrevendo de novo: %s", e)
+        return await asyncio.to_thread(stt_precise.transcrever, _wav(t.audio), True, armado)
 
     async def _executar(self, cmd: str) -> None:
         log.info("[ESCUTA] comando: %s", cmd)
@@ -220,28 +327,29 @@ class EscutaLocal:
             log.warning("[ESCUTA] falha ao executar %r: %s", cmd, e)
 
     async def rodar(self):
-        from voice_v2.stt_precise import transcrever
         self.ativo = True
         threading.Thread(target=self._captura, name="escuta-local", daemon=True).start()
         pendente, pendente_ate = "", 0.0
         while self.ativo:
             if pendente:
                 try:
-                    trecho, fim = await asyncio.wait_for(self.fila.get(), max(0.05, pendente_ate - time.time()))
+                    t = Trecho(*await asyncio.wait_for(self.fila.get(), max(0.05, pendente_ate - time.time())))
                 except asyncio.TimeoutError:
                     # nao veio continuacao: executa o que foi dito
                     cmd, pendente = pendente, ""
                     await self._executar(cmd)
                     continue
             else:
-                trecho, fim = await self.fila.get()
+                t = Trecho(*await self.fila.get())
+            trecho, fim = t.audio, t.fim
             if time.time() < self.pausado_ate:
                 continue
-            # o trecho termina com PAUSA_FIM_S de silencio: a fala acabou antes
+            # o trecho termina com a pausa que o encerrou: a fala acabou antes
+            silencio = PAUSA_FIM_S if t.silencio is None else t.silencio
             inicio = fim - len(trecho) / SR
-            sobre_voz = self.sobre_a_voz(inicio, max(inicio, fim - PAUSA_FIM_S))
+            sobre_voz = self.sobre_a_voz(inicio, max(inicio, fim - silencio))
             armado = time.time() < self.armado_ate
-            res = await asyncio.to_thread(transcrever, _wav(trecho), True, armado)
+            res = await self._transcrever(t, armado)
             if not res.get("accepted"):
                 log.info("[ESCUTA] fala de %.1fs ignorada (%s)", len(trecho) / SR, res.get("reason"))
                 continue
@@ -280,7 +388,7 @@ class EscutaLocal:
                 continue
             self.armado_ate = 0.0
             cmd = cmd or texto.strip(" ,.!?")
-            if incompleta(texto):
+            if incompleta(texto) and not _comando_fechado(cmd):
                 log.info("[ESCUTA] frase parou no meio, aguardando a continuacao")
                 pendente, pendente_ate = cmd, time.time() + CONTINUA_S
                 continue

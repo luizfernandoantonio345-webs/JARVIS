@@ -56,7 +56,7 @@ def test_chave_publica_e_ponto_ec_valido(push):
     assert push.chave_publica() == push.chave_publica()  # estavel (nao gera de novo)
     pem = next(p for p in os.listdir(os.environ["JARVIS_PUSH_DIR"]) if p.endswith(".pem"))
     modo = os.stat(os.path.join(os.environ["JARVIS_PUSH_DIR"], pem)).st_mode & 0o777
-    assert modo == 0o600                                 # chave privada so do dono
+    assert os.name == "nt" or modo == 0o600                                 # chave privada so do dono
 
 
 def test_inscricao_rejeita_lixo(push):

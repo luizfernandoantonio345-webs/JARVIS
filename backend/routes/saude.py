@@ -5,7 +5,6 @@ chamadas a cada 30 s pela interface.
 """
 from __future__ import annotations
 
-import os
 import subprocess
 import time
 from pathlib import Path
@@ -19,7 +18,8 @@ def _ollama() -> list[dict]:
     import httpx
     from config import get_config
     cfg = get_config()
-    modelo = os.getenv("JARVIS_MODEL") or cfg.model
+    from ai.client import modelo_conversa
+    modelo = modelo_conversa()
     try:
         ps = httpx.get(f"{cfg.ollama_url}/api/ps", timeout=2).json().get("models", [])
     except Exception:
@@ -115,7 +115,10 @@ def _isolamento() -> dict:
 def saude():
     itens = [{"nome": "Backend", "ok": True, "detalhe": "online"}]
     from services.celular import item_de_saude as _celular
-    for f in (_ollama, _gpu, _ouvido, _escuta, _voz, _spotify, _backup, _avisos, _celular, _isolamento):
+    from services.prova_noturna import item_de_saude as _prova
+    from services.semana import item_de_saude as _semana
+    for f in (_ollama, _gpu, _ouvido, _escuta, _voz, _spotify, _backup, _avisos, _celular, _prova, _semana,
+              _isolamento):
         try:
             r = f()
             itens += r if isinstance(r, list) else [r]

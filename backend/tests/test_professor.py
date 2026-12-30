@@ -100,19 +100,11 @@ def test_professor_so_com_claude_e_sem_passar_por_cima_do_senhor(con, monkeypatc
 
 
 def test_rota_aciona_o_professor(client, con, monkeypatch):
-    from routes import chat as chat_mod
-    for nome, valor in (("_with_memory_context", lambda m: m), ("_comando_v6", lambda m: None),
+    from services import chat_service as chat_mod
+    for nome, valor in (("_comando_v6", lambda m, s="": None),
                         ("try_command", lambda m, s: None), ("_try_instant_agent", lambda m: None),
                         ("_modo_dono", lambda m: None)):
         monkeypatch.setattr(chat_mod, nome, valor)
-
-    class Cls:
-        def classify(self, m):
-            return "complex"
-
-        def get_simple_response(self, m, s):
-            return None
-    monkeypatch.setattr(chat_mod, "get_intent_classifier", lambda: Cls())
 
     def falso(msg, sid):
         ls._origem("claude:claude-opus-5-5")

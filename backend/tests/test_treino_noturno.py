@@ -86,7 +86,8 @@ def test_portao(base, novo, ok):
 
 def test_casos_da_prova_sao_so_de_modelo():
     casos = evaluator.casos()
-    assert casos and all(c["cat"] in evaluator.CATEGORIAS and "caminho" not in c for c in casos)
+    assert casos and all(c["cat"] in evaluator.CATEGORIAS and "caminho" not in c and "max_ms" not in c for c in casos)
+    assert evaluator.nota_na_prova(lambda p: "a media divide pela quantidade", casos)["total"] == len(casos)
 
 
 def test_nota_na_prova_usa_o_corretor():

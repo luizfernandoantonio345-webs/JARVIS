@@ -460,14 +460,9 @@ def _abrir_no_navegador(s: str) -> None:
 # ── VRAM: um 7B por vez nos 6 GB ──────────────────────────────────────────────
 
 def _modelo_conversa() -> str:
-    """O mesmo que o stt_precise usa para carregar o LLM no boot."""
-    if os.getenv("JARVIS_MODEL"):
-        return os.environ["JARVIS_MODEL"]
-    try:
-        from config import get_config
-        return get_config().model
-    except Exception:
-        return "qwen2.5:7b"
+    """O modelo de conversa (fonte unica: ai.client.modelo_conversa)."""
+    from ai.client import modelo_conversa
+    return modelo_conversa()
 
 
 def _trocar_para_codigo() -> None:
@@ -493,10 +488,8 @@ def _voltar_para_conversa() -> None:
             if not any(m.get("name", "").startswith(MODELO) for m in ps):
                 break
             time.sleep(0.5)
-        # mesmo num_ctx do chat: outro valor faria o Ollama recarregar de novo
-        from ai.client import LLM_NUM_CTX
-        httpx.post(f"{_ollama()}/api/generate", timeout=120, json={
-            "model": _modelo_conversa(), "keep_alive": -1, "options": {"num_ctx": LLM_NUM_CTX}})
+        from ai.client import carregar_modelo_sync
+        carregar_modelo_sync()
     try:
         if os.getenv("JARVIS_NO_DESKTOP") == "1":
             carregar()

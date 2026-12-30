@@ -8,7 +8,6 @@ de melhorias (itens com ✅ no ROADMAP sao os feitos).
 """
 from __future__ import annotations
 
-import os
 import re
 from pathlib import Path
 
@@ -42,8 +41,9 @@ def rota() -> tuple[list[str], list[str]]:
 def texto() -> str:
     from config import get_config
     cfg = get_config()
-    modelo = os.getenv("JARVIS_MODEL") or cfg.model
-    linhas = [f"• Modelo de conversa: {modelo}, rodando no PC do Senhor pelo Ollama (sem internet)."]
+    from ai.client import modelo_conversa
+    modelo = modelo_conversa()
+    linhas = [f"• Modelo de conversa: {modelo}, rodando no PC do Senhor pelo Ollama (local; a internet vem pela pesquisa do sistema)."]
     if cfg.anthropic_api_key:
         linhas.append(f"• Apoio externo ligado: Claude ({cfg.claude_model}) para perguntas difíceis.")
     faz = ["lembretes e rotina com aviso no iPhone", "hora, data e contas", "abrir aplicativos e sites",

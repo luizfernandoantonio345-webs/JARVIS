@@ -93,13 +93,12 @@ def test_errado_em_resposta_do_conhecimento_desativa(con):
 # ── rota ─────────────────────────────────────────────────────────────────────
 
 def test_rota_responde_do_conhecimento(client, con, monkeypatch):
-    from routes import chat as chat_mod
-    monkeypatch.setattr(chat_mod, "_with_memory_context", lambda m: m)
-    monkeypatch.setattr(chat_mod, "_comando_v6", lambda m: None)
+    from services import chat_service as chat_mod
+    monkeypatch.setattr(chat_mod, "_comando_v6", lambda m, s="": None)
     monkeypatch.setattr(chat_mod, "try_command", lambda m, s: None)
     monkeypatch.setattr(chat_mod, "_try_instant_agent", lambda m: None)
     monkeypatch.setattr(chat_mod, "_modo_dono", lambda m: None)
-    monkeypatch.setattr(chat_mod, "get_intent_classifier", lambda: (_ for _ in ()).throw(AssertionError("modelo")))
+    monkeypatch.setattr(chat_mod, "process_message_stream", lambda m, s: (_ for _ in ()).throw(AssertionError("modelo")))
     con.aprender("o que é JWT", "JSON Web Token.", "usuario")
     r = client.post("/chat/stream", json={"message": "o que é JWT?", "session_id": "s"})
     ev = [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
@@ -112,6 +111,8 @@ def test_rota_responde_do_conhecimento(client, con, monkeypatch):
 def test_dica_vai_para_o_modelo_local():
     from ai.client import JarvisAIClient as C
     dica = "CONHECIMENTO CONFIRMADO PELO SENHOR (use se servir para a pergunta):\nP: " + "x" * 500
-    msgs = C._compress_for_local([{"role": "system", "content": "y" * 900}, {"role": "system", "content": dica},
+    from core.jarvis_persona import _IDENTITY_TAG
+    msgs = C._compress_for_local([{"role": "system", "content": _IDENTITY_TAG + "y" * 900},
+                                  {"role": "system", "content": dica},
                                   {"role": "user", "content": "oi"}])
     assert any(m["content"] == dica for m in msgs)

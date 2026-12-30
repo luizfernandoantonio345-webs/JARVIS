@@ -1,7 +1,6 @@
 """Rotas de voz — STT + TTS via voice_v2."""
 import logging
 import os
-import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
@@ -54,6 +53,10 @@ async def voice_command(
     return result
 
 
+def _do_pc(request: Request) -> bool:
+    return (request.client.host if request.client else "") in ("127.0.0.1", "::1", "testclient")
+
+
 def _retomar_escuta_local() -> None:
     """A janela terminou de gravar (Super+J): a escuta local volta em 1,5 s."""
     try:
@@ -67,11 +70,15 @@ def _retomar_escuta_local() -> None:
 
 @router.post("/transcribe")
 async def voice_transcribe(request: Request, audio: UploadFile = File(..., description="WAV 16 kHz mono (ou webm/ogg)"),
-                           esperando: str = Form("0", description="1 = fala esperada (bipe/botao)")):
+                           esperando: str = Form("0", description="1 = fala esperada (bipe/botao)"),
+                           previa: str = Form("0", description="1 = a pessoa ainda pode continuar falando")):
     """So transcreve (Whisper local + reducao de ruido + filtro de confianca).
 
     Usado pela interface depois do "JARVIS": o texto volta para o navegador,
     que envia ao /chat/stream como se tivesse sido digitado.
+
+    previa=1: chamado durante a pausa. Com `encerrar_ms`, a tela pode encerrar
+    a gravacao com essa pausa em vez da pausa inteira.
     """
     import asyncio
     dados = await audio.read()
@@ -79,20 +86,34 @@ async def voice_transcribe(request: Request, audio: UploadFile = File(..., descr
         raise HTTPException(400, "Audio vazio")
     if len(dados) > 4_000_000:  # ~2 min de WAV 16 kHz: comando de voz nao chega perto
         raise HTTPException(413, "Audio grande demais")
+    from voice_v2.stt_precise import rapido, transcrever
+    if previa == "1" and not rapido():
+        return {"accepted": False, "text": "", "reason": "previa_indisponivel"}
     try:
-        from voice_v2.stt_precise import transcrever
-    except ImportError:
-        from backend.voice_v2.stt_precise import transcrever
-    try:
-        return await asyncio.to_thread(transcrever, dados, True, esperando == "1")
+        res = await asyncio.to_thread(transcrever, dados, True, esperando == "1")
+        if previa == "1":
+            from voice_v2.escuta_local import PAUSA_FIM_S, pausa_para
+            pausa = pausa_para(res, esperando == "1")
+            if pausa < PAUSA_FIM_S:
+                res["encerrar_ms"] = int(pausa * 1000)
+        return res
     except Exception as e:
         log.error("[VOICE] transcricao falhou: %s", e)
         raise HTTPException(500, f"Falha na transcricao: {e}")
     finally:
         # So a janela do PC pausa a escuta do PC: a escuta continua do iPhone
         # manda trechos o tempo todo e deixaria o PC surdo.
-        if (request.client.host if request.client else "") in ("127.0.0.1", "::1", "testclient"):
+        # Na previa a janela ainda grava: quem retoma e o /voice/retomar.
+        if previa != "1" and _do_pc(request):
             _retomar_escuta_local()
+
+
+@router.post("/retomar")
+async def voice_retomar(request: Request):
+    """A janela aproveitou a previa e parou de gravar: a escuta do PC volta."""
+    if _do_pc(request):
+        _retomar_escuta_local()
+    return {"ok": True}
 
 
 @router.get("/tts")

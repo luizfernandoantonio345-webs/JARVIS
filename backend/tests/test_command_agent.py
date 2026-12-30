@@ -156,7 +156,9 @@ class TestExecutar:
         r = ca.executar({"intent": "tocar", "busca": "espreita", "plataforma": "spotify"})
         assert buscas == ["espreita"] and "API do Spotify" in r
 
-    def test_volume(self):
+    def test_volume(self, monkeypatch):
+        # o CI nao tem PipeWire: sem isso o teste so passava no PC do dono
+        monkeypatch.setattr(ca.shutil, "which", lambda nome, *a, **k: "/usr/bin/wpctl" if nome == "wpctl" else None)
         assert ca.executar({"intent": "volume", "nivel": 30}) == "Volume em 30%."
         assert ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "30%"] in self.runs
 
@@ -187,7 +189,7 @@ def test_websocket_usa_o_mesmo_entendimento(client):
         for _ in range(6):
             m = ws.receive_json()
             if m.get("type") == "done":
-                assert m["action"] == "command" and m["full_response"].startswith("São ")
+                assert m["action"] == "turbo" and m["full_response"].startswith("São ")
                 return
     raise AssertionError("sem resposta de comando pelo WS")
 

@@ -199,11 +199,59 @@ def _one_turn(messages: list[dict]) -> dict[str, Any]:
             os.getenv("JARVIS_OPENAI_MODEL", "gpt-4o"),
             os.getenv("JARVIS_OPENAI_API_KEY") or os.getenv("OPENAI_API_KEY"),
         )
-    base = os.getenv("JARVIS_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/") + "/v1"
-    return _openai_compatible_turn(
-        messages, schemas_for("openai"), base,
-        os.getenv("JARVIS_MODEL", "llama3.1:8b"), None,
-    )
+    return _ollama_turn(messages, schemas_for("openai"))
+
+
+def _para_ollama(m: dict) -> dict:
+    """Mensagem no formato OpenAI -> /api/chat nativo (argumentos como objeto)."""
+    if m.get("role") == "assistant" and m.get("tool_calls"):
+        chamadas = []
+        for tc in m["tool_calls"]:
+            fn = dict(tc.get("function", {}))
+            if isinstance(fn.get("arguments"), str):
+                try:
+                    fn["arguments"] = json.loads(fn["arguments"] or "{}")
+                except json.JSONDecodeError:
+                    fn["arguments"] = {}
+            chamadas.append({"function": fn})
+        return {"role": "assistant", "content": m.get("content") or "", "tool_calls": chamadas}
+    if m.get("role") == "tool":
+        return {"role": "tool", "content": str(m.get("content", ""))}
+    return m
+
+
+def _ollama_turn(messages: list[dict], tools: list[dict]) -> dict[str, Any]:
+    """Turno no Ollama pelo /api/chat nativo, com o pedido montado pelo
+    ai.client: mesmo num_ctx e keep_alive do chat. O endpoint /v1 ignorava os
+    dois, recarregava o modelo e o deixava sair da GPU depois de 5 min."""
+    from ai.client import ollama_url, payload
+    corpo = payload([{"role": "system", "content": SYSTEM_PROMPT}] + [_para_ollama(m) for m in messages],
+                    num_predict=1024)
+    corpo["tools"] = tools
+    with httpx.Client(timeout=REQUEST_TIMEOUT) as c:
+        resp = c.post(f"{ollama_url()}/api/chat", json=corpo)
+    resp.raise_for_status()
+    msg = resp.json().get("message", {})
+    calls, ids, brutas = [], [], []
+    for n, tc in enumerate(msg.get("tool_calls") or []):
+        fn = tc.get("function", {})
+        args = fn.get("arguments") or {}
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except json.JSONDecodeError:
+                args = {}
+        call_id = f"call_{n}"
+        calls.append(ToolCall(name=fn.get("name", ""), arguments=args))
+        ids.append(call_id)
+        brutas.append({"id": call_id, "type": "function",
+                       "function": {"name": fn.get("name", ""), "arguments": json.dumps(args)}})
+    from ai.client import strip_think
+    texto = strip_think(msg.get("content") or "")
+    raw = {"role": "assistant", "content": texto}
+    if brutas:
+        raw["tool_calls"] = brutas
+    return {"text": texto, "calls": calls, "ids": ids, "raw": raw}
 
 
 # ── Execução de ferramenta ────────────────────────────────────────────────────

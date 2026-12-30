@@ -49,7 +49,9 @@ def test_pedido_explicito_de_pesquisa_continua():
 ])
 def test_ficha_so_quando_a_pergunta_e_sobre_ele(pergunta, vai):
     from ai.client import JarvisAIClient as C
-    msgs = C._compress_for_local([{"role": "system", "content": "x" * 900}, {"role": "user", "content": pergunta}])
+    from core.jarvis_persona import _IDENTITY_TAG
+    msgs = C._compress_for_local([{"role": "system", "content": _IDENTITY_TAG + "x" * 900},
+                                  {"role": "user", "content": pergunta}])
     assert ("FICHA REAL" in msgs[0]["content"]) is vai
     assert "Não tenho esse registro" in msgs[0]["content"]
 

@@ -43,7 +43,7 @@ import asyncio
 
 import structlog
 
-from backend.services.memory_service import (
+from services.memory_service import (
     save_memory,
     get_relevant_memory,
     set_preference,

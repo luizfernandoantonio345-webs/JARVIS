@@ -11,6 +11,10 @@
  * que a deteccao tenha atrasado. O fim e decidido por silencio: o nivel de
  * ruido de fundo e medido continuamente e "fala" e o que passa dele.
  *
+ * Previa: com 0,5 s de pausa o trecho ja vai ao Whisper. Se a pessoa nao voltar
+ * a falar, esse e o resultado (r.previa), e um comando completo encerra a
+ * gravacao antes da pausa inteira.
+ *
  * Saida: WAV PCM 16 kHz mono (o que o Whisper usa; nada de recompressao).
  */
 (function () {
@@ -19,6 +23,9 @@
   const RING_S = 6;
   // 1 s: com 0,8 s uma pausa no meio da frase cortava o comando ("como os...").
   const SILENCIO_FIM_MS = 1400;  // pausa que encerra o comando (1 s cortava na respiracao)
+  const PREVIA_MS = 500;         // pausa em que o Whisper adianta a transcricao
+  const SEM_PREVIA_MS = 60000;   // servidor sem GPU: nao tenta de novo por 1 min
+  let _semPreviaAte = 0;
   const SURDO_APOS_BIPE_MS = 450; // o proprio bipe nao conta como fala
   const FALA_MIN_BLOCOS = 3;      // ~130 ms seguidos acima do ruido = fala (estalo nao conta)
   let _surdoAte = 0;
@@ -117,9 +124,36 @@
       try { cap.aoSoWake && cap.aoSoWake(); } catch (e) { /* */ }
       return;
     }
-    if (cap.ouviuFala && pausa > SILENCIO_FIM_MS) return _fim('silencio');
+    if (cap.ouviuFala && pausa > PREVIA_MS) _adiantar(cap, agora);
+    const p = cap.previaFeita;
+    const limite = p && p.fala === cap.ultimaFala && p.res.encerrar_ms
+      ? Math.min(p.res.encerrar_ms, SILENCIO_FIM_MS) : SILENCIO_FIM_MS;
+    if (cap.ouviuFala && pausa > limite) return _fim('silencio');
     if (!cap.ouviuFala && dur > cap.esperaFala) return _fim(cap.estendida ? 'silencio' : 'sem_fala');
     if (dur > MAX_MS) return _fim('max');
+  }
+
+  /** Transcreve o que ja foi dito enquanto a pausa corre: uma vez por pausa, uma por vez. */
+  function _adiantar(c, agora) {
+    if (!c.aoPausar || c.previaVoo || agora < _semPreviaAte) return;
+    if (c.previa && c.previa.fala === c.ultimaFala) return;
+    const fala = c.ultimaFala;
+    c.previaVoo = true;
+    const res = Promise.resolve(c.aoPausar(_juntar(c), c.estendida)).catch(() => null).then((j) => {
+      c.previaVoo = false;
+      if (j && j.reason === 'previa_indisponivel') { _semPreviaAte = performance.now() + SEM_PREVIA_MS; return null; }
+      if (j) c.previaFeita = { fala, res: j };
+      return j;
+    });
+    c.previa = { fala, res };
+  }
+
+  function _juntar(c) {
+    const total = c.blocos.reduce((a, b) => a + b.length, 0);
+    const pcm = new Float32Array(total);
+    let o = 0;
+    for (const b of c.blocos) { pcm.set(b, o); o += b.length; }
+    return _wav(_reamostrar(pcm, ctx.sampleRate));
   }
 
   function _preRoll(ms) {
@@ -136,11 +170,8 @@
     if (!c) return;
     if (motivo === 'sem_fala') return c.resolver({ motivo, wav: null });
     const total = c.blocos.reduce((a, b) => a + b.length, 0);
-    const pcm = new Float32Array(total);
-    let o = 0;
-    for (const b of c.blocos) { pcm.set(b, o); o += b.length; }
-    c.resolver({ motivo, wav: _wav(_reamostrar(pcm, ctx.sampleRate)), segundos: total / ctx.sampleRate,
-                 estendida: c.estendida });
+    c.resolver({ motivo, wav: _juntar(c), segundos: total / ctx.sampleRate, estendida: c.estendida,
+                 previa: c.previa && c.previa.fala === c.ultimaFala ? c.previa.res : null });
   }
 
   function _reamostrar(x, sr) {
@@ -174,10 +205,11 @@
   /**
    * Grava um comando. preRollMs: quanto do passado incluir (a frase ja
    * comecada). jaFalando: true quando o Chrome ja ouviu fala (nao esperar o
-   * inicio). Resolve {motivo, wav: Blob|null}.
+   * inicio). Resolve {motivo, wav: Blob|null, previa: Promise|null}.
+   * aoPausar(wav, estendida): transcreve durante a pausa (ver _adiantar).
    */
   function capturar({ preRollMs = 2500, jaFalando = true, esperaFalaMs = ESPERA_FALA_MS,
-                      soWake = null, aoSoWake = null, aparar = false } = {}) {
+                      soWake = null, aoSoWake = null, aparar = false, aoPausar = null } = {}) {
     if (!ctx || !ring) return Promise.resolve({ motivo: 'sem_microfone', wav: null });
     if (cap) _fim('substituida');
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
@@ -188,7 +220,7 @@
         blocos: [pre], amostras: pre.length, maxPre: Math.ceil(ctx.sampleRate * 0.5), aparar,
         inicio: agora, ultimaFala: agora,
         ouviuFala: jaFalando, esperaFala: esperaFalaMs, resolver,
-        soWake, aoSoWake, estendida: false, pico: 0,
+        soWake, aoSoWake, aoPausar, estendida: false, pico: 0,
       };
     });
   }

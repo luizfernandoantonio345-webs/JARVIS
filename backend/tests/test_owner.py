@@ -103,7 +103,7 @@ def test_waf_sem_bypass_trava_ate_loopback(monkeypatch):
 
 # ── Fluxo do Modo Dono no chat ────────────────────────────────────────────────
 def test_modo_dono_no_chat(owner, monkeypatch):
-    from routes import chat
+    from services import chat_service as chat
     senha = "senha-ficticia-de-teste"
     owner.set_passphrase(senha)
     r = chat._modo_dono(senha)

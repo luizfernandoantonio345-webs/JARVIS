@@ -12,6 +12,7 @@ jobs:
   test:
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false  # a falha de um sistema escondia as dos outros
       matrix:
         os: [ ubuntu-latest, windows-latest ]
         python-version: [ '3.11', '3.12' ]
@@ -81,3 +82,4 @@ jobs:
         GITHUB_TOKEN: ${{ github.token }}
         MINIMUM_GREEN: 70
         MINIMUM_ORANGE: 50
+      continue-on-error: true  # comentario e extra: nao reprova os testes
