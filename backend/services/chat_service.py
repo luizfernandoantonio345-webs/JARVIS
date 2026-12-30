@@ -147,7 +147,8 @@ def _documentos(pergunta: str) -> str:
     linhas = ["[CONTEXTO RELEVANTE DA BASE DE CONHECIMENTO]"]
     for i, (doc, meta, _score) in enumerate(achados, 1):
         linhas.append(f"--- Fonte {i}: {meta.get('source', 'desconhecido')} ---\n{doc[:600]}")
-    return "\n".join(linhas)
+    from services import blindagem
+    return blindagem.envolver("\n".join(linhas), "documentos")
 
 
 def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
@@ -265,7 +266,13 @@ def _responder_com_web(message: str, session_id: str, pesquisa):
         partes.append(token)
         yield {"type": "token", "content": token}
     yield {"type": "step", "id": "resposta", "estado": "ok", "texto": "Resposta pronta"}
-    return sanitizar("".join(partes))
+    from services import internet
+    texto = sanitizar("".join(partes))
+    final = internet.fechar(pesquisa, texto, _raw_query(message))
+    if final != texto:
+        yield {"type": "reset"}
+        yield {"type": "token", "content": final}
+    return final
 
 
 def _corrigir_recusa(message: str, session_id: str, response: str):

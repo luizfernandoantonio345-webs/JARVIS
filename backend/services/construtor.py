@@ -42,10 +42,11 @@ from pathlib import Path
 
 import httpx
 
+from ai import modelos
+
 log = logging.getLogger("jarvis.construtor")
 
 PORTA = int(os.getenv("JARVIS_CRIACOES_PORTA", "8010"))
-MODELO = os.getenv("JARVIS_MODEL_CODIGO", "qwen2.5-coder:7b")
 MAX_CORRECOES = 2
 
 
@@ -230,13 +231,14 @@ _ROTEIRO_APP = """É um APLICATIVO web de uma página que precisa FUNCIONAR de v
 
 def _gerar(mensagens: list[dict], max_tokens: int = 7000, temperatura: float = 0.4) -> str:
     """Chama o modelo de codigo e devolve o texto (sem streaming)."""
-    r = httpx.post(f"{_ollama()}/api/chat", timeout=600, json={
-        "model": MODELO, "messages": mensagens, "stream": False,
-        # 8k de contexto: o arquivo inteiro volta no ajuste. keep_alive curto:
-        # o modelo de conversa precisa da VRAM de volta logo depois.
-        "options": {"num_ctx": 8192, "num_predict": max_tokens, "temperature": temperatura},
-        "keep_alive": 60,
-    })
+    with modelos.passo():
+        r = httpx.post(f"{_ollama()}/api/chat", timeout=600, json={
+            "model": modelos.modelo_para("codigo"), "messages": mensagens, "stream": False,
+            # 8k de contexto: o arquivo inteiro volta no ajuste. keep_alive curto:
+            # o modelo de conversa precisa da VRAM de volta logo depois.
+            "options": {"num_ctx": 8192, "num_predict": max_tokens, "temperature": temperatura},
+            "keep_alive": 60,
+        })
     r.raise_for_status()
     return r.json()["message"]["content"]
 
@@ -457,49 +459,6 @@ def _abrir_no_navegador(s: str) -> None:
         log.warning("[CONSTRUTOR] nao abri o navegador: %s", e)
 
 
-# ── VRAM: um 7B por vez nos 6 GB ──────────────────────────────────────────────
-
-def _modelo_conversa() -> str:
-    """O modelo de conversa (fonte unica: ai.client.modelo_conversa)."""
-    from ai.client import modelo_conversa
-    return modelo_conversa()
-
-
-def _trocar_para_codigo() -> None:
-    """Descarrega o modelo de conversa: com os dois, o de codigo ia parte para
-    a CPU (lento) ou nem cabia."""
-    try:
-        httpx.post(f"{_ollama()}/api/generate", json={"model": _modelo_conversa(), "keep_alive": 0}, timeout=30)
-    except Exception:
-        pass
-    if os.getenv("JARVIS_NO_DESKTOP") != "1":
-        try:   # o Whisper tambem sai da GPU (a voz usa a copia na CPU ate o fim)
-            from voice_v2.stt_precise import whisper_na_cpu
-            whisper_na_cpu()
-        except Exception as e:
-            log.warning("[CONSTRUTOR] Whisper continuou na GPU: %s", e)
-
-
-def _voltar_para_conversa() -> None:
-    def carregar():
-        httpx.post(f"{_ollama()}/api/generate", json={"model": MODELO, "keep_alive": 0}, timeout=30)
-        for _ in range(20):   # espera o de codigo sair da VRAM de fato
-            ps = httpx.get(f"{_ollama()}/api/ps", timeout=5).json().get("models", [])
-            if not any(m.get("name", "").startswith(MODELO) for m in ps):
-                break
-            time.sleep(0.5)
-        from ai.client import carregar_modelo_sync
-        carregar_modelo_sync()
-    try:
-        if os.getenv("JARVIS_NO_DESKTOP") == "1":
-            carregar()
-            return
-        from voice_v2.stt_precise import llm_antes_do_whisper
-        llm_antes_do_whisper(carregar)
-    except Exception as e:
-        log.warning("[CONSTRUTOR] nao recarreguei o modelo de conversa: %s", e)
-
-
 # ── Trabalho ──────────────────────────────────────────────────────────────────
 
 _trava = threading.Lock()
@@ -564,7 +523,7 @@ def _criar(i: dict) -> str:
                         f"rodapé da página inicial e crie o conteúdo próprio de '{arq[:-5]}'."}],
                       p / arq)
     meta = {"slug": s, "tipo": i["tipo"], "pedido": i["pedido"], "criado": datetime.now().isoformat(timespec="seconds"),
-            "modelo": MODELO, "segundos": round(time.time() - t0)}
+            "modelo": modelos.modelo_para("codigo"), "segundos": round(time.time() - t0)}
     (p / ".jarvis.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
     _focar(s)
     if not ok:
@@ -925,14 +884,15 @@ def executar(i: dict, avisar=None) -> str:
         with _trava:
             _em_andamento["nome"] = i["nome"]
             try:
-                _trocar_para_codigo()
-                r = _criar(i) if it == "construir" else _editar(i)
+                with modelos.pesado("codigo", f"trabalhando no {i['nome'].replace('-', ' ')}", espera=300, longa=True):
+                    r = _criar(i) if it == "construir" else _editar(i)
+            except modelos.ModeloIndisponivel as e:
+                r = str(e)
             except Exception as e:
                 log.exception("[CONSTRUTOR] falhou")
                 r = f"Tive um problema construindo o projeto, senhor: {str(e)[:80]}."
             finally:
                 _em_andamento.clear()
-                _voltar_para_conversa()
             log.info("[CONSTRUTOR] %s -> %s", i.get("nome"), r[:120])
             if avisar:
                 try:

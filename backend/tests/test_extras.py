@@ -99,3 +99,20 @@ def test_ws_nao_executa_duas_vezes(monkeypatch):
     monkeypatch.setattr(cs, "eventos", lambda *a: pytest.fail("rodou de novo"))
     r = asyncio.run(main._responder_ws(WS(), "abre o spotify", "s1", ("instant", "Abrindo.", None)))
     assert r["response"] == "Abrindo."
+
+
+def test_site_nao_redireciona_para_dentro_da_rede(monkeypatch):
+    import socket
+    import httpx
+    from services import internet
+    ips = {"loja.com": "93.184.216.34", "roteador": "192.168.0.1", "tail": "100.100.1.1"}
+    monkeypatch.setattr(socket, "getaddrinfo", lambda h, *a, **k: [(2, 1, 6, "", (ips[h], 0))])
+    pedidos = []
+
+    def responde(req):
+        pedidos.append(req.url.host)
+        return httpx.Response(302, headers={"location": "http://roteador/admin"})
+    original = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **k: original(transport=httpx.MockTransport(responde), **k))
+    assert internet.ler_pagina("http://loja.com/x") is None and pedidos == ["loja.com"]
+    assert not internet.endereco_publico("http://tail/")

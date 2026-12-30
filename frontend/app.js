@@ -482,9 +482,9 @@ function connectWS(){
           const t=(m.texto||'').trim();
           if(window.JarvisIntro&&window.JarvisIntro.tocando()){
             window.JarvisIntro.parar();
-            if(/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t))return;
+            if(/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t)&&!/grava/i.test(t))return;
           }
-          if(window.JarvisTTS&&window.JarvisTTS.estaFalando()&&/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t)){
+          if(window.JarvisTTS&&window.JarvisTTS.estaFalando()&&/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t)&&!/grava/i.test(t)){
             window.JarvisTTS.calar();addEvent('voice','FALA INTERROMPIDA');return;
           }
           if(_pttWhisper||!t)return;

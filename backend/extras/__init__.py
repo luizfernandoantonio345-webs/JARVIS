@@ -204,8 +204,10 @@ def local(msgs: list[dict], *, json_mode: bool = False, num_predict: int = 500, 
     """Pergunta ao modelo LOCAL. Nunca sai deste PC. Levanta excecao se o Ollama falhar."""
     import requests
     from ai.client import ollama_url, payload, strip_think
+    from ai.modelos import conversa
     corpo = payload(msgs, model=modelo, json_mode=json_mode, num_predict=num_predict, temperature=temperatura)
-    r = requests.post(f"{ollama_url()}/api/chat", json=corpo, timeout=(3, tempo))
+    with conversa(corpo["model"]):
+        r = requests.post(f"{ollama_url()}/api/chat", json=corpo, timeout=(3, tempo))
     r.raise_for_status()
     return strip_think((r.json().get("message") or {}).get("content") or "").strip()
 

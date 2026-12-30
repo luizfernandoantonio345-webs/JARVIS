@@ -275,7 +275,7 @@ def endereco_publico(url: str) -> bool:
             return False
         for info in socket.getaddrinfo(p.hostname, None):
             ip = ipaddress.ip_address(info[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            if not ip.is_global or ip.is_multicast:       # tambem 100.64/10: o Tailscale
                 return False
         return True
     except (OSError, ValueError):
@@ -290,6 +290,13 @@ class Pagina:
     imagem: str | None = None
 
 
+def _so_publico(pedido: httpx.Request) -> None:
+    """Roda antes de CADA pedido, inclusive o de um redirecionamento: conferir
+    so no fim deixava um site fazer o PC bater no roteador."""
+    if not endereco_publico(str(pedido.url)):
+        raise httpx.RequestError("endereco interno", request=pedido)
+
+
 def ler_pagina(url: str, limite: int = 6000, timeout: float = TIMEOUT_S) -> Pagina | None:
     if not endereco_publico(url):
         return None
@@ -298,7 +305,7 @@ def ler_pagina(url: str, limite: int = 6000, timeout: float = TIMEOUT_S) -> Pagi
         return hit  # type: ignore[return-value]
     try:
         with httpx.Client(timeout=timeout, headers={"User-Agent": USER_AGENT, "Accept-Language": "pt-BR,pt;q=0.9"},
-                          follow_redirects=True) as c:
+                          follow_redirects=True, event_hooks={"request": [_so_publico]}) as c:
             with c.stream("GET", url) as r:
                 if r.status_code >= 400 or "html" not in r.headers.get("content-type", "html"):
                     return None

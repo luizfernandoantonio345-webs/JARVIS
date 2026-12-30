@@ -122,7 +122,7 @@ _load_tasks_from_db()
 
 def _clean_old_tasks() -> None:
     now = time.time()
-    expired = [tid for tid, t in _TASKS.items() if now - t["created_at"] > _TASK_TTL]
+    expired = [tid for tid, t in list(_TASKS.items()) if now - t["created_at"] > _TASK_TTL]
     for tid in expired:
         _TASKS.pop(tid, None)
     if len(_TASKS) > _MAX_TASKS:
