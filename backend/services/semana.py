@@ -4,7 +4,8 @@ Resumo da semana do caderno (fase 1 do plano: nenhum erro corrigido volta).
 Quantas conversas, quantas lentas (mais de 20 s), recusas, duvidas, respostas
 que o Senhor marcou como erradas ou boas, quantas vezes o tradutor de idioma
 entrou em acao e quantos conhecimentos ha. Aparece no painel de saude e chega
-por notificacao na segunda-feira, depois da prova das 2h.
+por notificacao na segunda-feira, depois da prova das 2h. As medidas com
+comparacao entre semanas estao em extras/qualidade.py.
 """
 from __future__ import annotations
 
@@ -53,6 +54,15 @@ def texto(r: dict) -> str:
     return "Semana da Friday: " + ", ".join(partes) + "."
 
 
+def _prova_das_50() -> str:
+    """A nota nas perguntas reais do Senhor (extras/qualidade), so em numeros: a mensagem vai ao celular."""
+    try:
+        from extras._qualidade import prova
+        return prova.texto()
+    except Exception:
+        return ""
+
+
 def enviar_se_segunda(agora: datetime | None = None, enviar=None) -> str | None:
     """Na segunda-feira, uma vez por semana: manda o resumo dos ultimos 7 dias."""
     agora = agora or datetime.now()
@@ -60,17 +70,17 @@ def enviar_se_segunda(agora: datetime | None = None, enviar=None) -> str | None:
         return None
     semana = agora.strftime("%G-%V")
     try:
-        if json.loads(ESTADO.read_text()).get("semana") == semana:
+        if json.loads(ESTADO.read_text(encoding="utf-8")).get("semana") == semana:
             return None
     except Exception:
         pass
-    corpo = texto(resumo())
+    corpo = f"{texto(resumo())} {_prova_das_50()}".strip()
     if enviar is None:
         from services import notificacoes
         enviar = notificacoes.enviar_em_segundo_plano
     enviar("Friday — resumo da semana", corpo)
     ESTADO.parent.mkdir(parents=True, exist_ok=True)
-    ESTADO.write_text(json.dumps({"semana": semana}))
+    ESTADO.write_text(json.dumps({"semana": semana}), encoding="utf-8")
     return corpo
 
 
