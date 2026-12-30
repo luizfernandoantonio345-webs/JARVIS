@@ -148,10 +148,10 @@ def test_plano_pergunta_e_faz_com_o_sim(monkeypatch):
     assert diz("sim") == "foi" and rodou == ["oi"]
 
 
-def test_rotina_nao_faz_e_conta(monkeypatch):
+def test_rotina_deixa_a_pergunta_esperando(monkeypatch):
     monkeypatch.setitem(fx.CATALOGO, "enviar_zap", nova("enviar_zap", sem_volta))
     card, _ = agir.uma("enviar_zap", {"x": "oi"}, "rotina-manha")
-    assert "preciso do seu sim" in card and "rotina" in card and not agir._pendentes
+    assert "Posso" in card and "rotina-manha" in agir._pendentes      # extras/_rotinas leva a pergunta ate ele
 
 
 # ── o "sim" ──────────────────────────────────────────────────────────────────

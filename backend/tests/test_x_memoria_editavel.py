@@ -51,10 +51,10 @@ def casa(monkeypatch, tmp_path):
     monkeypatch.setattr(extras, "_modulos", [me])
     monkeypatch.setattr(extras, "depois", lambda p, r, s: me.depois(p, r, s))      # sem thread: o teste ve o fim
     agir._pendentes.clear(); ca._PENDENTE.clear(); ca._DESFAZER = None
-    fontes._voltas.clear(); me._planos.clear(); me._a_apagar.clear(); ss._sessions.clear()
+    fontes._voltas.clear(); me._planos.clear(); me._a_apagar.clear(); ss._so_em_memoria.clear()
     yield
     ca._DESFAZER = None
-    agir._pendentes.clear(); ss._sessions.clear()
+    agir._pendentes.clear(); ss._so_em_memoria.clear()
     conn.close()
     storage.reset_for_tests()
 

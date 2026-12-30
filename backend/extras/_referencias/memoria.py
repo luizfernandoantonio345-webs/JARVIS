@@ -79,10 +79,10 @@ def da(sessao: str) -> Memoria:
 
 # ── O que apareceu na resposta ───────────────────────────────────────────────
 
-_LINHA_ARQUIVO = re.compile(r"^\s*[-*•]\s+((?:/|~|[A-Za-z]:[/\\]).+?)(?: \(\d{2}/\d{2}/\d{4}\))?\s*$", re.M)
+_LINHA_ARQUIVO = re.compile(r"^\s*[-*•]\s+((?:/|~|(?<![A-Za-z])[A-Za-z]:[/\\]).+?)(?: \(\d{2}/\d{2}/\d{4}\))?\s*$", re.M)
 _NOME_ARQUIVO = re.compile(r"[^\s/\\:*?\"“”'`<>|(),;]+\.(?:pdf|docx?|odt|txt|md|csv|xlsx?|ods|pptx?|odp|png|jpe?g|webp|gif|mp[34]|wav|"
                            r"mkv|zip|json|py|js|ts|html|css|sql|log|ya?ml)\b", re.I)
-_CAMINHO = re.compile(r"(?:~|/(?:home|media|mnt|tmp|Users)|[A-Za-z]:[/\\])[^\n\"“”<>|*?]*?\.\w{1,5}\b")
+_CAMINHO = re.compile(r"(?:~|/(?:home|media|mnt|tmp|Users)|(?<![A-Za-z])[A-Za-z]:[/\\])[^\n\"“”<>|*?]*?\.\w{1,5}\b")
 _NUMERADA = re.compile(r"^\s*(?:\*\*)?\d{1,2}[.)](?:\*\*)?\s+(.+)$", re.M)
 _MARCADA = re.compile(r"^[-*•]\s+(.+)$", re.M)
 _NOTICIA = re.compile(r"\b(?:Primeira|Segunda|Terceira|Quarta|Quinta): (.+?)\.(?= (?:Segunda|Terceira|Quarta|Quinta): |\s*$)")

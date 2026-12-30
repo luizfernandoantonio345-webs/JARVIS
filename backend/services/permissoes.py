@@ -5,8 +5,7 @@
     pergunta   envia, apaga, compra, publica ou nao tem volta: so com o "sim"
 
 O nivel sai do que a ferramenta ja declara (services/ferramentas.Ferramenta). O
-contexto so aperta: texto de fora, rotina sem ninguem para responder, varios de
-uma vez. O ajuste do Senhor aperta sempre e afrouxa so o que nao e travado.
+contexto so aperta: texto de fora, pedido do celular, varios de uma vez. O ajuste do Senhor aperta sempre e afrouxa so o que nao e travado.
 Quem garante e ferramentas.executar: sem confirmacao, ali nao passa.
 """
 from __future__ import annotations
@@ -24,8 +23,8 @@ from typing import Any
 log = logging.getLogger("jarvis.permissoes")
 
 LIVRE, AVISA, PERGUNTA = NIVEIS = ("livre", "avisa", "pergunta")
-FAZ, SIMULA, RECUSA = "faz", "simula", "recusa"      # decidir devolve um destes ou PERGUNTA
-PREFIXO_PROVA, PREFIXO_ROTINA = "prova-", "rotina-"
+FAZ, SIMULA = "faz", "simula"                        # decidir devolve um destes ou PERGUNTA
+PREFIXO_PROVA = "prova-"
 
 # Sem desfazer, mas conferidas: abrem, preparam ou consultam; nada se perde nem sai em nome dele.
 INOFENSIVAS = frozenset({"abrir", "abrir_arquivo_escolhido", "nao_consigo", "preparar_email", "rodar_testes", "pesquisar_a_fundo"})
@@ -135,14 +134,13 @@ def marcar_origem(sessao: str, no_pc: bool) -> None:
 @dataclass(frozen=True)
 class Contexto:
     leu_de_fora: bool = False        # um site, arquivo ou e-mail lido agora pode ter "pedido" isto
-    sozinha: bool = False            # rotina: ninguem para responder
     prova: bool = False
     celular: bool = False
 
 
 def contexto(sessao: str = "", leu_de_fora: bool = False) -> Contexto:
     s = sessao or ""
-    return Contexto(leu_de_fora, s.startswith(PREFIXO_ROTINA), s.startswith(PREFIXO_PROVA), s in _celulares)
+    return Contexto(leu_de_fora, s.startswith(PREFIXO_PROVA), s in _celulares)
 
 
 # ── A decisao ────────────────────────────────────────────────────────────────
@@ -156,7 +154,7 @@ def _varios(f, args: Any) -> bool:
 
 
 def decidir(f, args: Any, ctx: Contexto = Contexto()) -> str:
-    """FAZ, PERGUNTA, RECUSA (precisa do sim e nao ha quem responda) ou SIMULA."""
+    """FAZ, PERGUNTA ou SIMULA."""
     if ctx.prova:
         return SIMULA
     ajuste = ajustes().get(f.nome)
@@ -166,4 +164,4 @@ def decidir(f, args: Any, ctx: Contexto = Contexto()) -> str:
                or (ctx.leu_de_fora and f.nivel != LIVRE) or _varios(f, args))
     if not precisa:
         return FAZ
-    return RECUSA if ctx.sozinha else PERGUNTA
+    return PERGUNTA                              # numa rotina, extras/_rotinas leva a pergunta ate ele

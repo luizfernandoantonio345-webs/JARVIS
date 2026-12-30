@@ -104,6 +104,13 @@ async def voice_transcribe(request: Request, audio: UploadFile = File(..., descr
             fim = cc.encerra(res["text"])
             res = {**res, "encerra": fim, "dirigida": cc.recusa(res["text"], ultima[:600]) if fim else
                    (res.get("confidence") or 0) >= cc.CONF_MIN and cc.dirigida(res["text"], ultima[:600])}
+        if _do_pc(request) and res.get("accepted"):
+            from extras import voz_do_dono as vd
+            if previa != "1":
+                res = await asyncio.to_thread(vd.conferir_gravacao, dados, res)
+            elif vd.cadastrado() and vd.sensivel(res.get("text") or ""):
+                # um "sim" so vale conferido na gravacao inteira: a tela transcreve de novo
+                return {"accepted": False, "text": "", "reason": "previa_indisponivel"}
         return res
     except Exception as e:
         log.error("[VOICE] transcricao falhou: %s", e)

@@ -244,7 +244,7 @@ def test_conversa_comum_passa(dois, f):
 # ── Confirmacao ──────────────────────────────────────────────────────────────
 
 def _pergunta_no(sessao, feitas, monkeypatch):
-    monkeypatch.setattr(agir.fx, "executar", lambda n, a, s, *r: feitas.append(n) or agir.fx.Resultado(True, "Feito, senhor."))
+    monkeypatch.setattr(agir.fx, "executar", lambda n, a, s, *r, **k: feitas.append(n) or agir.fx.Resultado(True, "Feito, senhor."))
     agir._pendentes[sessao] = {"chamadas": [("abrir", {})], "ate": time.time() + 60}
     ss.append_turno(sessao, "apaga aquilo", "Posso apagar, senhor?")
 

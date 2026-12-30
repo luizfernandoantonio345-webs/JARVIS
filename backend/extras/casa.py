@@ -304,7 +304,7 @@ def _graus(o: Ordem, todos: list[ap.Aparelho]) -> str:
 # ── Ferramentas ──────────────────────────────────────────────────────────────
 
 @ferramenta("mexer_na_casa", "Uso interno da regra da casa.", {"o_que": {"type": "string"}}, acao=True, rotulo=PASSO, obrigatorios=("o_que",),
-            quando=r"(?!)")
+            quando=r"(?!)", nivel="avisa")
 def mexer_na_casa(o_que: str) -> Resultado:
     quando, pares, todos = _prontos.pop(o_que, (0, [], []))
     if time.time() - quando > 30:
@@ -336,7 +336,7 @@ def casa_protegida(o_que: str, pedido: str) -> Resultado:
 
 @ferramenta("controlar_casa", "Luz, tomada, TV, ar, ventilador, cortina e cenas da casa.",
             {"ordem": {"type": "string", "description": "uma ordem curta: 'acende a luz da sala', 'ar do quarto em 22 graus'"}},
-            acao=True, rotulo=PASSO, obrigatorios=("ordem",), disponivel=ha.configurada, quando=_PALAVRA)
+            acao=True, rotulo=PASSO, obrigatorios=("ordem",), disponivel=ha.configurada, quando=_PALAVRA, nivel="avisa")
 def controlar_casa(ordem: str) -> Resultado:
     p = _entender(ordem)
     if not p or not p.ordens or p.sobra or any(o.acao in _LEITURA for o in p.ordens):

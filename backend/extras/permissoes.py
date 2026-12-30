@@ -157,7 +157,7 @@ def da_regra(i: dict, sessao: str, frase: str = "") -> tuple[str, str] | None:
     """A pergunta, se esta intencao precisa do sim. None = a regra fixa segue."""
     c = _chamada(i, _limpo(frase))
     f = fx.CATALOGO.get(c[0]) if c else None
-    if not f or not f.disponivel() or pm.decidir(f, c[1], pm.contexto(sessao)) not in (pm.PERGUNTA, pm.RECUSA):
+    if not f or not f.disponivel() or pm.decidir(f, c[1], pm.contexto(sessao)) != pm.PERGUNTA:
         return None
     return agir.uma(*c, sessao)
 

@@ -219,12 +219,11 @@ def _trechos_do_indice(alvo: Alvo) -> list[tuple[int, str]]:
 
 def limpar_ram(alvo: Alvo | None = None) -> None:
     """O historico em memoria devolveria ao modelo o que saiu do disco."""
-    from services import memory_service as ms, session_store as ss
-    for s in list(ss._sessions):
-        if ms.privada(s):                        # so existe na memoria: tira o assunto, nao a conversa
-            ss._sessions[s] = [m for m in ss._sessions[s] if not (alvo and alvo.casa(m["content"]))]
-        else:
-            ss._sessions.pop(s, None)
+    from services import session_store as ss
+    for s, linhas in list(ss._so_em_memoria.items()):          # conversa privada: tira o assunto, nao a conversa
+        ficam = [x for x in linhas if not (alvo and alvo.casa(x[1]))]
+        linhas.clear()
+        linhas.extend(ficam)
     for nome, m in list(sys.modules.items()):
         if nome.startswith("extras._referencias") and hasattr(m, "_sessoes"):
             m._sessoes.clear()

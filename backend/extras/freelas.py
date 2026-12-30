@@ -99,9 +99,9 @@ def freela_novo(ficha: str, freela: str = "") -> Resultado:
                      lambda: b.descriar(i, 1 if pago else 0))
 
 
-@ferramenta("freela_pagamento", "Registra um pagamento recebido.", {**_REF, "valor": {"type": "string"}, "dia": {"type": "string"}},
-            acao=True, rotulo="Registrando o pagamento", obrigatorios=("freela", "valor", "dia"), quando=_NUNCA, confirma=True)
-def freela_pagamento(freela: str, valor: str, dia: str) -> Resultado:
+@ferramenta("freela_recebido", "Registra um pagamento recebido.", {**_REF, "valor": {"type": "string"}, "dia": {"type": "string"}},
+            acao=True, rotulo="Registrando o pagamento", obrigatorios=("freela", "valor", "dia"), quando=_NUNCA, nivel="avisa")
+def freela_recebido(freela: str, valor: str, dia: str) -> Resultado:
     try:
         f = _do_ref(freela)
     except LookupError:
@@ -117,7 +117,7 @@ def freela_pagamento(freela: str, valor: str, dia: str) -> Resultado:
 
 
 @ferramenta("freela_entrega", "Muda a data de entrega de um freela.", {**_REF, "entrega": {"type": "string"}},
-            acao=True, rotulo="Mudando a entrega", obrigatorios=("freela", "entrega"), quando=_NUNCA)
+            acao=True, rotulo="Mudando a entrega", obrigatorios=("freela", "entrega"), quando=_NUNCA, nivel="avisa")
 def freela_entrega(freela: str, entrega: str) -> Resultado:
     try:
         f = _do_ref(freela)
@@ -133,7 +133,7 @@ def freela_entrega(freela: str, entrega: str) -> Resultado:
 
 
 @ferramenta("freela_terminado", "Marca um freela como terminado.", _REF, acao=True, rotulo="Terminando o freela",
-            obrigatorios=("freela",), quando=_NUNCA)
+            obrigatorios=("freela",), quando=_NUNCA, nivel="avisa")
 def freela_terminado(freela: str) -> Resultado:
     try:
         f = _do_ref(freela)
@@ -159,7 +159,7 @@ def freela_cancelar(freela: str) -> Resultado:
 
 
 @ferramenta("freela_escopo", "Guarda o escopo de um freela.", {**_REF, "escopo": {"type": "string"}}, acao=True,
-            rotulo="Guardando o escopo", obrigatorios=("freela", "escopo"), quando=_NUNCA)
+            rotulo="Guardando o escopo", obrigatorios=("freela", "escopo"), quando=_NUNCA, nivel="avisa")
 def freela_escopo(freela: str, escopo: str) -> Resultado:
     try:
         f = _do_ref(freela)
@@ -177,7 +177,7 @@ def _tirar_arquivo(p, conteudo: str) -> None:
 
 
 @ferramenta("freela_proposta", "Escreve a proposta de um freela em arquivo.", _REF, acao=True, rotulo="Escrevendo a proposta",
-            obrigatorios=("freela",), quando=_NUNCA)
+            obrigatorios=("freela",), quando=_NUNCA, nivel="avisa")
 def freela_proposta(freela: str) -> Resultado:
     from services import base_pessoal
     try:
@@ -195,7 +195,7 @@ def freela_proposta(freela: str) -> Resultado:
                      lambda: _tirar_arquivo(p, texto))
 
 
-@ferramenta("freelas_exportar", "Exporta os freelas em CSV.", {}, acao=True, rotulo="Exportando os freelas", quando=_NUNCA)
+@ferramenta("freelas_exportar", "Exporta os freelas em CSV.", {}, acao=True, rotulo="Exportando os freelas", quando=_NUNCA, nivel="avisa")
 def freelas_exportar() -> Resultado:
     from services import base_pessoal
     fs = b.todos(("aberto", "terminado", "cancelado"))
@@ -383,8 +383,8 @@ def _pagar(sessao: str, fs: list[Freela], q: str, dia: date) -> tuple[str, str]:
         porque = (f"{f.cliente} só devia {brl(f.saldo)}" if f.saldo else f"o {f.nome} já está todo pago") if v > f.saldo else \
             f"já anotei {brl(v)} do {f.nome} em {dt.br(dia)}" if any(p[1:] == (v, dia) for p in f.pagos) else ""
         if porque:
-            return extras.confirmar(sessao, "freela_pagamento", args, f"Pelas minhas contas, {porque}. Registro mais {brl(v)} mesmo assim, senhor?")
-        return _uma(sessao, "freela_pagamento", **args)
+            return extras.confirmar(sessao, "freela_recebido", args, f"Pelas minhas contas, {porque}. Registro mais {brl(v)} mesmo assim, senhor?")
+        return _uma(sessao, "freela_recebido", **args)
     return _escolher(sessao, devem, seguir)
 
 

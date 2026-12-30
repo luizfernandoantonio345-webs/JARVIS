@@ -668,10 +668,9 @@ def executar(nome: str, args: Any, sessao: str = "default", simular: bool = Fals
     decisao = permissoes.decidir(f, limpos, permissoes.contexto(sessao, leu_de_fora))
     if (simular or decisao == permissoes.SIMULA) and (f.acao or f.nivel != permissoes.LIVRE):
         return Resultado(True, f"(simulado) {nome} {limpos}")
-    if not confirmado and decisao in (permissoes.PERGUNTA, permissoes.RECUSA):
+    if not confirmado and decisao == permissoes.PERGUNTA:
         log.warning("[FERRAMENTA] %s sem o sim do Senhor: nao executada", nome)
-        return Resultado(False, f"Não fiz “{f.rotulo.lower()}”: preciso do seu sim, senhor."
-                         + (" Numa rotina eu não faço isso sozinha." if decisao == permissoes.RECUSA else ""))
+        return Resultado(False, f"Não fiz “{f.rotulo.lower()}”: preciso do seu sim, senhor.")
     if nome == "procurar_na_memoria":
         limpos["sessao"] = sessao
     try:

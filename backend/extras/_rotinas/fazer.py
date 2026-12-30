@@ -83,6 +83,8 @@ def pedir(pedido: str, sessao: str, aprovado: bool = False) -> Feito:
             yield ev
     try:
         r = cs.coletar(olhar(cs.eventos(para_executar(pedido), sessao)))
+        if aprovado and sessao in agir._pendentes and _comando(pedido).get("intent") in _SEM_SIM:
+            r = cs.coletar(olhar(cs.eventos("sim", sessao)))       # ele ja aprovou exatamente este pedido
         parado, pergunta = agir._pendentes.pop(sessao, None), ca._PENDENTE.pop(sessao, None)
         if not parado and re.search(r"\bPosso [^.?]*\bsenhor\?$", r["response"]):   # outra oferta (modelo de fora): sem o Senhor, e nao
             r = cs.coletar(olhar(cs.eventos("não", sessao)))

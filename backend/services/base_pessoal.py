@@ -318,7 +318,7 @@ def projetos() -> list[dict]:
         datas = [d.stat().st_mtime for d in docs if d.exists()] or [p.stat().st_mtime]
         vistos[_norm(re.sub(r"[_\-.]+", " ", p.name))] = {"nome": p.name, "pasta": str(p), "mexido": max(datas)}
     for n in sorted(pasta_notas().glob("*.md")) if pasta_notas().is_dir() else []:
-        if n.stem == GERAL:
+        if n.stem in (GERAL, "Perfil profissional"):
             continue
         k = _norm(re.sub(r"[_\-.]+", " ", n.stem))
         d = vistos.setdefault(k, {"nome": n.stem, "pasta": "", "mexido": 0.0})

@@ -194,7 +194,7 @@ _NAO = re.compile(r"^(?:nao|n|cancela|deixa|deixa pra la|esquece|melhor nao|nao 
 def _precisa_confirmar(nome: str, args: Any, leu_de_fora: bool, sessao: str = "") -> str:
     """O que perguntar ao Senhor, ou "" se pode fazer."""
     f = fx.CATALOGO.get(nome)
-    if not f or permissoes.decidir(f, args, permissoes.contexto(sessao, leu_de_fora)) not in (permissoes.PERGUNTA, permissoes.RECUSA):
+    if not f or permissoes.decidir(f, args, permissoes.contexto(sessao, leu_de_fora)) != permissoes.PERGUNTA:
         return ""
     return _descrever(nome, args)
 

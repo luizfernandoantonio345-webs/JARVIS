@@ -168,7 +168,7 @@ def test_rapido_e_sem_rede(h):
 # ── Fazer e conferir ─────────────────────────────────────────────────────────
 
 def test_acende_confere_e_desfaz(h):
-    assert diz("Friday, acende a luz da sala") == "Acendi a luz da sala, senhor."
+    assert diz("Friday, acende a luz da sala").startswith("Acendi a luz da sala, senhor.")
     assert h["light.sala"] == "on"
     assert "já estava acesa" in diz("liga a luz da sala") and len(h.chamadas) == 1
     assert diz("desfaz").startswith("Desfeito") and h["light.sala"] == "off"
@@ -374,7 +374,7 @@ def test_sem_comodos_ainda_funciona(h, monkeypatch):
     monkeypatch.setattr(ha, "_comodos", (0.0, "", {}))
     original = h.request
     monkeypatch.setattr(h, "request", lambda m, u, **k: Resposta("", 401) if u.endswith("template") else original(m, u, **k))
-    assert diz("acende a luz da sala") == "Acendi a luz da sala, senhor."
+    assert diz("acende a luz da sala").startswith("Acendi a luz da sala, senhor.")
 
 
 def test_nomes_guardados_no_disco(h, monkeypatch):

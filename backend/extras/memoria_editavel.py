@@ -64,7 +64,7 @@ def _voltar_a_guardar(sessao: str) -> tuple[str, str] | None:
     from services import session_store
     _varrer(sessao)
     ms.mudar_privada(sessao, False)
-    session_store._sessions.pop(sessao, None)     # o trecho privado nao segue como contexto
+    session_store._so_em_memoria.pop(sessao, None)     # o trecho privado nao segue como contexto
     return ("Voltei a guardar, senhor. O que foi dito no modo privado eu não guardei.",) * 2
 
 
