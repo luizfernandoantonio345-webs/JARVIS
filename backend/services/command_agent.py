@@ -29,13 +29,16 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
+import types
 import unicodedata
 import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from core.identidade import FRIDAY, JARVIS
+from services import pilha_desfazer as pilha
 
 log = logging.getLogger("jarvis.commands")
 
@@ -372,10 +375,35 @@ def _r_abrir_e_tocar(f: Frase) -> dict | None:
 
 # ── Rotinas (bom dia / boa tarde / boa noite) ────────────────────────────────
 
+_VAZIAS = frozenset("""a o as os isso isto essa esse esta tudo ai de do da dos das em no na novo outra outro vez mais uma um ultima ultimo
+ultimas ultimos anterior acao acoes coisa coisas comando que voce vc fez acabou fazer agora ja por favor pra para mim senhor friday jarvis
+mudanca mudancas e me pode""".split())
+_QUANTAS = {"duas": 2, "dois": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7, "oito": 8, "nove": 9, "dez": 10}
+
+
 def _r_desfazer(t: str) -> dict | None:
-    if re.match(r"^\s*(desfaz|desfazer|desfaca|desfaça|volta como estava|volta como tava|cancela isso|anula|anular)\b", t):
-        return {"intent": "desfazer"}
-    return None
+    """"desfaz" (a mais recente), "desfaz as duas ultimas", "desfaz o lembrete"."""
+    m = re.match(r"^\s*(desfaz|desfazer|desfaca|volta como estava|volta como tava|cancela isso|anula|anular)\b(.*)$", t)
+    if not m:
+        return None
+    r: dict = {"intent": "desfazer"}
+    if m.group(1).startswith(("volta", "cancela")):
+        return r
+    if re.search(r"\b(mesmo assim|assim mesmo)\b", m.group(2)):
+        return {**r, "forcar": True}
+    resto = m.group(2)
+    # so no comeco: em "desfaz o lembrete das 10" o 10 nao e quantidade
+    n = re.match(rf"^\s*(?:(?:as|os|mais|ultimas|ultimos)\s+)*(\d{{1,2}}|{'|'.join(_QUANTAS)})\b", resto)
+    if n:
+        r["quantas"] = _QUANTAS.get(n.group(1)) or int(n.group(1))
+        resto = resto[n.end():]
+    resto = re.findall(r"\w+", resto)
+    if "como" in resto:                          # "desfazer um commit, como faz?" e pergunta
+        return None
+    sobre = [w for w in resto if w not in _VAZIAS]
+    if sobre:
+        r["sobre"] = " ".join(sobre)
+    return r
 
 
 def _r_rotina(t: str) -> dict | None:
@@ -888,8 +916,12 @@ def _x_volume(i: dict) -> str | None:
     return "Som desligado." if i.get("mudo") else "Som ligado."
 
 
-# Ultima acao reversivel: {"tipo": ..., "dados": ...}. Uma so (como a Alexa).
-_DESFAZER: dict | None = None
+# As acoes que da para desfazer ficam em services/pilha_desfazer. `_DESFAZER`
+# continua existindo (ver _Modulo, no fim): ler = a mais recente; escrever = empilhar.
+TROCA_FAIXA_S = 180       # depois disso a faixa ja mudou sozinha: "voltar" cairia em outra
+
+def _guardar_volta(d: dict, assunto: str) -> None:
+    pilha.guardar(d, assunto, direta=True)
 
 
 def _volume_atual() -> tuple[float, bool] | None:
@@ -898,53 +930,184 @@ def _volume_atual() -> tuple[float, bool] | None:
     return (float(m.group(1)), bool(m.group(2))) if m else None
 
 
-def _x_desfazer() -> str:
-    global _DESFAZER
-    d, _DESFAZER = _DESFAZER, None
+def _status_midia() -> str | None:
+    """"tocando", "parado" ou None (nao da para saber)."""
+    achou = None
+    for p in _players():
+        r = _run(["gdbus", "call", "--session", "--dest", p, "--object-path",
+                  "/org/mpris/MediaPlayer2", "--method", "org.freedesktop.DBus.Properties.Get",
+                  "org.mpris.MediaPlayer2.Player", "PlaybackStatus"])
+        if r and "Playing" in r.stdout:
+            return "tocando"
+        if r and re.search(r"Paused|Stopped", r.stdout):
+            achou = "parado"
+    return achou
+
+
+def _ativos() -> dict[int, tuple]:
+    """Lembretes de pe: id -> (texto, quando, dias)."""
     from services import lembretes
-    if not d:
-        r = lembretes.desfazer_ultimo()
-        return r or "Não há nada para desfazer, senhor."
-    return _desfazer(d)
+    with lembretes._conn() as c:
+        return {r[0]: r[1:] for r in c.execute("SELECT id, texto, quando, dias FROM lembretes WHERE feito=0")}
+
+
+def _x_desfazer(i: dict | None = None) -> str:
+    i = i or {}
+    if i.get("forcar"):
+        r = pilha.recusada()
+        return _desfazer_volta(*r, forcar=True)[1] if r else "Desfazer o quê, senhor? Diga, por exemplo: desfaz o lembrete."
+    sobre, quantas = i.get("sobre"), max(1, min(pilha.MAX, i.get("quantas", 1)))
+    if not sobre and quantas == 1:
+        v = pilha.ultima()
+        if v:
+            return _desfazer_volta(v)[1]
+        return _desfazer_lembrete_solto() or "Não há nada para desfazer, senhor."
+    feitas, recusas = [], []
+    while len(feitas) + len(recusas) < quantas:
+        if sobre:
+            alvo = pilha.achar(sobre)
+        else:
+            v = pilha.ultima()
+            alvo = (v, len(v.registros) - 1) if v else None
+        if not alvo:
+            break
+        ok, txt = _desfazer_volta(*alvo)
+        (feitas if ok else recusas).append(txt)
+        if alvo[0].velha():                      # recusada por ser antiga: o resto e mais antigo ainda
+            break
+    if not feitas and not recusas:
+        v = pilha.ultima()
+        dica = f" A última ação que dá para desfazer é: {v.assunto()}." if v and v.assunto() else ""
+        return (f"Não achei nada sobre {sobre} para desfazer, senhor.{dica}" if sobre else "Não há nada para desfazer, senhor.")
+    if quantas == 1:
+        return (feitas or recusas)[0]
+    partes = [re.sub(r"^Desfeito[:.,]?\s*|\.$", "", x) or "a última ação" for x in feitas]
+    txt = f"Desfiz {len(feitas)}, senhor: {'; '.join(partes)}." if feitas else ""
+    if not recusas and len(feitas) < quantas:
+        txt += " Não havia mais nada para desfazer."
+    return " ".join(x for x in (txt, *recusas) if x)
+
+
+def _desfazer_lembrete_solto() -> str | None:
+    """Lembrete criado fora daqui (nao esta na pilha), se for recente."""
+    from services import lembretes
+    with lembretes._conn() as c:
+        r = c.execute("SELECT criado FROM lembretes WHERE id=?", (lembretes.ultimo_id,)).fetchone()
+    return lembretes.desfazer_ultimo() if r and time.time() - r[0] < pilha.VALE_S else None
+
+
+def _desfazer_volta(v: "pilha.Volta", k: int | None = None, forcar: bool = False) -> tuple[bool, str]:
+    """Desfaz um pedido da pilha (ou so a parte k) e anota no historico."""
+    if v.velha() and not forcar:
+        pilha.recusar(v, k)
+        h = datetime.fromtimestamp(v.ts)
+        oque = f" ({v.assunto(k)})" if v.assunto(k) else ""
+        return False, (f"Isso foi às {h.hour}h{h.minute:02d}{oque}, há mais de meia hora, então não desfiz. "
+                       "Se quiser, diga: desfaz mesmo assim.")
+    nome = v.assunto(k)
+    tirada = pilha.tirar(v, k)
+    if not tirada:
+        return False, "Isso já foi desfeito, senhor."
+    d, registros = tirada
+    deu, txt = _voltar(d)
+    if txt == "Desfeito, senhor." and nome:       # a ferramenta nao diz o que voltou
+        txt = f"Desfeito, senhor: {nome}."
+    ok = all(deu)
+    try:
+        from features import actionlog
+        actionlog.record("friday", "desfazer", {"de": [r for r, bom in zip(registros, deu) if r and bom],
+                                                "resultado": txt, "via": "regra"}, dry_run=False, ok=ok)
+    except Exception as e:
+        log.debug("[CMD] registro do desfazer: %s", e)
+    return ok, txt
+
+
+def desfazer_registro(rid: int) -> tuple[bool, str]:
+    """Botao "Desfazer" de uma linha do historico."""
+    alvo = pilha.do_registro(rid)
+    if not alvo:
+        return False, "Essa ação não dá mais para desfazer, senhor."
+    return _desfazer_volta(*alvo)
 
 
 def _desfazer(d: dict) -> str:
-    from services import lembretes
+    return _voltar(d)[1]
+
+
+def _voltar(d: dict) -> tuple[list[bool], str]:
+    """Desfaz de verdade. Se algo mudou depois da acao, nao mexe e explica.
+    -> (deu certo?, para cada parte; frase)."""
     if d["tipo"] == "ferramentas":       # varias acoes de um pedido so (services/agir.py)
-        falhas = 0
+        deu, motivos = [], []
         for volta in reversed(d["dados"]):
             try:
-                volta()
+                r = volta()
+                if isinstance(r, str) and not r.startswith("Desfeito"):
+                    motivos.append(r)
+                deu.insert(0, not isinstance(r, str) or r.startswith("Desfeito"))
             except Exception as e:
-                falhas += 1
+                deu.insert(0, False)
+                motivos.append(f"{e}." if isinstance(e, RuntimeError) else "")
                 log.warning("[CMD] desfazer: %s", e)
-        n = len(d["dados"])
-        if falhas:
-            return f"Desfiz {n - falhas} de {n} ações, senhor."
-        return "Desfeito, senhor." if n == 1 else f"Desfeito: voltei as {n} ações, senhor."
-    tipo = d["tipo"]
+        n = len(deu)
+        if not all(deu):
+            porque = " ".join(m[0].upper() + m[1:] for m in motivos if m)
+            return deu, f"Desfiz {sum(deu)} de {n} ações, senhor. {porque}".strip()
+        return deu, "Desfeito, senhor." if n == 1 else f"Desfeito: voltei as {n} ações, senhor."
+    pilha.esquecer(d)
+    ok, txt = _voltar_uma(d["tipo"], d["dados"], d)
+    return [ok], txt
+
+
+def _voltar_uma(tipo: str, dados, d: dict) -> tuple[bool, str]:
+    from services import lembretes
     if tipo == "volume":
-        vol, mudo = d["dados"]
-        _run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{vol:.2f}"])
+        vol, mudo = dados
+        agora, depois = _volume_atual(), d.get("depois")
+        if agora and depois and agora != depois:
+            return False, f"O volume mudou depois disso (está em {round(agora[0] * 100)}%), então não mexi, senhor."
+        r = _run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{vol:.2f}"])
         _run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1" if mudo else "0"])
-        return f"Desfeito: volume de volta a {round(vol * 100)}%."
-    if tipo == "midia":
-        inverso = {"Pause": "Play", "Play": "Pause", "Next": "Previous", "Previous": "Next"}[d["dados"]]
-        _mpris(inverso)
-        return "Desfeito."
-    if tipo == "tocar":
-        _mpris("Pause")
-        return "Desfeito: parei a música."
+        if not r or r.returncode != 0:
+            return False, "Não consegui voltar o volume, senhor."
+        return True, f"Desfeito: volume de volta a {round(vol * 100)}%."
+    if tipo in ("midia", "tocar"):
+        metodo = {"Pause": "Play", "Play": "Pause", "Next": "Previous", "Previous": "Next"}[dados] if tipo == "midia" else "Pause"
+        status = _status_midia()
+        if metodo == "Play" and status == "tocando":
+            return False, "A música já voltou a tocar, senhor."
+        if metodo == "Pause" and status == "parado":
+            return False, "A música já está parada, senhor."
+        if dados in ("Next", "Previous") and time.time() - d.get("quando", time.time()) > TROCA_FAIXA_S:
+            return False, "Já passou tempo demais e a faixa deve ter mudado sozinha, então não mexi, senhor."
+        if not _mpris(metodo):
+            return False, "Não consegui: o tocador de música não respondeu, senhor."
+        return True, "Desfeito: parei a música." if tipo == "tocar" else "Desfeito."
     if tipo == "lembrete":
-        return lembretes.desfazer_ultimo() or "Esse lembrete já não existe, senhor."
-    return "Não há nada para desfazer, senhor."
+        era, atual = d.get("era"), _ativos().get(dados)
+        if atual and era and not era[2] and atual != era:
+            return False, f"O lembrete de {atual[0]} foi alterado depois, então não cancelei, senhor."
+        lembretes.ultimo_id = dados
+        r = lembretes.desfazer_ultimo()
+        return bool(r), r or "Esse lembrete já não existe, senhor."
+    if tipo == "lembrete_cancelado":
+        valem = [i for i, (_, quando, dias) in dados.items() if dias or quando > time.time()]
+        if not valem:
+            return False, "O horário desse lembrete já passou, então não voltei ele, senhor."
+        with lembretes._conn() as c:
+            c.executemany("UPDATE lembretes SET feito=0 WHERE id=? AND feito=2", [(i,) for i in valem])
+        textos = [dados[i][0] for i in valem if i in _ativos()]
+        if not textos:
+            return False, "Não consegui voltar esse lembrete, senhor."
+        return True, (f"Desfeito: o lembrete de {textos[0]} está de volta." if len(textos) == 1
+                      else f"Desfeito: {len(textos)} lembretes de volta.")
+    return False, "Não há nada para desfazer, senhor."
 
 
 def executar(i: dict) -> str | dict | None:
-    global _DESFAZER
     it = i["intent"]
     if it == "desfazer":
-        return _x_desfazer()
+        return _x_desfazer(i)
     if it == "hora":
         now = datetime.now()
         return (f"São {now.hour} horas em ponto, senhor." if now.minute == 0
@@ -981,12 +1144,18 @@ def executar(i: dict) -> str | dict | None:
         from services import lembretes
         if it == "lembrete_criar":
             r = lembretes.criar(i["texto"], i["quando"], i.get("timer", False), i.get("dias", ""))
-            _DESFAZER = {"tipo": "lembrete", "dados": lembretes.ultimo_id}
+            novo = lembretes.ultimo_id
+            _guardar_volta({"tipo": "lembrete", "dados": novo, "era": _ativos().get(novo)}, f"lembrete: {i['texto']}")
             return r
         if it == "lembrete_listar":
             return lembretes.listar()
         if it in ("lembrete_feito", "lembrete_pulado", "lembrete_adiar"):
-            return lembretes.responder_disparo(i)
+            antes = lembretes.ultimo_id
+            r = lembretes.responder_disparo(i)
+            if lembretes.ultimo_id not in (None, antes):         # adiar cria outro lembrete
+                novo = lembretes.ultimo_id
+                _guardar_volta({"tipo": "lembrete", "dados": novo}, f"lembrete: {_ativos().get(novo, ('',))[0]}")
+            return r
         if it == "lembrete_historico":
             return lembretes.historico_da_semana()
         if it == "lembrete_hoje":
@@ -1004,7 +1173,14 @@ def executar(i: dict) -> str | dict | None:
             if dia and dia.isdigit():
                 return lembretes.rotina_do_dia(hoje_ + timedelta(days=(int(dia) - hoje_.weekday()) % 7))
             return lembretes.rotina_de_hoje()
-        return lembretes.cancelar(i.get("sobre"), i.get("todos", False))
+        antes = _ativos()
+        r = lembretes.cancelar(i.get("sobre"), i.get("todos", False))
+        depois = _ativos()
+        sairam = {k: v for k, v in antes.items() if k not in depois}
+        if sairam:
+            _guardar_volta({"tipo": "lembrete_cancelado", "dados": sairam},
+                           "lembrete cancelado: " + "; ".join(v[0] for v in sairam.values())[:120])
+        return r
     if it in ("clima", "cotacao", "noticias"):
         from services import info_tempo_real as info
         try:
@@ -1033,7 +1209,7 @@ def executar(i: dict) -> str | dict | None:
     if it == "midia":
         metodo = {"pausar": "Pause", "continuar": "Play", "proxima": "Next", "anterior": "Previous"}[i["acao"]]
         if _mpris(metodo):
-            _DESFAZER = {"tipo": "midia", "dados": metodo}
+            _guardar_volta({"tipo": "midia", "dados": metodo, "quando": time.time()}, f"música: {i['acao']}")
             return {"pausar": "Pausado.", "continuar": "Continuando.", "proxima": "Próxima.",
                     "anterior": "Voltando uma."}[i["acao"]]
         if _mpris_bloqueado:
@@ -1044,16 +1220,40 @@ def executar(i: dict) -> str | dict | None:
         antes = _volume_atual()
         r = _x_volume(i)
         if antes:
-            _DESFAZER = {"tipo": "volume", "dados": antes}
+            _guardar_volta({"tipo": "volume", "dados": antes, "depois": _volume_atual()}, "volume")
         return r
     if it == "tocar":
         r = _x_tocar(i)
         if r and r.startswith("Tocando"):
-            _DESFAZER = {"tipo": "tocar", "dados": None}
+            _guardar_volta({"tipo": "tocar", "dados": None}, f"música: {i['busca']}")
         return r
     if it == "abrir":
         return _x_abrir(i)
     return None
+
+
+# Intencoes que fazem alguma coisa (as outras so respondem) e vao para o historico.
+_ACOES = frozenset({"tocar", "midia", "volume", "abrir", "lembrete_criar", "lembrete_cancelar", "lembrete_feito",
+                    "lembrete_pulado", "lembrete_adiar", "construir", "construtor_editar", "construtor_desfazer",
+                    "construtor_abrir", "programar", "programador_editar", "programador_testar", "pentest_voz",
+                    "ti_rede", "ti_portas", "ti_site", "ti_auditoria"})
+_NAO_DEU = re.compile(r"^(?:n[aã]o |nenhum|o spotify (?:recusou|n[aã]o respondeu))", re.I)
+
+
+def _registrar(i: dict, r: str | dict | None) -> int | None:
+    """Anota a acao da regra fixa. So try_command chama: o que vem por ferramenta
+    passa direto por executar() e ja e anotado em services/ferramentas."""
+    txt = str((r.get("card") or r.get("fala") or "") if isinstance(r, dict) else r or "").strip()
+    if i["intent"] not in _ACOES or not txt or txt.endswith("?"):       # pergunta de volta: nada foi feito
+        return None
+    try:
+        from features import actionlog
+        args = {k: v[:200] if isinstance(v, str) else v for k, v in i.items() if k != "intent"}
+        return actionlog.record("friday", i["intent"], {"argumentos": args, "resultado": txt[:500], "via": "regra"},
+                                dry_run=False, ok=not _NAO_DEU.match(txt))
+    except Exception as e:
+        log.debug("[CMD] registro: %s", e)
+        return None
 
 
 def try_command(message: str, sessao: str = "default") -> str | dict | None:
@@ -1062,7 +1262,35 @@ def try_command(message: str, sessao: str = "default") -> str | dict | None:
     i = entender(message, sessao, usar_llm=desktop)
     if not i:
         return None
-    r = executar(i)
+    antes = pilha.ultima()
+    try:
+        r = executar(i)
+    except Exception as e:
+        _registrar(i, f"Não deu certo: {type(e).__name__}.")
+        raise
     if r:
         log.info("[CMD] %r -> %s -> %s", message, i, r)
+    registro, volta = _registrar(i, r), pilha.ultima()
+    if volta is not None and volta is not antes and volta.direta:
+        volta.registros, volta.direta = [registro], False
     return r
+
+
+class _Modulo(types.ModuleType):
+    """`ca._DESFAZER = {...}` empilha e `ca._DESFAZER = None` esvazia: agir.py,
+    os extras e os testes escrevem direto na variavel."""
+
+    @property
+    def _DESFAZER(self) -> dict | None:
+        v = pilha.ultima()
+        return v.d if v else None
+
+    @_DESFAZER.setter
+    def _DESFAZER(self, d: dict | None) -> None:
+        if d is None:
+            pilha.limpar()
+        else:
+            pilha.guardar(d)
+
+
+sys.modules[__name__].__class__ = _Modulo
