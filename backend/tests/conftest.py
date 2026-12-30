@@ -61,6 +61,24 @@ os.environ["JARVIS_OLLAMA_URL"] = "http://127.0.0.1:11434"
 
 import pytest
 
+# ── Cliente de WebSocket do Starlette 0.38: aviso perdido ─────────────────────
+# Ele confere a fila, cria o evento e espera. Mensagem enviada entre conferir e
+# criar nao acordava ninguem, e o teste ficava preso para sempre (3 de 5 vezes
+# no CI com Python 3.12). Conferir de novo depois de criar fecha a janela.
+import anyio
+from starlette.testclient import WebSocketTestSession
+
+
+async def _asgi_receive(self):
+    while self._receive_queue.empty():
+        self._queue_event = anyio.Event()
+        if self._receive_queue.empty():
+            await self._queue_event.wait()
+    return self._receive_queue.get()
+
+
+WebSocketTestSession._asgi_receive = _asgi_receive
+
 # ── Constantes ────────────────────────────────────────────────────────────────
 TEST_SECRET = "deadbeef" * 8   # 64 chars hex — chave de teste
 TEST_DEVICE = "test_device"
