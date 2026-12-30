@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import sqlite3
 import time
 import uuid
@@ -26,7 +27,7 @@ log = logging.getLogger("jarvis.tasks")
 
 _MAX_TASKS = 200
 _TASK_TTL  = 86400  # 24h de persistência
-_DB_PATH = Path(__file__).parent.parent / "data" / "tasks.db"
+_DB_PATH = Path(os.getenv("JARVIS_TASKS_DB") or Path(__file__).parent.parent / "data" / "tasks.db")
 _DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 # ── In-memory cache (rápido para tarefas ativas) + SQLite (persistência) ──────

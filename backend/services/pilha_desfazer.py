@@ -165,6 +165,11 @@ def _das_ferramentas(voltas: list) -> tuple[list[int | None], list[str]]:
             linhas.remove(linha)
             _ligados.append(linha["id"])
         regs.insert(0, linha["id"] if linha else None)
+        if linha and not rotulo and nome not in ROTULOS:        # extra: a frase que ela disse, nao o nome interno
+            dito = re.split(r"(?<=[^\d\s])[.!](?:\s|$)|(?<=\d)[.!](?:\s|$)|\n", str(linha["detail"].get("resultado") or ""))[0].strip(" :")
+            dito = re.sub(r",? senhor\b", "", dito)
+            assuntos.insert(0, (dito[:1].lower() + dito[1:])[:160] or nome.replace("_", " "))
+            continue
         resto = _valores(linha["detail"].get("argumentos")) if linha else ""
         rotulo = rotulo or ROTULOS.get(nome, nome.replace("_", " "))
         assuntos.insert(0, f"{rotulo}: {resto}"[:160] if resto else rotulo)

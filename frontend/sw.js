@@ -8,7 +8,7 @@
  * - WebSocket: ignorado pelo SW.
  */
 
-const CACHE_NAME = 'friday-v21';
+const CACHE_NAME = 'friday-v22';
 
 const PRECACHE_ASSETS = ['/', '/manifest.json'];
 

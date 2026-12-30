@@ -468,9 +468,9 @@ async def startup():
     asyncio.create_task(_lembretes())
     if os.getenv('JARVIS_TEST_MODE') != '1' and os.getenv('JARVIS_NO_DESKTOP') != '1':
         from services import base_pessoal
-        import extras
         asyncio.create_task(base_pessoal.laco())
-        extras.iniciar(asyncio.get_running_loop(), _falar_ao_dono)
+    import extras
+    extras.iniciar(asyncio.get_running_loop(), _falar_ao_dono, lacos=os.getenv('JARVIS_NO_DESKTOP') != '1')
     asyncio.create_task(_prewarm_ollama())
     asyncio.create_task(_check_model_health())
 

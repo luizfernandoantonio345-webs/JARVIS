@@ -163,11 +163,12 @@ def montar(app) -> None:
                 log.warning("[EXTRA] rotas de %s: %s", nome(m), e)
 
 
-def iniciar(loop: asyncio.AbstractEventLoop, falar: Callable[..., Awaitable] | None = None) -> None:
+def iniciar(loop: asyncio.AbstractEventLoop, falar: Callable[..., Awaitable] | None = None,
+            lacos: bool = True) -> None:
     """Liga os lacos de fundo. `falar(texto)` = a voz e o aviso da Friday."""
     global _loop, _falar
     _loop, _falar = loop, falar
-    if os.getenv("JARVIS_TEST_MODE") == "1":
+    if os.getenv("JARVIS_TEST_MODE") == "1" or not lacos:
         return
 
     async def rodar(m, f):
