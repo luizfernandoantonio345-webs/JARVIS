@@ -38,20 +38,19 @@ class _Falso:
 def test_pedido_ao_claude(monkeypatch):
     falso = _Falso()
     monkeypatch.setattr(ls, "_claude_cliente", falso)
-    msgs = [{"role": "system", "content": "persona"}, {"role": "assistant", "content": "oi"},
-            {"role": "user", "content": "capital da Austrália?"}]
-    assert ls._call_claude(msgs) == "Camberra."
+    envio = ls.Envio("capital da Austrália?")
+    assert ls._call_claude(envio) == "Camberra."
     p = falso.pedidos[0]
-    assert p["system"] == "persona" and p["messages"] == [{"role": "user", "content": "capital da Austrália?"}]
+    assert p["system"] == ls.cerebro.INSTRUCAO and p["messages"] == [{"role": "user", "content": "capital da Austrália?"}]
     assert p["model"] == ls.CLAUDE_MODEL and p["fallbacks"] == "default"
     assert "server-side-fallback-2026-07-01" in p["betas"] and p["output_config"] == {"effort": ls.CLAUDE_EFFORT}
-    assert "".join(ls._stream_claude(msgs)) == "Camberra."
+    assert "".join(ls._stream_claude(envio)) == "Camberra."
 
 
 def test_recusa_vira_erro_para_cair_no_local(monkeypatch):
     monkeypatch.setattr(ls, "_claude_cliente", _Falso(stop="refusal"))
     with pytest.raises(RuntimeError):
-        ls._call_claude([{"role": "user", "content": "x"}])
+        ls._call_claude(ls.Envio("x"))
 
 
 def test_modelo_padrao_atual():

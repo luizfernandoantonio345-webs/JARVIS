@@ -1,16 +1,22 @@
 """
 Servico de LLM: escolhe o provedor e prepara a conversa.
 
-Roteamento:
-  force_local=True  -> sempre Ollama
-  force_api=True    -> API externa primeiro (Claude -> OpenAI -> Ollama)
-  padrao            -> o ComplexityScorer decide (so importa com chave de API)
+Roteamento (JARVIS_CEREBRO, ver extras/_cerebro.py):
+  perguntar (padrao) -> tudo local; o modelo grande so por perguntar_ao_grande(),
+                        depois do "sim" do Senhor (extras/cerebro_hibrido.py)
+  local              -> tudo local, sempre
+  auto               -> pergunta dificil da conversa vai ao modelo grande
+  force_local=True   -> Ollama em qualquer modo
+  force_api=True     -> em auto, dispensa a nota de dificuldade. NAO e permissao.
+
+Para fora vai so um Envio (a pergunta). Tarefa de agente, documento ou JSON
+depende de um prompt que nao sai do PC, entao fica sempre no modelo local.
 
   interno=True      -> chamada de maquina (JSON de intencao, roteador, agentes,
                        planejador, geracao de codigo): vai ao modelo como veio,
                        sem persona e sem compactacao. Falha levanta LLMIndisponivel.
   interno=False     -> conversa com o Senhor: entra a persona (a curta no modelo
-                       local, a longa na API). Falha devolve o aviso "Friday offline".
+                       local). Falha devolve o aviso "Friday offline".
 
 As duas chaves sao opcionais; sem elas tudo roda local.
 """
@@ -29,6 +35,8 @@ import httpx
 from ai.client import OllamaErro, OllamaIndisponivel, get_ai_client, is_ollama_available
 from config import get_config
 from core.jarvis_persona import inject_system_persona
+from extras import _cerebro as cerebro
+from extras._cerebro import Envio, SemGrande
 
 log = logging.getLogger(__name__)
 
@@ -87,13 +95,17 @@ _COMPLEX_SIGNALS: list[tuple[str, float]] = [
     (r"```[\s\S]{300,}```", 0.30),
     (r"\b(traceback|stack.?trace|exception|segfault|memory.?leak)\b", 0.20),
     (r"\?.*\?.*\?", 0.15),
+    (r"\b(vantagens e desvantagens|pr[oó]s e contras|quando (?:vale a pena )?usar)\b", 0.20),
+    (r"\b(demonstr(?:e|ar) (?:que|o|a)|prov[ae] que|projet[ae]r? (?:um|uma|o|a))\b", 0.30),
+    (r"\b(microsservi[cç]os?|sistemas? distribu[ií]d[oa]s?|escalabilidade|concorr[eê]ncia|consist[eê]ncia|idempot[eê]ncia|"
+     r"complexidade|algoritmos?|teorema|event sourcing|cqrs|sharding|deadlocks?|race conditions?)\b", 0.20),
     (r"\b(refactor|optimize|migrate|implement|build|create a system|refator\w*|otimiz\w*|migr\w*|implement\w*)\b", 0.20),
 ]
 
 _SIMPLE_SIGNALS: list[tuple[str, float]] = [
     (r"^(hi|hello|hey|oi|olá|tudo bem|como vai)[^a-z]*$", 0.40),
     (r"^.{1,40}$", 0.20),
-    (r"\b(is|are|do|does|can|will|should)\b.{0,60}\?$", 0.15),
+    (r"\b(is|are|do (?:you|i|we)|does|can|will|should)\b.{0,60}\?$", 0.15),
 ]
 
 
@@ -125,10 +137,53 @@ def classify_complexity(messages: list[dict]) -> ComplexityLevel:
     return ComplexityLevel.SIMPLE
 
 
-def _usa_api(messages: list[dict], force_local: bool, force_api: bool) -> bool:
-    if force_local or not (_ANTHROPIC_KEY or _OPENAI_KEY):
-        return False
-    return force_api or classify_complexity(messages) == ComplexityLevel.COMPLEX
+def dificil(pergunta: str) -> bool:
+    """So a pergunta conta: a persona e o historico deixavam qualquer "oi" com cara de dificil."""
+    return classify_complexity([{"role": "user", "content": pergunta}]) == ComplexityLevel.COMPLEX
+
+
+# ── Modelo grande: quando pode ────────────────────────────────────────────────
+
+NOMES = {"claude": "Claude", "openai": "ChatGPT"}
+
+
+def grande(quem: str = "") -> str:
+    """O provedor a usar ("claude", "openai" ou ""). `quem` = o que o Senhor pediu pelo nome."""
+    com_chave = [n for n, chave in (("claude", _ANTHROPIC_KEY), ("openai", _OPENAI_KEY)) if chave]
+    return next((n for n in com_chave if quem in ("", n)), "")
+
+
+def por_que_nao_grande(quem: str = "") -> str:
+    """Frase para o Senhor quando o modelo grande nao pode ser usado; "" = pode."""
+    if cerebro.modo() == "local":
+        return "O modelo grande está desligado (JARVIS_CEREBRO=local no .env), senhor: respondo só com o modelo local."
+    if not grande(quem):
+        nome = NOMES.get(quem, "modelo grande")
+        chave = "JARVIS_OPENAI_API_KEY" if quem == "openai" else "JARVIS_ANTHROPIC_API_KEY"
+        return f"Não tenho a chave do {nome} ({chave} no .env), senhor: sem ela respondo só com o modelo local."
+    if cerebro.usadas_hoje() >= cerebro.limite():
+        return cerebro.frase_limite()
+    return ""
+
+
+# O que veio da internet ou dos documentos fica aqui; sem isso a resposta de fora seria pior.
+_COM_MATERIAL = ("RESULTADOS DA INTERNET", "[CONTEXTO RELEVANTE")
+
+
+def _envio_automatico(messages: list[dict], force_local: bool, force_api: bool) -> Envio | None:
+    """No modo auto: a pergunta que pode sair sem consultar o Senhor, ou None (fica local)."""
+    if force_local or cerebro.modo() != "auto" or not grande():
+        return None
+    from services.session_store import SYSTEM_PROMPT
+    sistemas = [str(m.get("content", "")) for m in messages if m.get("role") == "system"]
+    if sistemas and not sistemas[0].startswith(SYSTEM_PROMPT):
+        return None                              # prompt de agente ou de tarefa: nao e a conversa
+    if any(marca in x for x in sistemas for marca in _COM_MATERIAL):
+        return None
+    pergunta = str(messages[-1].get("content", "")) if messages and messages[-1].get("role") == "user" else ""
+    if not cerebro.vai_sozinha(pergunta) or not (force_api or dificil(pergunta)):
+        return None
+    return Envio(pergunta)
 
 
 # ── Provedores ────────────────────────────────────────────────────────────────
@@ -139,15 +194,31 @@ def _call_ollama(messages: list[dict], timeout: int | None = None, compactar: bo
     return sanitizar(get_ai_client().responder(messages, timeout=timeout, compactar=compactar))
 
 
-def _call_openai(messages: list[dict]) -> str:
-    resp = httpx.post(
-        OPENAI_API_URL,
-        headers={"Authorization": f"Bearer {_OPENAI_KEY}"},
-        json={"model": OPENAI_MODEL, "messages": messages, "temperature": 0.7},
-        timeout=API_TIMEOUT,
-    )
-    resp.raise_for_status()
-    return resp.json()["choices"][0]["message"]["content"]
+def _conferir(envio: Envio) -> Envio:
+    """Ultima porta antes da rede: quem chama direto com uma lista de mensagens nao passa."""
+    if not isinstance(envio, Envio):
+        raise SemGrande("Isso não sai deste PC sem a permissão do senhor.")
+    return envio
+
+
+def _uso(uso: dict, dados, entrada: str, saida: str) -> None:
+    pega = dados.get if isinstance(dados, dict) else lambda k: getattr(dados, k, None)
+    uso["entrada"], uso["saida"] = pega(entrada) or 0, pega(saida) or 0
+
+
+def _call_openai(envio: Envio) -> str:
+    msgs = _conferir(envio).mensagens
+    with cerebro.chamada("openai:" + OPENAI_MODEL) as uso:
+        resp = httpx.post(
+            OPENAI_API_URL,
+            headers={"Authorization": f"Bearer {_OPENAI_KEY}"},
+            json={"model": OPENAI_MODEL, "messages": msgs, "temperature": 0.7},
+            timeout=API_TIMEOUT,
+        )
+        resp.raise_for_status()
+        dados = resp.json()
+        _uso(uso, dados.get("usage") or {}, "prompt_tokens", "completion_tokens")
+        return dados["choices"][0]["message"]["content"]
 
 
 # Claude pelo SDK oficial (anthropic). Recusa do modelo: o proprio servidor
@@ -168,43 +239,41 @@ def _cliente_claude():
     return _claude_cliente
 
 
-def _pedido_claude(messages: list[dict]) -> dict:
-    system = "\n\n".join(str(m["content"]) for m in messages if m["role"] == "system")
-    conversa = [{"role": m["role"], "content": str(m["content"])} for m in messages
-                if m["role"] in ("user", "assistant")]
-    while conversa and conversa[0]["role"] != "user":   # a API comeca pelo usuario
-        conversa.pop(0)
-    pedido = {"model": CLAUDE_MODEL, "max_tokens": CLAUDE_MAX_TOKENS, "messages": conversa,
-              "output_config": {"effort": CLAUDE_EFFORT}, "betas": _BETAS_CLAUDE, "fallbacks": "default"}
-    if system:
-        pedido["system"] = system
-    return pedido
+def _pedido_claude(envio: Envio) -> dict:
+    sistema, pergunta = _conferir(envio).mensagens
+    return {"model": CLAUDE_MODEL, "max_tokens": CLAUDE_MAX_TOKENS, "system": sistema["content"], "messages": [pergunta],
+            "output_config": {"effort": CLAUDE_EFFORT}, "betas": _BETAS_CLAUDE, "fallbacks": "default"}
 
 
-def _call_claude(messages: list[dict]) -> str:
-    r = _cliente_claude().beta.messages.create(**_pedido_claude(messages))
-    if r.stop_reason == "refusal":
-        raise RuntimeError("Claude recusou o pedido")
-    return "".join(b.text for b in r.content if b.type == "text")
+def _call_claude(envio: Envio) -> str:
+    pedido = _pedido_claude(envio)
+    with cerebro.chamada("claude:" + CLAUDE_MODEL) as uso:
+        r = _cliente_claude().beta.messages.create(**pedido)
+        _uso(uso, getattr(r, "usage", None), "input_tokens", "output_tokens")
+        if r.stop_reason == "refusal":
+            raise RuntimeError("Claude recusou o pedido")
+        return "".join(b.text for b in r.content if b.type == "text")
 
 
-def _tentar_api(messages: list[dict]) -> str | None:
-    """Claude, depois OpenAI. None se nenhuma respondeu (cai no local)."""
-    if _ANTHROPIC_KEY:
-        try:
-            result = _call_claude(messages)
-            _origem("claude:" + CLAUDE_MODEL)
-            return result
-        except Exception as exc:
-            log.warning("Claude falhou: %s — tentando o proximo", exc)
-    if _OPENAI_KEY:
-        try:
-            result = _call_openai(messages)
-            _origem("openai:" + OPENAI_MODEL)
-            return result
-        except Exception as exc:
-            log.warning("OpenAI falhou: %s — caindo no modelo local", exc)
-    return None
+def perguntar_ao_grande(pergunta: str, quem: str = "") -> str:
+    """Manda SO a pergunta a UM provedor. Quem chama ja tem a permissao do Senhor para
+    esse provedor; por isso a falha do Claude nao passa a pergunta para a OpenAI.
+    Levanta SemGrande com a frase do motivo."""
+    if (motivo := por_que_nao_grande(quem)):
+        raise SemGrande(motivo)
+    nome = grande(quem)
+    chamar, modelo = (_call_claude, CLAUDE_MODEL) if nome == "claude" else (_call_openai, OPENAI_MODEL)
+    try:
+        texto = (chamar(Envio(pergunta)) or "").strip()
+    except SemGrande:
+        raise
+    except Exception as exc:
+        log.warning("%s falhou: %s", nome, exc)
+        texto = ""
+    if not texto:
+        raise SemGrande(f"O {NOMES[nome]} não respondeu agora, senhor.")
+    _origem(f"{nome}:{modelo}")
+    return texto
 
 
 # ── API publica ───────────────────────────────────────────────────────────────
@@ -219,18 +288,15 @@ def call_llm(
     """Resposta completa do provedor escolhido (ver docstring do modulo)."""
     if interno:
         try:
-            if _usa_api(messages, force_local, force_api):
-                result = _tentar_api(messages)
-                if result is not None:
-                    return result
             result = _call_ollama(messages, timeout=timeout, compactar=False)
             _origem_local()
             return result
         except (OllamaIndisponivel, OllamaErro) as exc:
             raise LLMIndisponivel(str(exc)) from exc
 
-    # Sem chave de API e Ollama fora: nem monta a conversa
-    if not (_ANTHROPIC_KEY or _OPENAI_KEY) and not is_ollama_available():
+    envio = _envio_automatico(messages, force_local, force_api)
+    # Nada vai para fora e Ollama parado: nem monta a conversa
+    if envio is None and not is_ollama_available():
         return mensagem_offline()
 
     messages = inject_system_persona(messages)
@@ -246,10 +312,12 @@ def call_llm(
         except Exception as exc:
             log.debug("modelo proprio indisponivel: %s", exc)
 
-    if _usa_api(messages, force_local, force_api):
-        result = _tentar_api(messages)
-        if result is not None:
-            return result
+    if envio is not None:
+        try:
+            if (texto := "".join(_stream_grande(envio))):
+                return texto
+        except Exception as exc:
+            log.warning("modelo grande falhou no meio: %s; caindo no local", exc)
     try:
         result = _call_ollama(messages, timeout=timeout)
     except (OllamaIndisponivel, OllamaErro) as exc:
@@ -259,14 +327,16 @@ def call_llm(
     return result
 
 
-def _stream_openai(messages: list[dict]):
+def _stream_openai(envio: Envio):
     """Tokens da API da OpenAI."""
     import json as _json
-    with httpx.stream(
+    msgs = _conferir(envio).mensagens
+    with cerebro.chamada("openai:" + OPENAI_MODEL) as uso, httpx.stream(
         "POST",
         OPENAI_API_URL,
         headers={"Authorization": f"Bearer {_OPENAI_KEY}"},
-        json={"model": OPENAI_MODEL, "messages": messages, "temperature": 0.7, "stream": True},
+        json={"model": OPENAI_MODEL, "messages": msgs, "temperature": 0.7, "stream": True,
+              "stream_options": {"include_usage": True}},
         timeout=API_TIMEOUT,
     ) as resp:
         resp.raise_for_status()
@@ -274,18 +344,47 @@ def _stream_openai(messages: list[dict]):
             if not line or line == "data: [DONE]" or not line.startswith("data: "):
                 continue
             try:
-                delta = _json.loads(line[6:])["choices"][0]["delta"].get("content", "")
+                dados = _json.loads(line[6:])
+                if dados.get("usage"):
+                    _uso(uso, dados["usage"], "prompt_tokens", "completion_tokens")
+                delta = dados["choices"][0]["delta"].get("content", "")
             except Exception:
                 continue
             if delta:
                 yield delta
 
 
-def _stream_claude(messages: list[dict]):
+def _stream_claude(envio: Envio):
     """Tokens do Claude em streaming (SDK oficial)."""
-    with _cliente_claude().beta.messages.stream(**_pedido_claude(messages)) as stream:
+    pedido = _pedido_claude(envio)
+    with cerebro.chamada("claude:" + CLAUDE_MODEL) as uso, _cliente_claude().beta.messages.stream(**pedido) as stream:
         for texto in stream.text_stream:
             yield texto
+        final = getattr(stream, "get_final_message", None)
+        if final:
+            _uso(uso, getattr(final(), "usage", None), "input_tokens", "output_tokens")
+
+
+def _stream_grande(envio: Envio):
+    """Tokens do primeiro provedor que responder (modo auto). Nenhum: nao emite nada.
+    Falha depois do primeiro token sobe: quem chama ja mostrou parte da resposta."""
+    for nome, provedor, chave, modelo in (("claude", _stream_claude, _ANTHROPIC_KEY, CLAUDE_MODEL),
+                                          ("openai", _stream_openai, _OPENAI_KEY, OPENAI_MODEL)):
+        if not chave:
+            continue
+        emitiu = False
+        try:
+            for tok in provedor(envio):
+                if not emitiu:
+                    _origem(f"{nome}:{modelo}")
+                    emitiu = True
+                yield tok
+            if emitiu:
+                return
+        except Exception as exc:
+            if emitiu:
+                raise
+            log.warning("%s falhou: %s; tentando o proximo", nome, exc)
 
 
 def call_llm_stream(
@@ -301,27 +400,16 @@ def call_llm_stream(
     primeiro token o erro sobe (quem chama ja mostrou parte da resposta).
     Falha do modelo local levanta OllamaIndisponivel/OllamaErro.
     """
+    envio = None if interno else _envio_automatico(messages, force_local, force_api)
+    if envio is not None:
+        emitiu = False
+        for tok in _stream_grande(envio):
+            emitiu = True
+            yield tok
+        if emitiu:
+            return
     if not interno:
         messages = inject_system_persona(messages)
-
-    if _usa_api(messages, force_local, force_api):
-        for nome, provedor, chave in (("claude", _stream_claude, _ANTHROPIC_KEY),
-                                      ("openai", _stream_openai, _OPENAI_KEY)):
-            if not chave:
-                continue
-            emitiu = False
-            try:
-                for tok in provedor(messages):
-                    if not emitiu:
-                        _origem(f"{nome}:" + (CLAUDE_MODEL if nome == "claude" else OPENAI_MODEL))
-                        emitiu = True
-                    yield tok
-                if emitiu:
-                    return
-            except Exception as exc:
-                if emitiu:
-                    raise
-                log.warning("%s stream falhou: %s — tentando o proximo", nome, exc)
 
     _origem_local()
     yield from get_ai_client().stream(messages, compactar=not interno)
@@ -344,5 +432,6 @@ def get_model_info() -> dict:
         "openai_available": bool(_OPENAI_KEY),
         "claude_model": CLAUDE_MODEL if _ANTHROPIC_KEY else None,
         "openai_model": OPENAI_MODEL if _OPENAI_KEY else None,
+        "cerebro": cerebro.modo(),
         "complex_threshold": COMPLEX_THRESHOLD,
     }
