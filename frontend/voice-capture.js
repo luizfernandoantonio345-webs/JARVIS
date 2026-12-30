@@ -112,7 +112,7 @@
     const acima = rms > limiar && agora >= _surdoAte;
     cap.seguidos = acima ? (cap.seguidos || 0) + 1 : 0;
     const fala = acima && (cap.ouviuFala || cap.seguidos >= FALA_MIN_BLOCOS);
-    if (fala) { cap.ultimaFala = agora; cap.ouviuFala = true; cap.pico = Math.max(cap.pico, rms); }
+    if (fala) { if (!cap.ouviuFala) cap.falaEm = agora; cap.ultimaFala = agora; cap.ouviuFala = true; cap.pico = Math.max(cap.pico, rms); }
     const dur = agora - cap.inicio;
     const pausa = agora - cap.ultimaFala;
     // Disse so "Friday" e parou: bipe na hora e continua gravando o comando
@@ -170,7 +170,7 @@
     if (!c) return;
     if (motivo === 'sem_fala') return c.resolver({ motivo, wav: null });
     const total = c.blocos.reduce((a, b) => a + b.length, 0);
-    c.resolver({ motivo, wav: _juntar(c), segundos: total / ctx.sampleRate, estendida: c.estendida,
+    c.resolver({ motivo, falaEm: c.falaEm, wav: _juntar(c), segundos: total / ctx.sampleRate, estendida: c.estendida,
                  previa: c.previa && c.previa.fala === c.ultimaFala ? c.previa.res : null });
   }
 
@@ -205,7 +205,8 @@
   /**
    * Grava um comando. preRollMs: quanto do passado incluir (a frase ja
    * comecada). jaFalando: true quando o Chrome ja ouviu fala (nao esperar o
-   * inicio). Resolve {motivo, wav: Blob|null, previa: Promise|null}.
+   * inicio). Resolve {motivo, wav: Blob|null, previa: Promise|null, falaEm: hora
+   * (performance.now) em que a fala comecou}.
    * aoPausar(wav, estendida): transcreve durante a pausa (ver _adiantar).
    */
   function capturar({ preRollMs = 2500, jaFalando = true, esperaFalaMs = ESPERA_FALA_MS,
@@ -220,7 +221,7 @@
         blocos: [pre], amostras: pre.length, maxPre: Math.ceil(ctx.sampleRate * 0.5), aparar,
         inicio: agora, ultimaFala: agora,
         ouviuFala: jaFalando, esperaFala: esperaFalaMs, resolver,
-        soWake, aoSoWake, aoPausar, estendida: false, pico: 0,
+        soWake, aoSoWake, aoPausar, estendida: false, pico: 0, falaEm: agora,
       };
     });
   }
