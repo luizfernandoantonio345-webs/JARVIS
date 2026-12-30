@@ -411,9 +411,14 @@ VAD_LIMIAR_ESPERANDO = 0.3
 
 
 def _rodar_whisper(modelo, x, vad_limiar: float = VAD_LIMIAR, beam: int = 5):
+    try:
+        from extras import entrevistadora
+        idioma = (entrevistadora.escuta() or {}).get("idioma") or "pt"     # entrevista em ingles
+    except Exception:
+        idioma = "pt"
     segs, _info = modelo.transcribe(
         x,
-        language="pt",
+        language=idioma,
         beam_size=beam,
         initial_prompt=vocabulario(),
         condition_on_previous_text=False,

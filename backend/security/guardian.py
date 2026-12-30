@@ -31,7 +31,8 @@ log = logging.getLogger("jarvis.security.guardian")
 # qualquer trecho de codigo (crase, SELECT ... FROM, ../, <script>) como
 # injecao e banía o aparelho do proprio dono. Sem token continua 401, e
 # limite de requisicoes, armadilhas e scanner valem igual.
-_ROTAS_CONVERSA = frozenset({"/chat", "/chat/", "/chat/stream", "/chat/process"})
+_ROTAS_CONVERSA = frozenset({"/chat", "/chat/", "/chat/stream", "/chat/process",
+                            "/x/arquivos_soltos/enviar"})     # arquivo dele pode ter SQL ou ../
 
 
 class JarvisGuardian:

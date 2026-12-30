@@ -761,6 +761,8 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
     # If none provided, generate a new one and return it so the client can persist it.
     if not session_id:
         session_id = f'ws_{uuid.uuid4().hex[:16]}'
+    from services import permissoes
+    permissoes.marcar_origem(session_id, bool(ws.client) and ws.client.host in ('127.0.0.1', '::1', 'testclient'))
 
     try:
         init_msg = idle_msg('Friday online. Awaiting your command, Sir.')
@@ -865,7 +867,7 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
                                             'full_response': full[:300]})
                         if full:
                             asyncio.create_task(_speak_bg(full))
-                        await manager.broadcast(speaking_msg(full[:200]))
+                        await ws.send_json(speaking_msg(full[:200]))      # so a tela que pediu fala
                         continue
                     # Laço indisponível: cai no caminho de conversa sem reclamar.
 
@@ -887,7 +889,7 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
             fala = r.get('fala') or full
             if fala:
                 asyncio.create_task(_speak_bg(fala))
-            await manager.broadcast(speaking_msg(fala[:200]))
+            await ws.send_json(speaking_msg(fala[:200]))
 
     except WebSocketDisconnect:
         log.info('[WS] Desconectado: %s', session_id)

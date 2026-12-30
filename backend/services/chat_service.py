@@ -33,8 +33,8 @@ import time
 from typing import Generator, Iterable, Iterator
 
 from services.llm_service import call_llm, call_llm_stream
-from services.memory_service import get_memory, save_memory
-from services.session_store import SYSTEM_PROMPT, append_message, get_history
+from services.memory_service import get_memory, privada, save_memory
+from services.session_store import SYSTEM_PROMPT, append_message, append_turno, get_history  # noqa: F401
 
 log = logging.getLogger(__name__)
 
@@ -193,8 +193,7 @@ def _persist_response(session_id: str, message: str, response: str, action: str)
     if (session_id or "").startswith(PREFIXO_PROVA) or not response:
         return
     message = _raw_query(message)
-    append_message(session_id, "user", message)
-    append_message(session_id, "assistant", response)
+    append_turno(session_id, message, response)
     save_memory(session_id, message, response, action=action)
 
 
@@ -704,7 +703,7 @@ def com_caderno(eventos: Iterable[Evento], session_id: str, pergunta: str, regis
             caminho = "web" if ev.get("action") == "web" else "modelo"
     if isinstance(registrar[0], str):
         pergunta = registrar[0]
-    if not registrar[0]:
+    if not registrar[0] or privada(session_id):
         return
     origem = llm_service.ultima_origem() or origem
     ms = int(time.monotonic() * 1000 - t0)

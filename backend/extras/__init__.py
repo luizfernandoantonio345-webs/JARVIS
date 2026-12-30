@@ -64,6 +64,8 @@ def modulos() -> list[ModuleType]:
                 except Exception as e:
                     _falhas[info.name] = f"{type(e).__name__}: {e}"
                     log.warning("[EXTRA] %s nao carregou: %s", info.name, e)
+            # com pergunta no ar, a fala inteira e a resposta da entrevista
+            _modulos.sort(key=lambda m: not m.__name__.endswith(".entrevistadora"))
         return _modulos
 
 

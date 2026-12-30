@@ -1262,6 +1262,9 @@ def try_command(message: str, sessao: str = "default") -> str | dict | None:
     i = entender(message, sessao, usar_llm=desktop)
     if not i:
         return None
+    from extras import permissoes as px
+    if (q := px.da_regra(i, sessao, message)):               # "sempre pergunta antes de abrir programas"
+        return {"card": q[0], "fala": q[1]}
     antes = pilha.ultima()
     try:
         r = executar(i)

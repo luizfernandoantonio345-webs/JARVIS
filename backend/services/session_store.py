@@ -188,7 +188,16 @@ def _podar(conn: sqlite3.Connection, sessao: str, conversa: str) -> None:
                  f"(SELECT id FROM session_messages WHERE {onde} ORDER BY id DESC LIMIT 1 OFFSET ?)", (valor, valor, teto))
 
 
+_so_em_memoria: Dict[str, deque] = {}            # conversa privada: nunca toca o disco
+
+
 def _gravar(sessao: str, linhas: List[tuple[str, str]], tela: int = 0) -> None:
+    from services.memory_service import privada
+    if privada(sessao):
+        if not tela:
+            _so_em_memoria.setdefault(sessao, deque(maxlen=20)).extend(linhas)
+        return
+    _so_em_memoria.pop(sessao, None)
     with _escrever() as conn:
         c = _conversa(conn, sessao)
         if tela and not c:
@@ -217,7 +226,8 @@ def get_history(session_id: str) -> List[Dict[str, str]]:
         onde, valor = _onde(conn, session_id)
         linhas = conn.execute(f"SELECT role, content FROM session_messages WHERE {onde} AND tela = 0 "
                               "ORDER BY id DESC LIMIT ?", (valor, _SESSION_HISTORY_CAP)).fetchall()
-    return [{"role": r["role"], "content": r["content"]} for r in reversed(linhas)]
+    salvas = [{"role": r["role"], "content": r["content"]} for r in reversed(linhas)]
+    return salvas + [{"role": p, "content": t} for p, t in _so_em_memoria.get(session_id, ())]
 
 
 def append_message(session_id: str, role: str, content: str) -> None:

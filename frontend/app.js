@@ -559,7 +559,9 @@ function connectWS(){
     setTimeout(connectWS,_wsBackoff(wsRetry));
   }
 }
-function reconnectWS(){wsRetry=0;if(ws){try{ws.close();}catch(e){}}connectWS();}
+// sem tirar o onclose, a conexao velha tambem reconectava: duas conexoes na
+// mesma janela, e cada resposta falada duas vezes
+function reconnectWS(){wsRetry=0;if(ws){ws.onclose=ws.onerror=ws.onmessage=null;try{ws.close();}catch(e){}}connectWS();}
 // ── HEALTH POLL ──
 async function pollHealth(){
   try{

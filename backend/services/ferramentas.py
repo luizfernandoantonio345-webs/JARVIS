@@ -488,16 +488,16 @@ def guardar_fato(fato: str) -> Resultado:
         return Resultado(False, "Não entendi o que devo guardar.")
     if _SIGILO.search(fato):
         return Resultado(False, "Não guardo senhas nem dados de cartão na memória, senhor. Use um gerenciador de senhas.")
-    chave = f"fato_{int(time.time() * 1000)}"
-    r = sm.save_memory({"category": "notes", "key": chave, "value": fato})
-    if r != "ok" or chave not in sm._load_memory().get("notes", {}):
+    try:
+        g = sm.guardar(fato)
+    except OSError:
         return Resultado(False, "Não consegui guardar isso, senhor.")
-
-    def _tirar():
-        m = sm._load_memory()
-        m.get("notes", {}).pop(chave, None)
-        sm._save_memory_file(m)
-    return Resultado(True, f"Guardado: {fato}", "Guardado, senhor.", _tirar)
+    if not any(f["id"] == g.id for f in sm.fatos()):
+        return Resultado(False, "Não consegui guardar isso, senhor.")
+    antigos = [v for v in g.trocou if _norm(v) != _norm(fato)]
+    if antigos:
+        return Resultado(True, f"Guardado: {fato}\nTroquei o que eu tinha: {'; '.join(antigos)}", f"Troquei, senhor: era {antigos[0]}.", g.voltar)
+    return Resultado(True, f"Guardado: {fato}", "Guardado, senhor.", g.voltar)
 
 
 @ferramenta("anotar_projeto", "Anota algo num projeto do Senhor: o que falta, o que ficou pronto ou uma informação.",

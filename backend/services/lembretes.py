@@ -130,10 +130,10 @@ _NOMES = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"
 def _repeticao(t: str) -> tuple[str, int, int] | None:
     """'todo dia', 'de segunda a sexta', 'toda terca e quinta', 'fim de semana'
     -> (dias da semana '0123456', ini, fim)."""
-    m = re.search(r"\b(?:todos? os dias|todo (?:santo )?dia|diariamente)\b", t)
+    m = re.search(r"\b(?:(?:todos? os dias|todo (?:santo )?dia)(?! (?:uteis|util|de semana)\b)|diariamente)\b", t)
     if m:
         return "0123456", m.start(), m.end()
-    m = re.search(r"\b(?:nos |em )?(?:dias? (?:uteis|util)|dias? de semana|durante a semana)\b", t)
+    m = re.search(r"\b(?:tod[oa]s? (?:os )?|nos |em )?(?:dias? (?:uteis|util)|dias? de semana|durante a semana)\b", t)
     if m:
         return "01234", m.start(), m.end()
     m = re.search(r"\b(?:nos |todo |todos os |aos )?(?:fins? de semana|finais de semana|final de semana)\b", t)

@@ -2,7 +2,7 @@
 (services.chat_service.eventos); aqui so muda o formato da saida."""
 import logging
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -29,23 +29,29 @@ class ChatResponse(BaseModel):
     fala: str | None = None
 
 
+def _origem(sessao: str, http: Request) -> None:
+    from services import permissoes
+    permissoes.marcar_origem(sessao, bool(http.client) and http.client.host in ("127.0.0.1", "::1", "testclient"))
+
+
 @router.post("", response_model=ChatResponse)
-def chat(request: ChatRequest):
+def chat(request: ChatRequest, http: Request):
     """Resposta completa de uma vez (mesmo caminho do /chat/stream)."""
     if env_flag("JARVIS_TEST_MODE"):
         return ChatResponse(response="resposta mock do LLM", session_id=request.session_id)
+    _origem(request.session_id, http)
     r = chat_service.coletar(chat_service.eventos(request.message, request.session_id))
     return ChatResponse(response=r["response"], session_id=request.session_id, fala=r["fala"])
 
 
 @router.post("/process", response_model=ChatResponse)
-def chat_process_alias(request: ChatRequest):
+def chat_process_alias(request: ChatRequest, http: Request):
     """Alias para compatibilidade retroativa com clientes que usam /chat/process"""
-    return chat(request)
+    return chat(request, http)
 
 
 @router.post("/stream")
-def chat_stream(request: ChatRequest):
+def chat_stream(request: ChatRequest, http: Request):
     """
     Server-Sent Events: um "data: {json}" por evento.
 
@@ -57,6 +63,8 @@ def chat_stream(request: ChatRequest):
       done    {"action", "tier"?, "task_id"?}                          fim
       error   {"detail"}
     """
+    _origem(request.session_id, http)
+
     def _gerar():
         for ev in chat_service.eventos(request.message, request.session_id):
             yield chat_service.sse(ev)
