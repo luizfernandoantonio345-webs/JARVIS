@@ -8,6 +8,10 @@ vez por prova. O painel de saude mostra a ultima nota e quantas noites seguidas
 ficou no minimo (no maximo 1 erro). Na segunda, manda tambem o resumo da
 semana do caderno (services/semana.py).
 
+Cada correcao do Senhor ("era para abrir o VS Code", "o certo e ...") tambem e um
+caso: confere que a frase ainda vira o pedido certo e que ele ainda e entendido
+igual, sem executar o pedido.
+
 So pergunta: a prova nao abre, toca nem cria nada e nao grava memoria.
 JARVIS_PROVA_NOTURNA=0 desliga.
 """
@@ -18,6 +22,7 @@ import logging
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from avaliacao import prova
@@ -47,7 +52,9 @@ def provas() -> list[dict]:
 
 def pioras(anterior: dict, atual: dict) -> list[str]:
     antes = {c["id"]: c["ok"] for c in anterior.get("casos", [])}
-    return [c["id"] for c in atual.get("casos", []) if antes.get(c["id"]) and not c["ok"]]
+    # correcao nova ja nasce certa: falhar na primeira noite tambem e piora
+    return [c["id"] for c in atual.get("casos", [])
+            if not c["ok"] and antes.get(c["id"], c.get("cat") == "correcao")]
 
 
 def _no_minimo(p: dict) -> bool:
@@ -97,13 +104,41 @@ def rodar_agora() -> int:
     return r.returncode
 
 
+def casos_das_correcoes() -> list[dict]:
+    """O que o Senhor corrigiu, conferido sem executar nada."""
+    from extras import correcoes
+    from services import conhecimento
+    return correcoes.conferir() + conhecimento.conferir() if conhecimento.ligado() else []
+
+
+def juntar_correcoes(desde: float) -> int:
+    """Poe as correcoes na prova que acabou de rodar. Devolve quantas falharam."""
+    arqs = [a for a in PASTA.glob("prova-*.json") if a.stat().st_mtime >= desde] if PASTA.exists() else []
+    if not arqs:
+        return 0
+    casos = casos_das_correcoes()
+    if not casos:
+        return 0
+    arq = max(arqs, key=lambda a: a.stat().st_mtime)
+    p = json.loads(arq.read_text(encoding="utf-8"))
+    certos = sum(c["ok"] for c in casos)
+    p["casos"] = [c for c in p.get("casos", []) if c.get("cat") != "correcao"] + casos
+    p["acertos"], p["total"] = sum(bool(c["ok"]) for c in p["casos"]), len(p["casos"])
+    p.setdefault("por_categoria", {})["correcao"] = f"{certos}/{len(casos)}"
+    arq.write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
+    log.info("[PROVA] correcoes do Senhor: %d de %d", certos, len(casos))
+    return len(casos) - certos
+
+
 async def laco() -> None:
     import asyncio
     from training.noturno import segundos_ate
     while True:
         await asyncio.sleep(segundos_ate(HORA))
         try:
+            inicio = time.time() - 2             # folga: relogio do disco arredonda
             await asyncio.to_thread(rodar_agora)
+            await asyncio.to_thread(juntar_correcoes, inicio)
             await asyncio.to_thread(avaliar)
             from services import semana
             await asyncio.to_thread(semana.enviar_se_segunda)   # resumo da semana, na segunda

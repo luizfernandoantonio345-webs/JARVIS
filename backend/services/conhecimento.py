@@ -23,6 +23,8 @@ import logging
 import os
 import re
 import time
+from functools import lru_cache
+from typing import Callable
 
 from services import caderno
 
@@ -41,8 +43,13 @@ diz diga dizer fala falar explica explique explicar significa significado serve 
 define defina definicao signifca coisa sobre tipo uns algum alguma mesmo entao ai la
 """.split())
 
-_trava_pendente: dict[str, tuple[str, float]] = {}   # sessao -> (pergunta errada, quando)
+_trava_pendente: dict[str, tuple[str, float, str]] = {}   # sessao -> (pergunta errada, quando, caminho)
 PENDENTE_S = 180
+DE_COMANDO = ("comando", "v6")   # caminhos que respondem antes do conhecimento
+
+# Como voltar a ultima coisa aprendida em cada sessao. Vale ate a proxima
+# mensagem (extras/correcoes.py limpa): "desfaz" e sempre da ultima acao.
+voltas: dict[str, Callable[[], str]] = {}
 
 
 def ligado() -> bool:
@@ -54,6 +61,45 @@ def chave(pergunta: str) -> str:
     palavras = caderno._norm(pergunta).split()
     uteis = {p[:-1] if len(p) > 4 and p.endswith("s") else p for p in palavras if p not in _VAZIAS}
     return " ".join(sorted(uteis))
+
+
+_CORTESIA = set("ai ja agora ne senhor senhora favor por entao o a os as um uma mim".split())
+
+
+@lru_cache(maxsize=4096)
+def forma(texto: str) -> str:
+    """A frase sem o que nao muda o pedido: "Friday, botar o som ai, por favor"
+    = "bota som". A ordem e as outras palavras (inclusive "nao") contam: frase
+    so parecida tem outra forma."""
+    t = re.sub(r"\bpor favor\b|\b(?:pra|para) mim\b", " ", caderno._norm(texto))
+    ps = ["para" if p in ("pra", "pro") else p for p in t.split()]
+    uteis = [p for p in ps if p not in _CORTESIA] or ps
+    if not uteis:
+        return ""
+    v = re.sub(r"(?<=\w{3})[aei]$", "", re.sub(r"(?<=\w{3})r$", "", uteis[0]))   # bota, bote, botar
+    uteis[0] = re.sub(r"gu$", "g", re.sub(r"qu$", "c", v))                      # toque = toca; ligue = liga
+    return " ".join(uteis)
+
+
+def rota(texto: str) -> str:
+    """Quem atenderia este pedido, SEM executar nada: "comando:abrir:vs code",
+    "v6:aba_pc", "ferramenta" ou "conversa". Serve para saber se uma correcao e
+    um pedido de verdade e, na prova da noite, se ele ainda e entendido igual."""
+    from features import commands as v6, enabled
+    from services import agir, command_agent as ca
+    frase = v6.normalizar(texto)
+    for c in v6.registrados():
+        if c.nome not in v6.CEDIDOS and enabled(c.flag) and any(p.fullmatch(frase) for p in c.padroes):
+            return f"v6:{c.nome}"
+    sessao = "prova-rota"                        # entender() guarda pergunta pendente por sessao
+    try:
+        i = ca.entender(texto, sessao, usar_llm=False)
+    finally:
+        ca._PENDENTE.pop(sessao, None)
+    if i:
+        fixos = [str(i[k]).lower() for k in ("alvo", "busca", "plataforma", "acao", "nivel", "delta", "tipo") if i.get(k) is not None]
+        return ":".join(["comando", i["intent"], *fixos])
+    return "ferramenta" if agir.quer_acao(texto) or agir.composto(texto) else "conversa"
 
 
 def _conn():
@@ -127,6 +173,10 @@ def buscar(pergunta: str) -> tuple[dict | None, float, bool]:
 
 def responder(pergunta: str) -> str | None:
     """Resposta guardada, quando a pergunta e a mesma (sentido e chave)."""
+    exata = _mesma_frase(pergunta)               # nao depende do embedding: vale com o Ollama fora
+    if exata:
+        _contar_uso(exata["id"])
+        return exata["resposta"]
     try:
         item, sim, igual = buscar(pergunta)
     except Exception as e:  # sem Ollama para o embedding: segue sem conhecimento
@@ -134,13 +184,30 @@ def responder(pergunta: str) -> str | None:
         return None
     if not item or not igual or sim < SIM_DIRETA:
         return None
+    _contar_uso(item["id"])
+    return item["resposta"]
+
+
+def _mesma_frase(pergunta: str) -> dict | None:
+    if not ligado() or not (pergunta or "").strip():
+        return None
     c = _conn()
     try:
-        c.execute("UPDATE conhecimento SET usos = usos + 1 WHERE id = ?", (item["id"],))
+        linhas = c.execute("SELECT id, pergunta, resposta, origem FROM conhecimento WHERE ativo = 1 AND chave = ? "
+                           "ORDER BY id DESC", (chave(pergunta),)).fetchall()
+    finally:
+        c.close()
+    f = forma(pergunta)
+    return next((dict(zip(("id", "pergunta", "resposta", "origem"), r)) for r in linhas if f and forma(r[1]) == f), None)
+
+
+def _contar_uso(ident: int) -> None:
+    c = _conn()
+    try:
+        c.execute("UPDATE conhecimento SET usos = usos + 1 WHERE id = ?", (ident,))
         c.commit()
     finally:
         c.close()
-    return item["resposta"]
 
 
 def dica(pergunta: str) -> str:
@@ -204,8 +271,29 @@ _CORRECAO = re.compile(r"^\s*(?:(?:ei |ok )?(?:friday|jarvis)[\s,]*)?(?:o certo 
                        re.I | re.S)
 
 
-def esperar_correcao(sessao: str, pergunta: str) -> None:
-    _trava_pendente[sessao or ""] = (pergunta, time.time())
+_SIGILO = re.compile(r"\b(?:senhas?|cvv|pin|tokens?|api[ _-]?key|chave de api|cart[aã]o de cr[eé]dito)\b", re.I)
+
+
+def _e_segredo(pergunta: str, resposta: str) -> bool:
+    """"qual a senha do wifi" -> "abc123". "o que é um token" -> explicacao: pode."""
+    return bool(_SIGILO.search(f"{pergunta} {resposta}")) and (
+        len(resposta.split()) <= 2 or bool(re.search(r"(?=\S*\d)\S{4,}", resposta)))
+
+
+def esperar_correcao(sessao: str, pergunta: str, caminho: str = "modelo") -> None:
+    _trava_pendente[sessao or ""] = (pergunta, time.time(), caminho)
+
+
+def mudar_ativos(tabela: str, ligar: list[int], desligar: list[int]) -> None:
+    """Liga e desliga itens de "conhecimento" ou "habilidades" (nada e apagado)."""
+    assert tabela in ("conhecimento", "habilidades")
+    c = _conn()
+    try:
+        c.executemany(f"UPDATE {tabela} SET ativo = 1 WHERE id = ?", [(i,) for i in ligar])
+        c.executemany(f"UPDATE {tabela} SET ativo = 0 WHERE id = ?", [(i,) for i in desligar])
+        c.commit()
+    finally:
+        c.close()
 
 
 def correcao(texto: str, sessao: str) -> str | None:
@@ -216,13 +304,55 @@ def correcao(texto: str, sessao: str) -> str | None:
     m = _CORRECAO.match(texto or "")
     if not m or len(m.group(1).strip()) < 2:
         return None
-    _trava_pendente.pop(sessao or "", None)
     resposta = m.group(1).strip()
-    resposta = resposta[0].upper() + resposta[1:]
-    if not aprender(pend[0], resposta, "usuario"):
-        return None
     from config import get_config
-    return f"Aprendido, {get_config().user_title}. Da próxima vez respondo assim."
+    titulo = get_config().user_title
+    if len(pend) > 2 and pend[2] in DE_COMANDO:
+        if rota(resposta) != "conversa" or re.match(r"(?:era\s+)?(?:pra|para)\b", resposta, re.I):
+            return None                          # "o certo é abrir o VS Code": pedido (extras/correcoes.py)
+        _trava_pendente.pop(sessao or "", None)
+        # prometer "da proxima vez respondo assim" seria mentira: o comando vem antes
+        return (f"Isso eu consulto na hora, {titulo}, então não guardo uma resposta fixa. "
+                "Se eu entendi errado o pedido, diga \"era para\" e o que fazer.")
+    _trava_pendente.pop(sessao or "", None)
+    if _e_segredo(pend[0], resposta):
+        return f"Não guardo senhas nem dados de cartão, {titulo}. Use um gerenciador de senhas."
+    resposta = resposta[0].upper() + resposta[1:]
+    c = _conn()
+    try:
+        antigos = [i for (i,) in c.execute("SELECT id FROM conhecimento WHERE ativo = 1 AND chave = ?", (chave(pend[0]),))]
+    finally:
+        c.close()
+    novo = aprender(pend[0], resposta, "usuario")
+    if not novo:
+        return None
+
+    def _voltar() -> str:
+        mudar_ativos("conhecimento", antigos, [novo])
+        return f"Desfeito, {titulo}: não uso mais essa resposta."
+    voltas[sessao or ""] = _voltar
+    return f"Aprendido, {titulo}. Da próxima vez respondo assim."
+
+
+def conferir() -> list[dict]:
+    """As respostas que o Senhor ensinou, como casos da prova da noite."""
+    c = _conn()
+    try:
+        linhas = c.execute("SELECT pergunta, resposta FROM conhecimento WHERE ativo = 1 AND origem = 'usuario' ORDER BY id").fetchall()
+    finally:
+        c.close()
+    casos = []
+    for pergunta, resposta in linhas:
+        falhas = []
+        achada = _mesma_frase(pergunta)
+        if not achada or achada["resposta"] != resposta:
+            falhas.append("a resposta ensinada não é mais encontrada")
+        r = rota(pergunta)
+        if r.startswith(("comando", "v6")):
+            falhas.append(f"um comando responde antes ({r})")
+        casos.append({"id": f"resposta ensinada “{pergunta[:60]}”", "cat": "correcao", "pergunta": pergunta,
+                      "resposta": (achada or {}).get("resposta", ""), "ok": not falhas, "falhas": falhas})
+    return casos
 
 
 def resumo() -> dict:
