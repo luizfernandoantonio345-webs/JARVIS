@@ -10,6 +10,7 @@ All three tiers store embeddings and support cosine similarity retrieval.
 
 import logging
 import math
+import zlib
 import sqlite3
 import struct
 import threading
@@ -197,7 +198,8 @@ def _embed_fallback(text: str) -> list[float]:
     tokens = text.lower().split()
     vec    = [0.0] * _EMBED_DIM_FALLBACK
     for tok in tokens:
-        idx     = hash(tok) % _EMBED_DIM_FALLBACK
+        # crc32, nao hash(): hash() muda a cada reinicio e os vetores gravados perdiam o sentido
+        idx     = zlib.crc32(tok.encode()) % _EMBED_DIM_FALLBACK
         vec[idx] += 1.0
     norm = math.sqrt(sum(v * v for v in vec)) or 1.0
     return [v / norm for v in vec]
