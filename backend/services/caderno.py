@@ -57,9 +57,10 @@ def _caminho_db() -> Path:
 
 def _conn() -> sqlite3.Connection:
     caminho = _caminho_db()
+    if str(caminho) not in _pronto:
+        caminho.parent.mkdir(parents=True, exist_ok=True)        # antes de abrir: numa instalacao nova a pasta nao existe
     c = sqlite3.connect(caminho, timeout=5)
     if str(caminho) not in _pronto:
-        caminho.parent.mkdir(parents=True, exist_ok=True)
         c.execute(
             "CREATE TABLE IF NOT EXISTS experiencias ("
             " id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -237,6 +238,9 @@ def retorno(texto: str, sessao: str = "") -> str | None:
     titulo = get_config().user_title
     _, _, pergunta, resposta, caminho, origem = ant
     if marca == "errado":
+        if caminho == "conhecimento":
+            from services import biblioteca
+            biblioteca.calar(pergunta)
         if conhecimento.ligado():
             if caminho == "conhecimento":
                 conhecimento.desativar(pergunta)

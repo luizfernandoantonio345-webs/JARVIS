@@ -8,6 +8,7 @@ So entra o que o Senhor confirmou:
 Fica fora:
   - tudo cuja origem tenha "claude" (os termos da Anthropic proibem treinar
     modelos com as respostas do Claude; elas so servem de conhecimento consultado);
+  - respostas dadas com o material da biblioteca, escrito com o Claude (mesmo motivo);
   - perguntas da prova fixa (o modelo nao pode decorar a prova que o avalia);
   - respostas vazias e repetidas (mesma chave: vale a mais nova).
 
@@ -19,7 +20,7 @@ import json
 import sys
 from pathlib import Path
 
-from services import caderno, conhecimento
+from services import biblioteca, caderno, conhecimento
 
 PASTA = Path(__file__).resolve().parents[1] / "data" / "treino"
 PROVA = Path(__file__).resolve().parents[1] / "avaliacao" / "prova.json"
@@ -57,7 +58,7 @@ def exemplos() -> list[dict]:
     por_chave: dict[str, dict] = {}
     for ts, p, r, o, fonte in sorted(linhas, key=lambda x: x[0]):
         k = conhecimento.chave(p)
-        if not k or k in proibidas or not permitido(o) or len((r or "").strip()) < 2:
+        if not k or k in proibidas or not permitido(o) or (o != "usuario" and biblioteca.apoio(p)) or len((r or "").strip()) < 2:
             continue
         por_chave[k] = {"pergunta": p.strip(), "resposta": r.strip(), "origem": o, "fonte": fonte, "ts": ts}
     return sorted(por_chave.values(), key=lambda e: e["ts"])

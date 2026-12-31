@@ -98,7 +98,7 @@ _ATUAL = re.compile(
     r"\b(hoje|agora|atual\w*|[uú]ltim[oa]s?|recente\w*|nesta semana|esta semana|essa semana|"
     r"este m[eê]s|este ano|esse ano|ontem|amanh[aã]|ao vivo|em tempo real|202[4-9])\b", re.I)
 _TEMA = re.compile(
-    r"\b(not[ií]cias?|cota[cç][aã]o|pre[cç]o|quanto custa|valor d[oa]|placar|resultado d[oa]|"
+    r"\b(not[ií]cias?|novidades?|cota[cç][aã]o|pre[cç]o|quanto custa|valor d[oa]|placar|resultado d[oa]|"
     r"quem ganhou|quem venceu|lan[cç]amento|lan[cç]ou|vers[aã]o mais recente|nova vers[aã]o|"
     r"elei[cç]\w*|campeonato|jogo d[oa]|bolsa|bitcoin|d[oó]lar|euro|infla[cç][aã]o|selic|"
     r"previs[aã]o|tr[aâ]nsito|est[aá] aberto|hor[aá]rio de funcionamento|endere[cç]o d[oa])\b", re.I)
@@ -127,6 +127,8 @@ def precisa_internet(pergunta: str) -> bool:
     if tem_codigo(t):
         return False
     if len(t) < 6 or len(t) > 600:
+        return False
+    if re.search(r"[, ](?:acredita|sabia|viu|n[eé])\s*\?$", t, re.I):     # "perdi a hora hoje, acredita?": ele conta
         return False
     if _PEDIDO.search(t) and not _LOCAL.search(t):
         return True

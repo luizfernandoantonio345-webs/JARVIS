@@ -1,0 +1,240 @@
+{
+ "tema": "APIs, arquitetura e testes",
+ "itens": [
+  {
+   "id": "arquitetura-rest",
+   "p": "O que faz uma API ser REST?",
+   "v": [
+    "quais são os princípios do estilo REST",
+    "como modelar rotas de uma API RESTful"
+   ],
+   "r": "REST organiza a API em recursos com URLs, usa os métodos HTTP com seu significado, não guarda estado de sessão entre requisições e aproveita o cache. Use substantivos nas rotas e códigos de status corretos. O erro comum é responder sucesso com mensagem de falha no corpo, o que confunde clientes e monitoramento.",
+   "c": "GET    /pedidos\nPOST   /pedidos\nGET    /pedidos/{id}\nPATCH  /pedidos/{id}\nDELETE /pedidos/{id}",
+   "l": "bash"
+  },
+  {
+   "id": "arquitetura-status",
+   "p": "Quais códigos de status HTTP usar numa API?",
+   "v": [
+    "qual a diferença entre 401 e 403",
+    "quando devolver 400, 409 ou 422"
+   ],
+   "r": "Use 200 e 201 para sucesso e criação, 204 sem corpo, 400 para requisição malformada, 401 sem autenticação válida, 403 sem permissão, 404 inexistente, 409 conflito, 422 dado que não passa na validação e 429 excesso de chamadas. Erro 500 nunca deve expor detalhes internos."
+  },
+  {
+   "id": "arquitetura-idempotencia-http",
+   "p": "Quais métodos HTTP são idempotentes?",
+   "v": [
+    "como usar uma chave de idempotência num POST de pagamento",
+    "o que significa uma requisição HTTP ser idempotente"
+   ],
+   "r": "Idempotente é quando repetir a requisição tem o mesmo efeito no servidor que fazer uma vez. GET, PUT e DELETE devem ser; POST e PATCH não são garantidos. Para criar cobrança com segurança em caso de reenvio, o cliente manda uma chave única e o servidor grava o resultado dela."
+  },
+  {
+   "id": "arquitetura-paginacao",
+   "p": "Qual a diferença entre paginação por offset e por cursor?",
+   "v": [
+    "como paginar uma listagem grande numa API",
+    "por que a paginação com offset fica lenta",
+    "Por que trocar OFFSET por paginação por cursor no PostgreSQL?",
+    "por que OFFSET grande deixa a consulta lenta",
+    "como funciona keyset pagination no SQL"
+   ],
+   "r": "Offset é simples e permite pular páginas, mas o banco percorre as linhas descartadas e inserções causam repetição ou salto. Cursor continua a partir do último item, usando ordenação única e índice, e é estável e rápido. Sempre imponha um tamanho máximo de página.",
+   "c": "SELECT id, criado_em, total\nFROM pedidos\nWHERE (criado_em, id) < (:ultimo_em, :ultimo_id)\nORDER BY criado_em DESC, id DESC\nLIMIT 20;",
+   "l": "sql"
+  },
+  {
+   "id": "arquitetura-versionamento",
+   "p": "Como versionar uma API sem quebrar clientes?",
+   "v": [
+    "quando criar uma versão nova da API",
+    "o que é mudança incompatível num contrato de API"
+   ],
+   "r": "Adicionar campo opcional ou rota nova costuma ser compatível; remover, renomear, mudar tipo ou tornar algo obrigatório quebra clientes. Nesses casos, publique outra versão pela URL ou cabeçalho, avise o prazo de descontinuação e acompanhe quem ainda usa a antiga antes de desligar."
+  },
+  {
+   "id": "arquitetura-webhook",
+   "p": "O que é um webhook e como receber com segurança?",
+   "v": [
+    "como validar a assinatura de um webhook",
+    "o que fazer quando o provedor reenvia o mesmo webhook"
+   ],
+   "r": "Webhook é uma chamada HTTP que outro sistema faz à sua API quando um evento acontece. Valide a assinatura sobre o corpo bruto, rejeite eventos antigos, responda rápido e processe em fila. O provedor pode reenviar e entregar fora de ordem, então registre o identificador do evento.",
+   "c": "esperado = hmac.new(SEGREDO, corpo_bruto, hashlib.sha256).hexdigest()\nif not hmac.compare_digest(esperado, assinatura):\n    raise HTTPException(401)",
+   "l": "python"
+  },
+  {
+   "id": "arquitetura-graphql-rest",
+   "p": "Qual a diferença entre GraphQL e REST?",
+   "v": [
+    "quando vale a pena usar GraphQL",
+    "quais os problemas de desempenho do GraphQL"
+   ],
+   "r": "No GraphQL o cliente escolhe os campos num único endpoint, o que ajuda telas variadas e evita excesso ou falta de dados. Em troca, o cache HTTP fica menos direto e é preciso limitar a complexidade das consultas. Sem agrupamento de buscas, como DataLoader, surge o problema de N mais 1."
+  },
+  {
+   "id": "arquitetura-monolito-micro",
+   "p": "Quando usar monólito ou microsserviços?",
+   "v": [
+    "quais os custos de quebrar o sistema em microsserviços",
+    "o que é um monólito modular"
+   ],
+   "r": "Comece com um monólito bem separado em módulos: é mais simples de implantar, testar e manter consistente. Microsserviços compensam quando times e partes precisam evoluir e escalar de forma independente, ao custo de rede, observabilidade e consistência distribuída. Serviços que dividem o banco viram monólito distribuído."
+  },
+  {
+   "id": "arquitetura-camadas",
+   "p": "Como organizar um backend em camadas?",
+   "v": [
+    "qual a diferença entre controller, service e repository",
+    "onde colocar a regra de negócio numa API"
+   ],
+   "r": "A camada de entrada valida e traduz HTTP, o serviço concentra as regras e o repositório cuida da persistência. Assim dá para testar a regra sem servidor nem banco. A pegadinha é controller cheio de lógica ou camadas que só repassam chamadas, criando burocracia sem ganho.",
+   "c": "@router.post(\"/pedidos\", status_code=201)\ndef criar(dados: PedidoIn,\n          servico: PedidoService = Depends(get_servico)) -> PedidoOut:\n    return servico.criar(dados)",
+   "l": "python"
+  },
+  {
+   "id": "arquitetura-ddd",
+   "p": "O que é Domain-Driven Design?",
+   "v": [
+    "o que são entidade, objeto de valor e agregado no DDD",
+    "para que serve a linguagem ubíqua e o contexto delimitado"
+   ],
+   "r": "DDD modela o software a partir do negócio, com uma linguagem comum entre time e especialistas. Entidade tem identidade, objeto de valor é definido pelos atributos e o agregado protege regras dentro de uma fronteira de consistência. Vale para domínio complexo; num cadastro simples é exagero."
+  },
+  {
+   "id": "arquitetura-solid",
+   "p": "O que são os princípios SOLID?",
+   "v": [
+    "pode explicar cada letra do SOLID",
+    "o que é responsabilidade única e inversão de dependência"
+   ],
+   "r": "São responsabilidade única, aberto para extensão e fechado para modificação, substituição de Liskov, segregação de interfaces e inversão de dependência. Ajudam a mudar o código sem quebrar o resto. O erro é aplicar como dogma e criar interfaces e classes demais para um problema que ainda não existe."
+  },
+  {
+   "id": "arquitetura-circuit-breaker",
+   "p": "O que é o padrão circuit breaker?",
+   "v": [
+    "circuit breaker para uma dependência externa que está falhando",
+    "para que serve um disjuntor entre serviços"
+   ],
+   "r": "O circuit breaker observa falhas numa dependência e, passado um limite, abre e falha rápido por um tempo; depois deixa passar poucas chamadas de teste antes de fechar. Evita esgotar conexões esperando um serviço caído. Ele complementa timeout e repetição com backoff, não os substitui."
+  },
+  {
+   "id": "arquitetura-observabilidade",
+   "p": "O que é observabilidade em um sistema?",
+   "v": [
+    "qual a diferença entre logs, métricas e traces",
+    "como investigar lentidão em produção com rastreamento"
+   ],
+   "r": "É conseguir entender o que acontece por dentro a partir do que o sistema emite. Métricas mostram tendências e alertam, logs contam o detalhe de um evento e traces mostram o caminho entre serviços. Propague um identificador de correlação e alerte sobre sintomas que o usuário sente, como erro e latência."
+  },
+  {
+   "id": "arquitetura-piramide",
+   "p": "O que é a pirâmide de testes?",
+   "v": [
+    "quantos testes unitários, de integração e ponta a ponta devo ter",
+    "como distribuir os tipos de teste num projeto"
+   ],
+   "r": "A pirâmide sugere muitos testes unitários, rápidos e baratos, uma faixa de integração e poucos de ponta a ponta, que são lentos e frágeis. É uma orientação, não uma cota: numa API cheia de banco, a integração pode render mais. Cobertura alta não prova que as regras importantes foram verificadas."
+  },
+  {
+   "id": "arquitetura-mock",
+   "p": "Quando usar mock nos testes?",
+   "v": [
+    "qual a diferença entre mock, stub e fake",
+    "por que mockar demais deixa o teste inútil"
+   ],
+   "r": "Dublês isolam o que é lento, caro ou imprevisível, como pagamento, e-mail e relógio. Stub devolve respostas prontas, mock verifica chamadas e fake é uma implementação simplificada. Mockar tudo faz o teste repetir a implementação e passar mesmo com a integração quebrada.",
+   "c": "def test_envia_email(mocker):\n    enviar = mocker.patch(\"app.servico.mailer.enviar\")\n    cadastrar(\"a@b.com\")\n    enviar.assert_called_once_with(\"a@b.com\")",
+   "l": "python"
+  },
+  {
+   "id": "arquitetura-integracao",
+   "p": "Como escrever testes de integração de uma API?",
+   "v": [
+    "como testar os endpoints contra um banco de verdade",
+    "por que não usar SQLite no lugar do Postgres nos testes"
+   ],
+   "r": "Suba em container um banco descartável do mesmo tipo e versão que o de produção, aplique as migrações e chame os endpoints isolando os dados de cada teste com transação revertida ou limpeza. Banco diferente esconde erros de tipo, restrição e concorrência. Teste que depende de ordem de execução fica instável.",
+   "c": "from fastapi.testclient import TestClient\nfrom app.main import app\n\ndef test_criar_pedido():\n    with TestClient(app) as client:\n        r = client.post(\"/pedidos\", json={\"total\": 10})\n    assert r.status_code == 201",
+   "l": "python"
+  },
+  {
+   "id": "arquitetura-tdd",
+   "p": "O que é TDD e quando usar?",
+   "v": [
+    "como funciona o ciclo vermelho, verde e refatorar",
+    "vale a pena escrever o teste antes do código"
+   ],
+   "r": "No TDD você escreve um teste que falha, implementa o mínimo para passar e refatora com segurança. Funciona muito bem em regra de negócio clara e em correção de bug, reproduzindo o erro antes. Em exploração de ideia pode atrapalhar. Teste preso a detalhes internos torna a refatoração penosa."
+  },
+  {
+   "id": "arquitetura-feature-flag",
+   "p": "O que é uma feature flag?",
+   "v": [
+    "como lançar uma funcionalidade desligada em produção",
+    "para que serve uma flag de liga e desliga de recurso"
+   ],
+   "r": "Feature flag é uma condição que liga ou desliga um comportamento sem novo deploy, permitindo liberar aos poucos e desligar rápido em caso de problema. Avalie no servidor quando envolver permissão e tenha um valor padrão seguro. Remova flags antigas, senão os caminhos se acumulam e ninguém testa todos."
+  },
+  {
+   "id": "arquitetura-escalabilidade",
+   "p": "Qual a diferença entre escalar vertical e horizontalmente?",
+   "v": [
+    "como preparar a API para rodar em várias instâncias",
+    "o que impede um backend de escalar na horizontal"
+   ],
+   "r": "Vertical é aumentar a máquina, simples mas com teto; horizontal é adicionar instâncias atrás de um balanceador. Para isso a aplicação não pode guardar sessão, arquivo ou agendamento só na memória local. Antes de multiplicar instâncias, meça: o gargalo costuma ser o banco e seu limite de conexões."
+  },
+  {
+   "id": "arquitetura-cap",
+   "p": "O que diz o teorema CAP?",
+   "v": [
+    "qual a diferença entre consistência e disponibilidade numa partição de rede",
+    "o que é consistência eventual num sistema distribuído"
+   ],
+   "r": "O CAP diz que, havendo partição de rede, um sistema distribuído precisa escolher entre consistência forte e disponibilidade. Não é escolher dois de três o tempo todo, pois partições não são opcionais. Na consistência eventual, as réplicas convergem depois, e o usuário pode ler dado antigo logo após gravar."
+  },
+  {
+   "id": "arquitetura-cache-http",
+   "p": "Como funciona o cache HTTP?",
+   "v": [
+    "para que servem Cache-Control e ETag",
+    "quando o servidor responde 304 sem reenviar o conteúdo"
+   ],
+   "r": "Cache-Control define quem pode guardar e por quanto tempo; o ETag identifica a versão, e o cliente revalida recebendo 304 se nada mudou. Arquivos com hash no nome podem ter validade longa. Cuidado com resposta personalizada em cache compartilhado: marque como private ou no-store.",
+   "c": "Cache-Control: public, max-age=31536000, immutable\nCache-Control: private, no-cache\nETag: \"v42\"",
+   "l": "bash"
+  },
+  {
+   "id": "arquitetura-estimativa",
+   "p": "Como estimar o prazo de uma tarefa de desenvolvimento?",
+   "v": [
+    "o que falar quando pedem quanto tempo leva para fazer uma funcionalidade",
+    "como não errar tanto a estimativa de um projeto"
+   ],
+   "r": "Quebre em partes pequenas, liste as incertezas, inclua testes, revisão, implantação e integração, e responda com uma faixa e as premissas. Se houver algo desconhecido, faça uma investigação curta antes de prometer. Avise cedo quando o escopo mudar; número chutado vira compromisso."
+  },
+  {
+   "id": "arquitetura-code-review",
+   "p": "Como fazer um bom code review?",
+   "v": [
+    "o que olhar ao revisar o pull request de um colega",
+    "como dar feedback numa revisão de código"
+   ],
+   "r": "Veja primeiro se resolve o problema certo, depois correção, segurança, casos de borda, testes e clareza, deixando estilo para ferramentas. Comente o código e não a pessoa, explique o motivo e separe o que bloqueia do que é sugestão. Pull request enorme recebe revisão rasa, então prefira mudanças pequenas."
+  },
+  {
+   "id": "arquitetura-tratamento-erros",
+   "p": "Como padronizar o tratamento de erros de uma API?",
+   "v": [
+    "que formato devolver quando a API falha",
+    "onde capturar as exceções no backend"
+   ],
+   "r": "Lance exceções de domínio nas regras e converta em HTTP num tratador central, com formato único contendo código estável, mensagem e identificador da requisição. Registre o detalhe no log e nunca devolva stack trace ao cliente. Capturar tudo e ignorar esconde defeitos.",
+   "c": "@app.exception_handler(SaldoInsuficiente)\nasync def saldo(request: Request, exc: SaldoInsuficiente):\n    return JSONResponse(\n        status_code=409,\n        content={\"codigo\": \"saldo_insuficiente\", \"mensagem\": str(exc)},\n    )",
+   "l": "python"
+  }
+ ]
+}

@@ -1,0 +1,156 @@
+{
+ "tema": "Next.js",
+ "itens": [
+  {
+   "id": "nextjs-server-client",
+   "p": "Qual a diferença entre Server Components e Client Components no Next.js?",
+   "v": [
+    "quando colocar use client em um componente Next",
+    "o que roda no servidor e o que roda no navegador no App Router"
+   ],
+   "r": "No App Router os componentes são de servidor por padrão: acessam banco e segredos e não enviam o próprio JavaScript ao navegador. Marque use client quando precisar de estado, efeito, evento ou API do navegador. Coloque a diretiva o mais baixo possível, porque tudo que o arquivo importa vai para o bundle."
+  },
+  {
+   "id": "nextjs-composicao",
+   "p": "Como usar um Server Component dentro de um Client Component no Next.js?",
+   "v": [
+    "por que não posso importar componente de servidor em arquivo com use client",
+    "quais props podem passar do servidor para o cliente no Next"
+   ],
+   "r": "Um arquivo de cliente não importa um componente de servidor, mas pode recebê-lo como children ou outra prop, já renderizado. As props que cruzam a fronteira precisam ser serializáveis, então função comum e instância de classe não passam. Não envie o registro inteiro do banco, pois o navegador enxerga tudo.",
+   "c": "// page.tsx (servidor)\nexport default function Page() {\n  return (\n    <Modal>\n      <ListaDePedidos />\n    </Modal>\n  );\n}",
+   "l": "tsx"
+  },
+  {
+   "id": "nextjs-ssr-ssg",
+   "p": "Qual a diferença entre SSR, SSG e ISR no Next.js?",
+   "v": [
+    "quando gerar a página no build ou a cada requisição no Next",
+    "qual estratégia de renderização escolher no Next.js"
+   ],
+   "r": "SSG gera o HTML no build, ótimo para conteúdo que quase não muda; SSR gera a cada requisição, para dado personalizado ou sempre fresco; ISR serve a versão estática e a regenera depois de um tempo ou sob demanda. Ler cookies ou headers torna a rota dinâmica, às vezes sem você perceber."
+  },
+  {
+   "id": "nextjs-isr",
+   "p": "Como funciona o ISR com revalidate no Next.js?",
+   "v": [
+    "como atualizar uma página estática sem novo deploy no Next",
+    "o que é regeneração incremental no Next.js"
+   ],
+   "r": "Com revalidate, a página em cache é servida e, passado o intervalo, a próxima visita recebe a versão antiga enquanto o Next gera a nova em segundo plano. Para atualizar na hora, revalide por caminho ou tag após a escrita. Com várias instâncias, o cache precisa ser compartilhado, senão cada uma mostra uma versão.",
+   "c": "export const revalidate = 60;\n\nexport default async function Page() {\n  const produtos = await listarProdutos();\n  return <Vitrine produtos={produtos} />;\n}",
+   "l": "tsx"
+  },
+  {
+   "id": "nextjs-cache",
+   "p": "Como funciona o cache de dados no Next.js?",
+   "v": [
+    "por que a página do Next mostra dado velho",
+    "como controlar o cache do fetch no App Router"
+   ],
+   "r": "O Next tem camadas de cache para requisições, dados, páginas renderizadas e navegação no cliente, e os padrões mudam entre versões. Por isso declare a intenção no fetch, sem cache ou com revalidação e tags, e invalide depois de gravar. Cachear dado de um usuário em chave global vaza informação entre contas.",
+   "c": "await fetch(url, { cache: \"no-store\" });\n\nawait fetch(url, {\n  next: { revalidate: 300, tags: [\"produtos\"] },\n});",
+   "l": "ts"
+  },
+  {
+   "id": "nextjs-revalidacao",
+   "p": "Qual a diferença entre revalidatePath e revalidateTag no Next.js?",
+   "v": [
+    "como invalidar o cache do Next depois de salvar um registro",
+    "quando revalidar por tag no Next.js"
+   ],
+   "r": "O revalidatePath invalida o cache de uma rota específica, e o revalidateTag invalida todos os dados marcados com a tag, onde quer que apareçam. Use tag quando o mesmo dado alimenta várias telas. Chame no servidor, após a gravação dar certo; gravar no banco por outro serviço não invalida nada sozinho."
+  },
+  {
+   "id": "nextjs-route-handlers",
+   "p": "O que são route handlers no Next.js?",
+   "v": [
+    "como criar um endpoint de API no App Router",
+    "para que serve o arquivo route.ts no Next"
+   ],
+   "r": "São funções exportadas com o nome do método HTTP em um arquivo route dentro de app, usando Request e Response da web. Servem para webhooks, integrações e clientes externos. Um Server Component não precisa chamar o próprio route handler: chame a função de dados direto e evite uma volta pela rede.",
+   "c": "// app/api/pedidos/route.ts\nexport async function POST(request: Request) {\n  const body = await request.json();\n  const dados = PedidoSchema.safeParse(body);\n  if (!dados.success) {\n    return Response.json({ erro: \"dados inválidos\" }, { status: 400 });\n  }\n  return Response.json(await criar(dados.data), { status: 201 });\n}",
+   "l": "ts"
+  },
+  {
+   "id": "nextjs-server-actions",
+   "p": "O que são Server Actions no Next.js?",
+   "v": [
+    "como enviar um formulário sem criar rota de API no Next",
+    "para que serve a diretiva use server"
+   ],
+   "r": "Server Actions são funções assíncronas executadas no servidor e chamadas por formulários ou componentes, ligadas pela diretiva use server, boas para mutações. Cada uma é um endpoint público: valide a entrada, autentique e autorize dentro dela. Esconder o botão na tela não protege nada.",
+   "c": "\"use server\";\n\nexport async function excluirPedido(id: string) {\n  const user = await exigirUsuario();\n  await db.pedido.deleteMany({\n    where: { id, tenantId: user.tenantId },\n  });\n  revalidatePath(\"/pedidos\");\n}",
+   "l": "ts"
+  },
+  {
+   "id": "nextjs-middleware",
+   "p": "Para que serve o middleware no Next.js?",
+   "v": [
+    "como redirecionar quem não está logado antes de a página carregar no Next",
+    "quais os limites do middleware do Next"
+   ],
+   "r": "Ele roda antes da requisição chegar à rota, para redirecionar, reescrever URL, ajustar headers ou escolher idioma; a partir do Next 16 o arquivo se chama proxy e roda em Node. Mantenha leve e use o matcher. Não faça dele a única barreira de segurança: confira a permissão de novo onde o dado é acessado."
+  },
+  {
+   "id": "nextjs-autenticacao",
+   "p": "Como fazer autenticação no Next.js com segurança?",
+   "v": [
+    "onde guardar o token de sessão em um app Next",
+    "como proteger dados de usuário no App Router"
+   ],
+   "r": "Guarde a sessão em cookie HttpOnly, Secure e SameSite, não em localStorage, e prefira uma biblioteca consolidada. Verifique sessão e permissão perto do dado, em cada consulta, action e route handler. Checar só no layout é armadilha, porque ele não é renderizado de novo a cada navegação."
+  },
+  {
+   "id": "nextjs-env",
+   "p": "Como funcionam as variáveis de ambiente no Next.js?",
+   "v": [
+    "para que serve o prefixo NEXT_PUBLIC",
+    "como não vazar chave secreta para o navegador no Next"
+   ],
+   "r": "Sem prefixo, a variável existe só no servidor; com NEXT_PUBLIC, o valor é embutido no JavaScript do navegador no momento do build. Portanto segredo nunca leva o prefixo, e trocar uma pública exige novo build, mesmo com Docker. O pacote server-only ajuda a barrar import indevido no cliente."
+  },
+  {
+   "id": "nextjs-imagens",
+   "p": "Para que serve o componente Image do Next.js?",
+   "v": [
+    "como otimizar imagens em um site Next",
+    "por que configurar remotePatterns para imagem externa no Next"
+   ],
+   "r": "O next/image redimensiona, serve formatos modernos, faz carregamento preguiçoso e reserva espaço para evitar salto de layout. Informe largura e altura, ou use fill com sizes, e priorize a imagem principal da dobra. Domínio externo precisa estar liberado em remotePatterns, de forma restrita.",
+   "c": "import Image from \"next/image\";\n\n<Image\n  src={produto.foto}\n  alt={produto.nome}\n  width={400}\n  height={300}\n  sizes=\"(max-width: 768px) 100vw, 400px\"\n/>",
+   "l": "tsx"
+  },
+  {
+   "id": "nextjs-hidratacao",
+   "p": "Como resolver erro de hidratação no Next.js?",
+   "v": [
+    "o que é hydration mismatch",
+    "por que o HTML do servidor não bate com o do cliente no Next"
+   ],
+   "r": "Hidratação é o React ligar os eventos ao HTML vindo do servidor, e o erro surge quando o primeiro render do cliente é diferente. Causas comuns são data, número aleatório, localStorage, checagem de window e HTML mal aninhado. Leia valores do navegador dentro de um efeito, depois de montar.",
+   "c": "\"use client\";\n\nexport function Tema() {\n  const [tema, setTema] = useState<string | null>(null);\n  useEffect(() => {\n    setTema(localStorage.getItem(\"tema\"));\n  }, []);\n  return <span>{tema ?? \"padrão\"}</span>;\n}",
+   "l": "tsx"
+  },
+  {
+   "id": "nextjs-streaming",
+   "p": "Como usar loading.tsx e streaming no Next.js?",
+   "v": [
+    "como mostrar esqueleto enquanto a página do Next busca dados",
+    "como evitar que uma consulta lenta trave a página inteira no App Router"
+   ],
+   "r": "O arquivo loading cria um limite de Suspense para a rota, e o Next envia o esqueleto antes dos dados. Para granularidade, envolva só o trecho lento em Suspense e o restante aparece logo. Aguardar consultas em sequência cria cascata, então dispare as independentes em paralelo."
+  },
+  {
+   "id": "nextjs-rotas",
+   "p": "Como funcionam rotas, layouts e segmentos dinâmicos no App Router do Next.js?",
+   "v": [
+    "para que servem page e layout nas pastas do Next",
+    "como criar uma rota com parâmetro na URL no Next"
+   ],
+   "r": "Cada pasta em app é um segmento da URL: page torna a rota acessível, layout envolve as filhas e preserva estado, e colchetes criam parâmetros dinâmicos. Nas versões recentes, params é assíncrono e precisa de await. Trate registro inexistente com notFound e valide o parâmetro, que vem do usuário.",
+   "c": "// app/pedidos/[id]/page.tsx\nexport default async function Page(\n  { params }: { params: Promise<{ id: string }> },\n) {\n  const { id } = await params;\n  const pedido = await buscarPedido(id);\n  if (!pedido) notFound();\n  return <Detalhe pedido={pedido} />;\n}",
+   "l": "tsx"
+  }
+ ]
+}

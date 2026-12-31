@@ -41,10 +41,10 @@ _DIAS = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta
 _norm = fx._norm
 _VERBO = (r"(?:me )?(?:lembr[ae]r?|avis[ae]r?|marc[aou]r?|marque|agend[ae]r?|anot[ae]r?|guard[ae]r?|salv[ae]r?|registr[ae]r?|"
           r"cri[ae]r?|adicion[ae]r?|colo(?:ca|que|car)|bot[ae]r?|po[er]|ponha|inclu[ai]r?|inclui|to(?:ca|que|car)|paus[ae]r?|"
-          r"abr[aei]r?|aument[ae]r?|abaix[ae]r?|diminu[ai]r?|diminui|cancel[ae]r?|apag[ae]r?|apague|remov[ae]r?|exclu[ai]r?|"
+          r"abr[ae]|abrir|aument[ae]r?|abaix[ae]r?|diminu[ai]r?|diminui|cancel[ae]r?|apag[ae]r?|apague|remov[ae]r?|exclu[ai]r?|"
           r"procur[ae]r?|busc[ae]r?|busque|ach[ae]r?|encontr[ae]r?|le|ler|leia|list[ae]r?|mostr[ae]r?(?! como)|program[ae]r?|"
           r"mand[ae]r?|envi[ae]r?|lig(?:a|ue|ar) (?:pra|para|pro)|"
-          r"nao (?:me )?deix[ae]r? (?:eu )?esquecer|nao esque[cç][ae]r?)")
+          r"nao (?:me )?deix[ae]r? (?:eu )?esquecer|nao esque[cç][ae]r?|memoriz[ae]r?|toma(?:r)? nota|grava(?:r)? (?:isso|isto|ai|que)|lembr[ae]-?se (?:de )?que|lembra(?: de)? que)")
 _PEDE = re.compile(rf"(?:^|[,.;:!?\n] *|\b(?:e|entao|depois|tambem|ai|pode|poderia|consegue|quero(?: que (?:voce|vc))?|"
                    rf"preciso(?: que (?:voce|vc))?|por favor|friday|jarvis) ){_VERBO}\b")
 _SOBRE_MIM = re.compile(r"\b(?:o que (?:eu )?(?:te )?(?:falei|disse|contei|pedi)|voce (?:se )?lembra|lembra (?:de |do |da |que |quando )|"
@@ -69,6 +69,10 @@ _GRUPOS = (
 )
 
 
+# "toca no assunto com calma", "abre o jogo com ela": jeito de falar, nao ordem
+_FIGURADO = re.compile(r"\b(?:to(?:ca|que|car) (?:n[oa]s?|n?ess[ea]|[oa]) (?:assunto|tema|ponto|ferida|questao|coracao|alma|vida|barco)|abr(?:e|a|ir) (?:mao|o jogo) )")
+
+
 def _sem_nome(t: str) -> str:
     return re.sub(r"^(?:(?:ei|ok|oi|hey) )?(?:friday|jarvis)\b[ ,.:!]*", "", chamado(t))
 
@@ -79,7 +83,9 @@ def quer_acao(mensagem: str) -> bool:
     if "```" in mensagem or len(mensagem) > 12_000:
         return False
     t = _sem_nome(_norm(mensagem))
-    if len(t) < 6 or _CONCEITO.match(t) or (_CRIA_TEXTO.search(t) and not _FALA_LEMBRETE.search(t)):
+    if len(t) < 6 or re.match(r"pausa (?:dramatica|pro|pra|para)\b", t) or _CONCEITO.match(t) or (_CRIA_TEXTO.search(t) and not _FALA_LEMBRETE.search(t)):
+        return False
+    if _FIGURADO.search(t):
         return False
     return bool(_PEDE.search(t) or _SOBRE_MIM.search(t) or fx.especiais(mensagem))
 

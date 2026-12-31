@@ -83,3 +83,21 @@ class TestMemoryAPI:
     def test_get_session_history_nonexistent(self, client):
         r = client.get("/chat/history?session_id=nonexistent_xyz_12345")
         assert r.status_code in (200, 404)
+
+
+def test_gravar_com_leitura_aberta_nao_trava():
+    """Leitura no meio + outra conexão gravando: o INSERT dava "database is locked" na hora."""
+    import sqlite3
+    from services import memory_service as ms
+    for i in range(3):
+        ms.save_memory("trava", f"p{i}", "r")
+    leitura = ms._conn.execute("SELECT * FROM memory")
+    leitura.fetchone()                                       # foto antiga do banco, ainda aberta
+    outra = sqlite3.connect(str(ms.DB_PATH))
+    outra.execute("DELETE FROM memory WHERE session_id = 'outra'")
+    outra.execute("INSERT INTO memory (session_id, message, response) VALUES ('outra', 'x', 'y')")
+    outra.commit()
+    outra.close()
+    ms.save_memory("trava", "depois", "r")
+    leitura.close()
+    assert ("depois", "r") in [tuple(x)[:2] for x in ms.get_memory("trava", 10)]

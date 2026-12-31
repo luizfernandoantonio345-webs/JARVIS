@@ -1,0 +1,2255 @@
+{
+ "_sobre": "Frases do dia a dia e a acao certa (avaliacao/frases.py). \"Agora\" da prova: quarta, 13/01/2027, 10h. So cite os dados que importam.",
+ "casos": [
+  {
+   "f": "me lembra de pagar a luz sexta às 9h",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-15T09:00",
+   "texto": "pagar a luz"
+  },
+  {
+   "f": "Sexta-Feira, me lembra quinta às 3 da tarde de ligar pro contador",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T15:00",
+   "texto": "ligar pro contador"
+  },
+  {
+   "f": "Sexta-Feira, me lembra sábado às 10 de lavar o carro",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-16T10:00",
+   "texto": "lavar o carro"
+  },
+  {
+   "f": "domingo às 18h me lembra de arrumar a mochila",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-17T18:00",
+   "texto": "arrumar a mochila"
+  },
+  {
+   "f": "segunda às 8 me lembra de mandar o relatório",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-18T08:00",
+   "texto": "mandar o relatório"
+  },
+  {
+   "f": "me lembra na terça às 14h de levar o notebook",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-19T14:00",
+   "texto": "levar o notebook"
+  },
+  {
+   "f": "oh sexta, na sexta-feira às 17h me lembra de cobrar o cliente",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-15T17:00",
+   "texto": "cobrar o cliente"
+  },
+  {
+   "f": "me lembra na sexta-feira às 8 da noite do aniversário do Yury",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-15T20:00",
+   "texto": "aniversário do yury"
+  },
+  {
+   "f": "me lembra de entregar o trabalho da faculdade na sexta às 23h",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-15T23:00",
+   "texto": "entregar o trabalho da faculdade"
+  },
+  {
+   "f": "me lembra de levar o lixo quinta de manhã às 7",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T07:00",
+   "texto": "levar o lixo"
+  },
+  {
+   "f": "quinta que vem às 9 da manhã me lembra do exame",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T09:00"
+  },
+  {
+   "f": "por favor me lembra sabado as 15h de buscar a encomenda, Sexta-Feira",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-16T15:00",
+   "texto": "buscar a encomenda"
+  },
+  {
+   "f": "Sexta-Feira, me acorda amanhã 7 e meia",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T07:30"
+  },
+  {
+   "f": "me lembra amanhã às 10 de ligar pro banco, Sexta",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T10:00",
+   "texto": "ligar pro banco"
+  },
+  {
+   "f": "amanha as 8 me lembra de tomar o remedio",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T08:00",
+   "texto": "tomar o remedio"
+  },
+  {
+   "f": "me lembra de responder o e-mail do João amanhã 9 e meia",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T09:30",
+   "texto": "responder o e-mail do joão"
+  },
+  {
+   "f": "bota um alarme pra amanhã às 6",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T06:00"
+  },
+  {
+   "f": "mano, me acorda amanhã às 6 e 15",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T06:15"
+  },
+  {
+   "f": "amanhã meio-dia me lembra de almoçar com minha mãe",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T12:00",
+   "texto": "almoçar com minha mãe"
+  },
+  {
+   "f": "depois de amanhã às 16h me lembra de renovar o domínio",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-15T16:00",
+   "texto": "renovar o domínio"
+  },
+  {
+   "f": "me lembra depois de amanhã 8 da manhã de ir no cartório",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-15T08:00",
+   "texto": "ir no cartório"
+  },
+  {
+   "f": "Sexta, me lembra de regar as plantas depois de amanha as 7",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-15T07:00",
+   "texto": "regar as plantas"
+  },
+  {
+   "f": "tem como me lembrar amanhã às 2 da tarde da reunião?",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T14:00"
+  },
+  {
+   "f": "me lembra amanhã cedo, 7 horas, de correr",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T07:00",
+   "texto": "correr"
+  },
+  {
+   "f": "amanhã às nove da noite me lembra de assistir o jogo",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T21:00",
+   "texto": "assistir o jogo"
+  },
+  {
+   "f": "me lembra dia 20 às 10h de pagar o aluguel",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-20T10:00",
+   "texto": "pagar o aluguel"
+  },
+  {
+   "f": "dia 20 às 9 me lembra de pagar o cartão",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-20T09:00",
+   "texto": "pagar o cartão"
+  },
+  {
+   "f": "me lembra de declarar o MEI no dia 20 às 14h",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-20T14:00",
+   "texto": "declarar o mei"
+  },
+  {
+   "f": "bota um lembrete pra dia 25 às 8 da manhã de pagar a internet, Sexta-Feira",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-25T08:00",
+   "texto": "pagar a internet"
+  },
+  {
+   "f": "Sexta, me lembra no dia 18 às 19h da formatura",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-18T19:00"
+  },
+  {
+   "f": "me lembra daqui a 20 minutos de tirar o bolo",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T10:20",
+   "texto": "tirar o bolo"
+  },
+  {
+   "f": "daqui 10 minutos me lembra de desligar o forno",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T10:10",
+   "texto": "desligar o forno"
+  },
+  {
+   "f": "me lembra daqui a uma hora de beber água",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T11:00",
+   "texto": "beber água"
+  },
+  {
+   "f": "me avisa em meia hora pra eu sair",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T10:30"
+  },
+  {
+   "f": "daqui a duas horas me lembra de ligar pro Miguel",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T12:00",
+   "texto": "ligar pro miguel"
+  },
+  {
+   "f": "me lembra daqui a 3 dias às 10h de ver o pagamento",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-16T10:00",
+   "texto": "ver o pagamento"
+  },
+  {
+   "f": "Sexta-Feira, coloca um timer de 5 minutos",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T10:05"
+  },
+  {
+   "f": "Sexta-Feira, cronômetro de 15 minutos",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T10:15"
+  },
+  {
+   "f": "me dá um toque daqui uns 40 minutinhos pra eu tirar a roupa da máquina",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T10:40",
+   "texto": "tirar a roupa da máquina"
+  },
+  {
+   "f": "daqui a uma hora e meia me chama",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T11:30"
+  },
+  {
+   "f": "me lembra de mandar o pix daqui a pouco, tipo 15 min",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T10:15",
+   "texto": "mandar o pix"
+  },
+  {
+   "f": "me lembra meio-dia de pedir o almoço",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T12:00",
+   "texto": "pedir o almoço"
+  },
+  {
+   "f": "me lembra ao meio dia e meia de ligar pra Sueli",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T12:30",
+   "texto": "ligar pra sueli"
+  },
+  {
+   "f": "8 da noite me lembra da academia",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T20:00"
+  },
+  {
+   "f": "me lembra hoje às 7 e meia da noite de dar comida pro cachorro",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T19:30",
+   "texto": "dar comida pro cachorro"
+  },
+  {
+   "f": "hoje às 3 e quinze me lembra de entrar na call, Sexta",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T15:15",
+   "texto": "entrar na call"
+  },
+  {
+   "f": "me lembra às 11 e 45 de sair",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T11:45",
+   "texto": "sair"
+  },
+  {
+   "f": "hoje 6 da tarde me lembra de comprar pão",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T18:00",
+   "texto": "comprar pão"
+  },
+  {
+   "f": "me lembra às quinze pras cinco de fechar o ponto",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T16:45",
+   "texto": "fechar o ponto"
+  },
+  {
+   "f": "tipo assim, me lembra hoje de noite, lá pras 10, de carregar o celular",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T22:00",
+   "texto": "carregar o celular"
+  },
+  {
+   "f": "não me deixa esquecer de enviar o orçamento hoje às 17h",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T17:00",
+   "texto": "enviar o orçamento"
+  },
+  {
+   "f": "preciso que você me lembre hoje às 14h de atualizar o currículo",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T14:00",
+   "texto": "atualizar o currículo"
+  },
+  {
+   "f": "me lembra que amanhã às 11 eu tenho dentista",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T11:00"
+  },
+  {
+   "f": "Sexta, me lembra de ligar amanhã às 10 pro dentista",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T10:00",
+   "texto": "ligar pro dentista"
+  },
+  {
+   "f": "me lembra de tomar remédio todo dia às 8 da noite",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "dias": "0123456",
+   "texto": "tomar remédio"
+  },
+  {
+   "f": "todo dia às 7 me acorda",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "dias": "0123456"
+  },
+  {
+   "f": "me lembra toda segunda às 9h de planejar a semana",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "dias": "0",
+   "texto": "planejar a semana"
+  },
+  {
+   "f": "toda sexta às 18h me lembra de mandar o relatório",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "dias": "4",
+   "texto": "mandar o relatório"
+  },
+  {
+   "f": "de segunda a sexta às 8h me lembra de ver as vagas",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "dias": "01234",
+   "texto": "ver as vagas"
+  },
+  {
+   "f": "me lembra todo dia útil às 9 de estudar inglês",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "dias": "01234",
+   "texto": "estudar inglês"
+  },
+  {
+   "f": "me lembra de treinar segunda, quarta e sexta às 19h",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "dias": "024",
+   "texto": "treinar"
+  },
+  {
+   "f": "todo sábado às 10 da manhã me lembra de limpar o quarto",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "dias": "5",
+   "texto": "limpar o quarto"
+  },
+  {
+   "f": "me lembra de beber água todo santo dia às 3 da tarde",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "dias": "0123456",
+   "texto": "beber água"
+  },
+  {
+   "f": "todo fim de semana às 11 me lembra de ligar pro meu pai, Sexta-Feira",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "dias": "56",
+   "texto": "ligar pro meu pai"
+  },
+  {
+   "f": "me lembra de ligar pra minha mãe",
+   "cat": "lembrete",
+   "acao": "perguntar"
+  },
+  {
+   "f": "Sexta-Feira, me lembra de comprar café",
+   "cat": "lembrete",
+   "acao": "perguntar"
+  },
+  {
+   "f": "me lembra amanhã de pagar o boleto",
+   "cat": "lembrete",
+   "acao": "perguntar"
+  },
+  {
+   "f": "me lembra na sexta de falar com o Edilson",
+   "cat": "lembrete",
+   "acao": "perguntar"
+  },
+  {
+   "f": "bota um lembrete dia 20 pra pagar o aluguel",
+   "cat": "lembrete",
+   "acao": "perguntar"
+  },
+  {
+   "f": "não deixa eu esquecer de renovar a CNH",
+   "cat": "lembrete",
+   "acao": "perguntar"
+  },
+  {
+   "f": "cria um lembrete aí pra mim",
+   "cat": "lembrete",
+   "acao": "perguntar"
+  },
+  {
+   "f": "me lembra depois de estudar SQL",
+   "cat": "lembrete",
+   "acao": "perguntar"
+  },
+  {
+   "f": "Sexta-Feira, me lembra amanhã às 4 da tarde de ligar pra namorada",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T16:00",
+   "texto": "ligar pra namorada"
+  },
+  {
+   "f": "Sexta-Feira, amanhã 10 e 20 me lembra de entrar na aula",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T10:20",
+   "texto": "entrar na aula"
+  },
+  {
+   "f": "me lembra sexta às 7 da manhã de levar o documento",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-15T07:00",
+   "texto": "levar o documento"
+  },
+  {
+   "f": "me lembra de dar uma olhada no servidor",
+   "cat": "lembrete",
+   "acao": "perguntar"
+  },
+  {
+   "f": "Sexta, me avisa pra trocar a corda da guitarra",
+   "cat": "lembrete",
+   "acao": "perguntar"
+  },
+  {
+   "f": "cancela o alarme das 6",
+   "cat": "lembrete",
+   "acao": "lembrete_cancelar"
+  },
+  {
+   "f": "me mostra o que eu pedi pra você me lembrar",
+   "cat": "lembrete",
+   "acao": [
+    "lembrete_listar",
+    "lembrete_hoje",
+    "f:ver_lembretes"
+   ]
+  },
+  {
+   "f": "cancela o lembrete do dentista",
+   "cat": "lembrete",
+   "acao": "lembrete_cancelar",
+   "sobre": "dentista"
+  },
+  {
+   "f": "apaga o lembrete de pagar a luz",
+   "cat": "lembrete",
+   "acao": "lembrete_cancelar"
+  },
+  {
+   "f": "Sexta, pode tirar o lembrete da academia",
+   "cat": "lembrete",
+   "acao": "lembrete_cancelar",
+   "sobre": "academia"
+  },
+  {
+   "f": "não precisa mais me lembrar do remédio",
+   "cat": "lembrete",
+   "acao": "lembrete_cancelar"
+  },
+  {
+   "f": "apaga todos os lembretes, Sexta",
+   "cat": "lembrete",
+   "acao": "lembrete_cancelar",
+   "todos": true
+  },
+  {
+   "f": "desmarca o alarme de amanhã",
+   "cat": "lembrete",
+   "acao": "lembrete_cancelar"
+  },
+  {
+   "f": "quais são meus lembretes?",
+   "cat": "lembrete",
+   "acao": [
+    "lembrete_listar",
+    "lembrete_hoje",
+    "f:ver_lembretes"
+   ]
+  },
+  {
+   "f": "Sexta-Feira, que lembretes eu tenho?",
+   "cat": "lembrete",
+   "acao": [
+    "lembrete_listar",
+    "lembrete_hoje",
+    "f:ver_lembretes"
+   ]
+  },
+  {
+   "f": "me fala meus lembretes aí",
+   "cat": "lembrete",
+   "acao": [
+    "lembrete_listar",
+    "lembrete_hoje",
+    "f:ver_lembretes"
+   ]
+  },
+  {
+   "f": "tem algum lembrete pra mim?",
+   "cat": "lembrete",
+   "acao": [
+    "lembrete_listar",
+    "lembrete_hoje",
+    "f:ver_lembretes"
+   ]
+  },
+  {
+   "f": "lista os alarmes",
+   "cat": "lembrete",
+   "acao": [
+    "lembrete_listar",
+    "lembrete_hoje",
+    "f:ver_lembretes"
+   ]
+  },
+  {
+   "f": "Sexta, o que eu tenho hoje?",
+   "cat": "agenda",
+   "acao": [
+    "lembrete_hoje",
+    "x:email_agenda"
+   ]
+  },
+  {
+   "f": "como tá minha rotina hoje",
+   "cat": "agenda",
+   "acao": [
+    "lembrete_hoje",
+    "x:email_agenda"
+   ]
+  },
+  {
+   "f": "Sexta-Feira, o que tem na minha agenda hoje",
+   "cat": "agenda",
+   "acao": [
+    "lembrete_hoje",
+    "x:email_agenda"
+   ]
+  },
+  {
+   "f": "tenho alguma coisa marcada pra hoje?",
+   "cat": "agenda",
+   "acao": [
+    "lembrete_hoje",
+    "x:email_agenda"
+   ]
+  },
+  {
+   "f": "o que falta eu fazer hoje",
+   "cat": "agenda",
+   "acao": [
+    "lembrete_hoje",
+    "x:email_agenda"
+   ]
+  },
+  {
+   "f": "qual minha agenda de amanhã",
+   "cat": "agenda",
+   "acao": [
+    "lembrete_hoje",
+    "x:email_agenda"
+   ],
+   "dia": "amanha"
+  },
+  {
+   "f": "o que eu tenho pra fazer amanhã, Sexta?",
+   "cat": "agenda",
+   "acao": [
+    "lembrete_hoje",
+    "x:email_agenda"
+   ],
+   "dia": "amanha"
+  },
+  {
+   "f": "amanhã eu tô livre?",
+   "cat": "agenda",
+   "acao": [
+    "lembrete_hoje",
+    "x:email_agenda"
+   ],
+   "dia": "amanha"
+  },
+  {
+   "f": "o que eu tenho essa semana?",
+   "cat": "agenda",
+   "acao": [
+    "lembrete_listar",
+    "lembrete_hoje",
+    "x:email_agenda",
+    "f:ver_lembretes"
+   ]
+  },
+  {
+   "f": "bom dia, Sexta-Feira",
+   "cat": "agenda",
+   "acao": "rotina",
+   "tipo": "manha"
+  },
+  {
+   "f": "boa noite, Sexta-Feira",
+   "cat": "agenda",
+   "acao": "rotina",
+   "tipo": "noite"
+  },
+  {
+   "f": "me dá o resumo do meu dia",
+   "cat": "agenda",
+   "acao": [
+    "lembrete_hoje",
+    "rotina",
+    "x:email_agenda"
+   ]
+  },
+  {
+   "f": "marca dentista quinta às 14h",
+   "cat": "agenda",
+   "acao": [
+    "ferramentas",
+    "lembrete_criar",
+    "x:email_agenda"
+   ]
+  },
+  {
+   "f": "agenda uma reunião com o Luiz Henrique amanhã às 15h",
+   "cat": "agenda",
+   "acao": [
+    "ferramentas",
+    "lembrete_criar",
+    "x:email_agenda"
+   ]
+  },
+  {
+   "f": "todo dia útil às 8h abre o VS Code e me diz a agenda",
+   "cat": "agenda",
+   "acao": "x:rotinas"
+  },
+  {
+   "f": "quais são as minhas rotinas?",
+   "cat": "agenda",
+   "acao": "x:rotinas"
+  },
+  {
+   "f": "pausa a rotina das 8h",
+   "cat": "agenda",
+   "acao": "x:rotinas"
+  },
+  {
+   "f": "Sexta-Feira, roda a rotina da manhã agora",
+   "cat": "agenda",
+   "acao": "x:rotinas"
+  },
+  {
+   "f": "quando eu ligar o PC, abre o Spotify pra mim",
+   "cat": "agenda",
+   "acao": "x:rotinas"
+  },
+  {
+   "f": "Sexta, apaga a rotina das 8h",
+   "cat": "agenda",
+   "acao": "x:rotinas"
+  },
+  {
+   "f": "toca um pagode aí",
+   "cat": "musica",
+   "acao": "tocar",
+   "busca": "pagode"
+  },
+  {
+   "f": "Sexta-Feira, toca Matuê",
+   "cat": "musica",
+   "acao": "tocar",
+   "busca": "matuê"
+  },
+  {
+   "f": "bota um sertanejo pra tocar",
+   "cat": "musica",
+   "acao": "tocar",
+   "busca": "sertanejo"
+  },
+  {
+   "f": "coloca aí um rock, Sexta",
+   "cat": "musica",
+   "acao": "tocar",
+   "busca": "rock"
+  },
+  {
+   "f": "solta um funk",
+   "cat": "musica",
+   "acao": "tocar",
+   "busca": "funk"
+  },
+  {
+   "f": "toca jazz no youtube",
+   "cat": "musica",
+   "acao": "tocar",
+   "plataforma": "youtube",
+   "busca": "jazz"
+  },
+  {
+   "f": "põe Charlie Brown Jr no spotify",
+   "cat": "musica",
+   "acao": "tocar",
+   "plataforma": "spotify",
+   "busca": "charlie brown jr"
+  },
+  {
+   "f": "mete um lofi aí pra eu estudar, Sexta",
+   "cat": "musica",
+   "acao": "tocar",
+   "busca": "lofi"
+  },
+  {
+   "f": "quero ouvir Djavan",
+   "cat": "musica",
+   "acao": "tocar",
+   "busca": "djavan"
+  },
+  {
+   "f": "sexta feira, toca aquela música evidências",
+   "cat": "musica",
+   "acao": "tocar",
+   "busca": "evidências"
+  },
+  {
+   "f": "toca Racionais, por favor",
+   "cat": "musica",
+   "acao": "tocar",
+   "busca": "racionais"
+  },
+  {
+   "f": "dá um play em Henrique e Juliano",
+   "cat": "musica",
+   "acao": "tocar",
+   "busca": "henrique e juliano"
+  },
+  {
+   "f": "toca minha playlist de treino",
+   "cat": "musica",
+   "acao": "tocar"
+  },
+  {
+   "f": "bota um trem pra animar aí",
+   "cat": "musica",
+   "acao": "tocar"
+  },
+  {
+   "f": "coloca um vídeo de receita de strogonoff no youtube",
+   "cat": "musica",
+   "acao": "tocar",
+   "plataforma": "youtube",
+   "busca": "receita de strogonoff"
+  },
+  {
+   "f": "ei sexta, toca Legião Urbana no Spotify",
+   "cat": "musica",
+   "acao": "tocar",
+   "plataforma": "spotify",
+   "busca": "legião urbana"
+  },
+  {
+   "f": "Sexta, pausa a música",
+   "cat": "musica",
+   "acao": "pausar"
+  },
+  {
+   "f": "pausa aí rapidão",
+   "cat": "musica",
+   "acao": "pausar"
+  },
+  {
+   "f": "para a música, Sexta",
+   "cat": "musica",
+   "acao": "pausar"
+  },
+  {
+   "f": "dá um pause",
+   "cat": "musica",
+   "acao": "pausar"
+  },
+  {
+   "f": "para de tocar",
+   "cat": "musica",
+   "acao": "pausar"
+  },
+  {
+   "f": "continua a música",
+   "cat": "musica",
+   "acao": "continuar"
+  },
+  {
+   "f": "pode voltar a tocar",
+   "cat": "musica",
+   "acao": "continuar"
+  },
+  {
+   "f": "próxima",
+   "cat": "musica",
+   "acao": "proxima"
+  },
+  {
+   "f": "pula essa aí, Sexta-Feira",
+   "cat": "musica",
+   "acao": "proxima"
+  },
+  {
+   "f": "passa essa música, tá chata",
+   "cat": "musica",
+   "acao": "proxima"
+  },
+  {
+   "f": "toca a próxima",
+   "cat": "musica",
+   "acao": "proxima"
+  },
+  {
+   "f": "volta a anterior",
+   "cat": "musica",
+   "acao": "anterior"
+  },
+  {
+   "f": "volta uma música",
+   "cat": "musica",
+   "acao": "anterior"
+  },
+  {
+   "f": "abaixa o volume",
+   "cat": "musica",
+   "acao": "volume",
+   "delta": -10
+  },
+  {
+   "f": "abaixa isso aí que tá muito alto",
+   "cat": "musica",
+   "acao": "volume",
+   "delta": -10
+  },
+  {
+   "f": "Sexta-Feira, aumenta o som",
+   "cat": "musica",
+   "acao": "volume",
+   "delta": 10
+  },
+  {
+   "f": "Sexta-Feira, aumenta um pouquinho",
+   "cat": "musica",
+   "acao": "volume",
+   "delta": 10
+  },
+  {
+   "f": "volume no 30",
+   "cat": "musica",
+   "acao": "volume",
+   "nivel": 30
+  },
+  {
+   "f": "coloca o volume em 70",
+   "cat": "musica",
+   "acao": "volume",
+   "nivel": 70
+  },
+  {
+   "f": "deixa o som no máximo",
+   "cat": "musica",
+   "acao": "volume",
+   "nivel": 100
+  },
+  {
+   "f": "muta aí",
+   "cat": "musica",
+   "acao": "volume",
+   "mudo": true
+  },
+  {
+   "f": "tira do mudo",
+   "cat": "musica",
+   "acao": "volume",
+   "mudo": false
+  },
+  {
+   "f": "bota um samba aí pra gente",
+   "cat": "musica",
+   "acao": "tocar",
+   "busca": "samba"
+  },
+  {
+   "f": "põe no mudo rapidinho que vou atender, Sexta",
+   "cat": "musica",
+   "acao": "volume",
+   "mudo": true
+  },
+  {
+   "f": "abre o youtube",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "youtube"
+  },
+  {
+   "f": "abre o vs code",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "vs code"
+  },
+  {
+   "f": "Sexta-Feira, abre o spotify",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "spotify"
+  },
+  {
+   "f": "abre o zap",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "zap"
+  },
+  {
+   "f": "abre o whatsapp pra mim",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "whatsapp"
+  },
+  {
+   "f": "abre o github aí",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "github"
+  },
+  {
+   "f": "entra no site do linkedin",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "linkedin"
+  },
+  {
+   "f": "Sexta, abre o gmail, por favor",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "gmail"
+  },
+  {
+   "f": "abre o chrome",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "chrome"
+  },
+  {
+   "f": "abre a calculadora",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "calculadora"
+  },
+  {
+   "f": "abre o discord, Sexta",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "discord"
+  },
+  {
+   "f": "pode abrir o insta?",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "insta"
+  },
+  {
+   "f": "abre aí o netflix",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "netflix"
+  },
+  {
+   "f": "abre o terminal",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "terminal"
+  },
+  {
+   "f": "abre o bloco de notas",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "bloco de notas"
+  },
+  {
+   "f": "me abre o figma, Sexta-Feira",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "figma"
+  },
+  {
+   "f": "abrir o postman",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "postman"
+  },
+  {
+   "f": "quero que você abra o docker",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "docker"
+  },
+  {
+   "f": "abre pra mim o mercado livre",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "mercado livre"
+  },
+  {
+   "f": "ô sexta abre o chatgpt",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "chatgpt"
+  },
+  {
+   "f": "bora abrir o steam",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "steam"
+  },
+  {
+   "f": "dá pra abrir o google maps?",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "google maps"
+  },
+  {
+   "f": "Sexta-Feira, abre a pasta de downloads",
+   "cat": "abrir",
+   "acao": "abrir"
+  },
+  {
+   "f": "inicia o obs",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "obs"
+  },
+  {
+   "f": "abre o canva rapidinho",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "canva"
+  },
+  {
+   "f": "vai no site da unicesumar",
+   "cat": "abrir",
+   "acao": "abrir",
+   "alvo": "unicesumar"
+  },
+  {
+   "f": "abre o youtube e toca lofi",
+   "cat": "abrir",
+   "acao": [
+    "tocar",
+    "ferramentas",
+    "abrir"
+   ]
+  },
+  {
+   "f": "fecha o spotify",
+   "cat": "abrir",
+   "acao": "conversa"
+  },
+  {
+   "f": "fecha o chrome aí",
+   "cat": "abrir",
+   "acao": "conversa"
+  },
+  {
+   "f": "abre o vs code e o terminal, Sexta",
+   "cat": "abrir",
+   "acao": [
+    "ferramentas",
+    "abrir"
+   ]
+  },
+  {
+   "f": "que horas são",
+   "cat": "info",
+   "acao": "hora"
+  },
+  {
+   "f": "Sexta-Feira, que hora é essa?",
+   "cat": "info",
+   "acao": "hora"
+  },
+  {
+   "f": "me fala as horas",
+   "cat": "info",
+   "acao": "hora"
+  },
+  {
+   "f": "sabe que horas são aí?",
+   "cat": "info",
+   "acao": "hora"
+  },
+  {
+   "f": "que dia é hoje",
+   "cat": "info",
+   "acao": "data"
+  },
+  {
+   "f": "hoje é que dia mesmo?",
+   "cat": "info",
+   "acao": "data"
+  },
+  {
+   "f": "qual a data de hoje, Sexta",
+   "cat": "info",
+   "acao": "data"
+  },
+  {
+   "f": "vai chover amanhã?",
+   "cat": "info",
+   "acao": "clima",
+   "dia": 1
+  },
+  {
+   "f": "Sexta, como tá o tempo hoje",
+   "cat": "info",
+   "acao": "clima"
+  },
+  {
+   "f": "preciso levar guarda-chuva?",
+   "cat": "info",
+   "acao": "clima"
+  },
+  {
+   "f": "tá quente lá fora?",
+   "cat": "info",
+   "acao": "clima"
+  },
+  {
+   "f": "Sexta, qual a previsão pra sábado?",
+   "cat": "info",
+   "acao": "clima",
+   "dia": 3
+  },
+  {
+   "f": "quanto tá o dólar",
+   "cat": "info",
+   "acao": "cotacao"
+  },
+  {
+   "f": "qual a cotação do euro hoje",
+   "cat": "info",
+   "acao": "cotacao"
+  },
+  {
+   "f": "o bitcoin tá quanto, hein",
+   "cat": "info",
+   "acao": "cotacao"
+  },
+  {
+   "f": "dólar hoje",
+   "cat": "info",
+   "acao": "cotacao"
+  },
+  {
+   "f": "notícias de tecnologia, Sexta-Feira",
+   "cat": "info",
+   "acao": "noticias",
+   "tema": "tecnologia"
+  },
+  {
+   "f": "me conta as notícias de hoje",
+   "cat": "info",
+   "acao": "noticias"
+  },
+  {
+   "f": "o que tá rolando no mundo?",
+   "cat": "info",
+   "acao": "noticias"
+  },
+  {
+   "f": "Sexta-Feira, tem alguma novidade sobre inteligência artificial?",
+   "cat": "info",
+   "acao": [
+    "noticias",
+    "internet"
+   ]
+  },
+  {
+   "f": "quanto ficou o jogo do Cruzeiro ontem?",
+   "cat": "info",
+   "acao": [
+    "internet",
+    "noticias"
+   ]
+  },
+  {
+   "f": "pesquisa no google receita de bolo",
+   "cat": "info",
+   "acao": [
+    "internet",
+    "ferramentas",
+    "abrir"
+   ]
+  },
+  {
+   "f": "pesquisa aí quanto custa um SSD de 1 tera",
+   "cat": "info",
+   "acao": [
+    "internet",
+    "x:navegador",
+    "ferramentas"
+   ]
+  },
+  {
+   "f": "quanto é 15% de 800",
+   "cat": "info",
+   "acao": [
+    "conversa",
+    "ferramentas"
+   ]
+  },
+  {
+   "f": "Sexta-Feira, quantos dias faltam pro carnaval?",
+   "cat": "info",
+   "acao": [
+    "conversa",
+    "ferramentas",
+    "internet",
+    "data"
+   ]
+  },
+  {
+   "f": "anota que a senha do wifi fica atrás do roteador",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:anotar_projeto",
+    "f:guardar_fato"
+   ]
+  },
+  {
+   "f": "lembra que meu time é o Cruzeiro",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:anotar_projeto",
+    "f:guardar_fato"
+   ]
+  },
+  {
+   "f": "Sexta-Feira, guarda aí que meu tênis é 42",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:anotar_projeto",
+    "f:guardar_fato"
+   ]
+  },
+  {
+   "f": "anota no projeto açaí que falta o webhook do pix",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:anotar_projeto",
+    "f:guardar_fato"
+   ]
+  },
+  {
+   "f": "toma nota: comprar um SSD novo",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:anotar_projeto",
+    "f:guardar_fato"
+   ]
+  },
+  {
+   "f": "grava isso, minha mãe faz aniversário em março",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:anotar_projeto",
+    "f:guardar_fato"
+   ]
+  },
+  {
+   "f": "só pra você saber, eu prefiro café sem açúcar, guarda isso",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:anotar_projeto",
+    "f:guardar_fato"
+   ]
+  },
+  {
+   "f": "anota aí uma ideia: app de agenda pra barbearia, Sexta",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:anotar_projeto",
+    "f:guardar_fato"
+   ]
+  },
+  {
+   "f": "memoriza que o cliente Luiz Henrique prefere reunião de manhã",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:anotar_projeto",
+    "f:guardar_fato"
+   ]
+  },
+  {
+   "f": "lembre-se que eu estudo na UniCesumar",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:anotar_projeto",
+    "f:guardar_fato"
+   ]
+  },
+  {
+   "f": "o que eu anotei?",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:procurar_na_memoria"
+   ]
+  },
+  {
+   "f": "o que você sabe sobre mim?",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:procurar_na_memoria"
+   ]
+  },
+  {
+   "f": "qual é meu time mesmo?",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:procurar_na_memoria",
+    "conversa"
+   ]
+  },
+  {
+   "f": "o que eu falei sobre o projeto açaí?",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:procurar_na_memoria"
+   ]
+  },
+  {
+   "f": "Sexta, onde fica a senha do wifi?",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:procurar_na_memoria",
+    "conversa"
+   ]
+  },
+  {
+   "f": "Sexta, me mostra minhas notas",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:procurar_na_memoria"
+   ]
+  },
+  {
+   "f": "qual o número do meu tênis?",
+   "cat": "memoria",
+   "acao": [
+    "memoria",
+    "ferramentas",
+    "x:memoria_editavel",
+    "f:procurar_na_memoria",
+    "conversa"
+   ]
+  },
+  {
+   "f": "esquece que meu tênis é 42",
+   "cat": "memoria",
+   "acao": [
+    "x:memoria_editavel",
+    "ferramentas"
+   ]
+  },
+  {
+   "f": "corrige: meu tênis é 43",
+   "cat": "memoria",
+   "acao": [
+    "x:memoria_editavel",
+    "ferramentas",
+    "memoria"
+   ]
+  },
+  {
+   "f": "abre a memória",
+   "cat": "memoria",
+   "acao": [
+    "x:memoria_editavel"
+   ]
+  },
+  {
+   "f": "registra um freela de 500 reais pro João",
+   "cat": "freelas",
+   "acao": "x:freelas"
+  },
+  {
+   "f": "novo freela: site da Ana, 1500 reais, metade agora, entrega dia 20/01",
+   "cat": "freelas",
+   "acao": "x:freelas"
+  },
+  {
+   "f": "peguei um trampo novo, landing page pra barbearia do Zé, 800 conto, Sexta-Feira",
+   "cat": "freelas",
+   "acao": "x:freelas"
+  },
+  {
+   "f": "quanto tenho pra receber dos freelas?",
+   "cat": "freelas",
+   "acao": "x:freelas"
+  },
+  {
+   "f": "quem tá me devendo?",
+   "cat": "freelas",
+   "acao": "x:freelas"
+  },
+  {
+   "f": "a Ana pagou 750",
+   "cat": "freelas",
+   "acao": "f:freela_recebido"
+  },
+  {
+   "f": "o João me pagou os 500",
+   "cat": "freelas",
+   "acao": "f:freela_recebido"
+  },
+  {
+   "f": "quanto recebi esse mês?",
+   "cat": "freelas",
+   "acao": "x:freelas"
+  },
+  {
+   "f": "muda a entrega da Ana pro dia 25",
+   "cat": "freelas",
+   "acao": "f:freela_entrega"
+  },
+  {
+   "f": "Sexta-Feira, terminei o freela da Ana",
+   "cat": "freelas",
+   "acao": "f:freela_terminado"
+  },
+  {
+   "f": "faz a proposta pro site da Ana",
+   "cat": "freelas",
+   "acao": "f:freela_proposta"
+  },
+  {
+   "f": "escreve a cobrança do João",
+   "cat": "freelas",
+   "acao": "x:freelas"
+  },
+  {
+   "f": "Sexta-Feira, quais freelas tão em aberto?",
+   "cat": "freelas",
+   "acao": "x:freelas"
+  },
+  {
+   "f": "quando que eu tenho que entregar o site da Ana?",
+   "cat": "freelas",
+   "acao": "x:freelas"
+  },
+  {
+   "f": "exporta meus freelas",
+   "cat": "freelas",
+   "acao": "f:freelas_exportar"
+  },
+  {
+   "f": "procura vaga de python junior",
+   "cat": "vagas",
+   "acao": "x:vagas"
+  },
+  {
+   "f": "tem vaga nova?",
+   "cat": "vagas",
+   "acao": "x:vagas"
+  },
+  {
+   "f": "Sexta-Feira, procura umas vagas pra mim",
+   "cat": "vagas",
+   "acao": "x:vagas"
+  },
+  {
+   "f": "acha uma vaga remota de backend aí, Sexta",
+   "cat": "vagas",
+   "acao": "x:vagas"
+  },
+  {
+   "f": "me fala mais da segunda vaga",
+   "cat": "vagas",
+   "acao": "x:vagas"
+  },
+  {
+   "f": "salva a primeira vaga",
+   "cat": "vagas",
+   "acao": "x:vagas"
+  },
+  {
+   "f": "minhas candidaturas",
+   "cat": "vagas",
+   "acao": "x:vagas"
+  },
+  {
+   "f": "adapta meu currículo pra essa vaga",
+   "cat": "vagas",
+   "acao": "x:vagas"
+  },
+  {
+   "f": "me avisa quando aparecer vaga nova",
+   "cat": "vagas",
+   "acao": "x:vagas"
+  },
+  {
+   "f": "Sexta, me entrevista pra vaga de backend",
+   "cat": "estudo",
+   "acao": "x:entrevistadora"
+  },
+  {
+   "f": "faz uma entrevista comigo",
+   "cat": "estudo",
+   "acao": "x:entrevistadora"
+  },
+  {
+   "f": "entrevista sobre Docker, 5 perguntas",
+   "cat": "estudo",
+   "acao": "x:entrevistadora"
+  },
+  {
+   "f": "Sexta, me prepara pra entrevista",
+   "cat": "estudo",
+   "acao": "x:entrevistadora"
+  },
+  {
+   "f": "bora treinar entrevista em inglês",
+   "cat": "estudo",
+   "acao": "x:entrevistadora"
+  },
+  {
+   "f": "como estou pra entrevista?",
+   "cat": "estudo",
+   "acao": "x:entrevistadora"
+  },
+  {
+   "f": "me faz uma pergunta de SQL",
+   "cat": "estudo",
+   "acao": [
+    "x:entrevistadora",
+    "conversa"
+   ]
+  },
+  {
+   "f": "me explica o que é JWT",
+   "cat": "estudo",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "qual a diferença entre lista e tupla em python, Sexta-Feira?",
+   "cat": "estudo",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "me ensina como funciona o cache com redis",
+   "cat": "estudo",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "Sexta-Feira, me ajuda a entender async e await",
+   "cat": "estudo",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "roda os testes",
+   "cat": "pc",
+   "acao": "x:parceira_codigo"
+  },
+  {
+   "f": "git status",
+   "cat": "pc",
+   "acao": "x:parceira_codigo"
+  },
+  {
+   "f": "como tá o projeto açaí?",
+   "cat": "pc",
+   "acao": "x:parceira_codigo"
+  },
+  {
+   "f": "o que eu mudei hoje?",
+   "cat": "pc",
+   "acao": "x:parceira_codigo"
+  },
+  {
+   "f": "resume meus commits da semana",
+   "cat": "pc",
+   "acao": "x:parceira_codigo"
+  },
+  {
+   "f": "Sexta-Feira, revisa meu commit aí",
+   "cat": "pc",
+   "acao": "x:parceira_codigo"
+  },
+  {
+   "f": "sugere uma mensagem de commit",
+   "cat": "pc",
+   "acao": "x:parceira_codigo"
+  },
+  {
+   "f": "Sexta, roda os testes do açaí",
+   "cat": "pc",
+   "acao": "x:parceira_codigo"
+  },
+  {
+   "f": "como tá o disco?",
+   "cat": "pc",
+   "acao": [
+    "ti_saude",
+    "ti_specs",
+    "x:autodiagnostico"
+   ]
+  },
+  {
+   "f": "quanto de espaço livre eu tenho no PC?",
+   "cat": "pc",
+   "acao": [
+    "ti_saude",
+    "ti_specs"
+   ]
+  },
+  {
+   "f": "o pc tá lento, vê aí o que tá comendo memória",
+   "cat": "pc",
+   "acao": [
+    "ti_saude",
+    "ti_specs"
+   ]
+  },
+  {
+   "f": "que erro é esse na tela?",
+   "cat": "pc",
+   "acao": "x:ver_tela"
+  },
+  {
+   "f": "Sexta-Feira, olha minha tela e me diz o que tá errado",
+   "cat": "pc",
+   "acao": "x:ver_tela"
+  },
+  {
+   "f": "quais portas tão abertas no meu pc?",
+   "cat": "pc",
+   "acao": "ti_portas"
+  },
+  {
+   "f": "quais as configurações do meu computador, Sexta?",
+   "cat": "pc",
+   "acao": "ti_specs"
+  },
+  {
+   "f": "desfaz isso",
+   "cat": "desfazer",
+   "acao": "desfazer"
+  },
+  {
+   "f": "Sexta, desfaz o que você fez",
+   "cat": "desfazer",
+   "acao": "desfazer"
+  },
+  {
+   "f": "cancela isso",
+   "cat": "desfazer",
+   "acao": "desfazer"
+  },
+  {
+   "f": "volta atrás aí",
+   "cat": "desfazer",
+   "acao": "desfazer"
+  },
+  {
+   "f": "não era isso, desfaz",
+   "cat": "desfazer",
+   "acao": "desfazer"
+  },
+  {
+   "f": "quais são as permissões?",
+   "cat": "permissoes",
+   "acao": "x:permissoes"
+  },
+  {
+   "f": "sempre pergunta antes de abrir programas",
+   "cat": "permissoes",
+   "acao": "x:permissoes"
+  },
+  {
+   "f": "Sexta, não precisa perguntar pra cancelar lembrete",
+   "cat": "permissoes",
+   "acao": "x:permissoes"
+  },
+  {
+   "f": "não abre nada sem me perguntar",
+   "cat": "permissoes",
+   "acao": "x:permissoes"
+  },
+  {
+   "f": "volta as permissões pro padrão",
+   "cat": "permissoes",
+   "acao": "x:permissoes"
+  },
+  {
+   "f": "me conta uma história que toca o coração",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "abri mão do emprego",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "o que é um lembrete",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "Sexta-Feira, tô cansado pra caramba hoje",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "toca no assunto com calma, mas acho que vou mudar de área",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "fechei um freela hoje, tô felizão demais, Sexta-Feira",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "me conta uma piada",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "escreve um poema sobre o mar",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "cria uma legenda pro meu post no insta sobre programação",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "valeu, Sexta",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "você é demais, sabia?",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "o que você acha de eu aprender Go?",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "minha mãe me lembra muito a minha vó",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "Sexta-Feira, abri o jogo com minha namorada ontem e foi tranquilo",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "o volume de trabalho tá me matando",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "aquele filme toca num ponto muito sensível",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "ontem choveu pra caramba aqui em Ibirité",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "inventa uma história de um robô que queria ser guitarrista",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "como faço pra pedir aumento sem parecer chato?",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "qual o sentido da vida, Sexta-Feira?",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "me ajuda a escrever uma mensagem pro meu chefe antigo",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "não anota nada não, só tô pensando alto, Sexta",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "lembrei de quando eu era criança e jogava bola na rua",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "essa semana foi puxada demais",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "perdi a hora hoje, acredita?",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "se você fosse uma música, qual seria?",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "tô pensando em aumentar o preço dos meus freelas, o que acha?",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "por que o céu é azul?",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "Sexta, me dá um conselho pra parar de procrastinar",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "o que significa abrir um precedente?",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "acho que vou tocar violão mais tarde",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "a próxima vez eu faço diferente",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "pausa dramática... adivinha quem passou na prova",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "escreve um texto motivacional falando em despertar e começar o dia",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "biblioteca"
+   ]
+  },
+  {
+   "f": "tudo bem com você?",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "x:autodiagnostico"
+   ]
+  },
+  {
+   "f": "quinta tenho prova às 19h, me lembra uma hora antes",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T18:00",
+   "texto": "tenho prova"
+  },
+  {
+   "f": "reunião com a Ana amanhã às 15h, me avisa 10 minutos antes",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T14:50",
+   "texto": "reunião com a ana"
+  },
+  {
+   "f": "me lembra da consulta dia 20 às 8h um dia antes",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-19T08:00",
+   "texto": "consulta"
+  },
+  {
+   "f": "todo dia 5 às 9h me lembra de pagar o aluguel",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-02-05T09:00",
+   "texto": "pagar o aluguel",
+   "dias": "M"
+  },
+  {
+   "f": "me lembra de estudar das 14h às 16h",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T14:00",
+   "texto": "estudar"
+  },
+  {
+   "f": "me lembra de pagar 50 reais pro João amanhã às 9",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T09:00",
+   "texto": "pagar 50 reais pro joão"
+  },
+  {
+   "f": "me lembra de tomar 2 comprimidos às 8 da noite",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T20:00",
+   "texto": "tomar 2 comprimidos"
+  },
+  {
+   "f": "me acorda às 5",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-14T05:00",
+   "texto": "acordar"
+  },
+  {
+   "f": "me lembra de dormir 8 horas",
+   "cat": "lembrete",
+   "acao": "perguntar"
+  },
+  {
+   "f": "pode me lembrar de beber água de 2 em 2 horas",
+   "cat": "lembrete",
+   "acao": "ferramentas"
+  },
+  {
+   "f": "avisa o João que eu chego às 10",
+   "cat": "conversa",
+   "acao": [
+    "ferramentas",
+    "conversa"
+   ]
+  },
+  {
+   "f": "me chama de Luiz",
+   "cat": "conversa",
+   "acao": "conversa"
+  },
+  {
+   "f": "lembra de mim?",
+   "cat": "conversa",
+   "acao": [
+    "ferramentas",
+    "conversa",
+    "memoria"
+   ]
+  },
+  {
+   "f": "abre o jogo comigo, o que você acha?",
+   "cat": "conversa",
+   "acao": "conversa"
+  },
+  {
+   "f": "eu abri uma conta no banco hoje",
+   "cat": "conversa",
+   "acao": "conversa"
+  },
+  {
+   "f": "volta pra casa",
+   "cat": "conversa",
+   "acao": "conversa"
+  },
+  {
+   "f": "para com isso",
+   "cat": "conversa",
+   "acao": "conversa"
+  },
+  {
+   "f": "eu trabalho segunda, quarta, sexta",
+   "cat": "conversa",
+   "acao": "conversa"
+  },
+  {
+   "f": "qual o melhor processador pra programar?",
+   "cat": "conversa",
+   "acao": [
+    "conversa",
+    "internet"
+   ]
+  },
+  {
+   "f": "bota pra tocar jorge e mateus",
+   "cat": "musica",
+   "acao": "tocar",
+   "busca": "jorge e mateus"
+  },
+  {
+   "f": "sexta, abre o youtube e o github",
+   "cat": "abrir",
+   "acao": "ferramentas"
+  }
+ ]
+}

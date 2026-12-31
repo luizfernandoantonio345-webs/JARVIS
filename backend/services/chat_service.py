@@ -34,6 +34,7 @@ from datetime import datetime
 from typing import Generator, Iterable, Iterator
 
 from core.identidade import chamado, mostrar, sem_repetir
+from services.fala import nome_curto
 from services.llm_service import call_llm, call_llm_stream
 from services.memory_service import get_memory, privada, save_memory
 from services.session_store import SYSTEM_PROMPT, append_message, append_turno, get_history  # noqa: F401
@@ -61,7 +62,7 @@ def _entrada(message: str) -> str:
     nao casava com regra nenhuma e ia ao modelo, que inventava a hora."""
     if MARCA_PEDIDO in message:
         return message
-    return chamado(sem_repetir(message))
+    return nome_curto(chamado(sem_repetir(message)))
 
 
 def _raw_query(message: str) -> str:
@@ -173,6 +174,9 @@ def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
         dica = conhecimento.dica(pedido) if conhecimento.ligado() else ""
     except Exception:
         dica = ""
+    if not dica:
+        from services import biblioteca
+        dica = biblioteca.apoio(pedido)
     if dica:
         messages.append({"role": "system", "content": dica})
     try:
@@ -548,6 +552,9 @@ def etapas_rapidas(message: str, session_id: str = "default",
     proprio = _memoria_direta(message, session_id)             # "quais projetos eu tenho?", "anota no projeto X que..."
     if proprio:
         return ("acao", *proprio), message
+    item = _da_biblioteca(message)                             # antes dos comandos: "como ver as portas abertas no Linux"
+    if item:
+        return item, message
     if agir.composto(message):
         return None, message                                   # varios pedidos: as regras entendem um so
 
@@ -576,6 +583,8 @@ def responder(message: str, session_id: str = "default", registrar: list | None 
     """Eventos da resposta (ver docstring do modulo)."""
     pronto, message = etapas_rapidas(_entrada(message), session_id, registrar)
     if pronto:
+        if pronto[0] == "conhecimento":                        # "me dá um exemplo disso" precisa saber do que
+            _persist_response(session_id, message, pronto[2] or pronto[1], action="conhecimento")
         yield from _pronto(*pronto)
         return
     feito = (yield from _com_extras(message, session_id)) or (yield from _com_base(message, session_id)) or (yield from _com_ferramentas(message, session_id))
@@ -597,6 +606,17 @@ def _memoria_direta(message: str, session_id: str) -> tuple[str, str] | None:
     except Exception as e:
         log.warning("[BASE] %s", e)
         return None
+
+
+def _da_biblioteca(message: str) -> tuple[str, str, str | None] | None:
+    """Pergunta de tecnologia que ela ja sabe responder. O que o Senhor ensinou vale mais."""
+    from services import biblioteca, conhecimento
+    pergunta = _raw_query(message)
+    item = biblioteca.achar(pergunta)
+    if not item:
+        return None
+    dele = conhecimento.responder(pergunta) if conhecimento.ligado() else None
+    return ("conhecimento", dele, None) if dele else ("conhecimento", item.card, item.resposta)
 
 
 def _com_extras(message: str, session_id: str):

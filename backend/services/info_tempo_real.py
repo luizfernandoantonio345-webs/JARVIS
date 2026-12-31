@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+from datetime import datetime, timedelta
 import time
 import xml.etree.ElementTree as ET
 
@@ -63,7 +64,7 @@ def _local(cidade: str) -> dict | None:
 
 
 def clima(cidade: str | None = None, dia: int = 0) -> str:
-    """dia: 0 = hoje (agora + maxima/minima), 1 = amanha."""
+    """dia: 0 = hoje (agora + maxima/minima), 1 = amanha, ate 6."""
     cidade = (cidade or os.getenv("JARVIS_CIDADE", "")).strip()
     if not cidade:
         return ("Não sei a sua cidade, senhor. Diga, por exemplo, 'clima em Campinas', "
@@ -72,7 +73,7 @@ def clima(cidade: str | None = None, dia: int = 0) -> str:
     if not loc:
         return f"Não encontrei a cidade {cidade}, senhor."
     d = _get("https://api.open-meteo.com/v1/forecast", 600,
-             latitude=loc["latitude"], longitude=loc["longitude"], timezone="auto", forecast_days=2,
+             latitude=loc["latitude"], longitude=loc["longitude"], timezone="auto", forecast_days=7,
              current="temperature_2m,apparent_temperature,weather_code,precipitation",
              daily="temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code")
     nome = loc["name"]
@@ -85,7 +86,8 @@ def clima(cidade: str | None = None, dia: int = 0) -> str:
         agora = _CODIGOS.get(c["weather_code"], "tempo variável")
         return (f"Em {nome}, agora faz {round(c['temperature_2m'])} graus, {agora}. "
                 f"Hoje a máxima é {tmax} e a mínima {tmin}, com {chuva}% de chance de chuva.")
-    return (f"Amanhã em {nome}: {desc}, máxima de {tmax} e mínima de {tmin} graus, "
+    quando = "Amanhã" if dia == 1 else _DIAS_SEMANA[(datetime.now() + timedelta(days=dia)).weekday()]
+    return (f"{quando} em {nome}: {desc}, máxima de {tmax} e mínima de {tmin} graus, "
             f"com {chuva}% de chance de chuva.")
 
 
@@ -155,8 +157,14 @@ def manchetes(tema: str = "", n: int = 3) -> tuple[str, list[dict]]:
 
 # ── Entendimento ──────────────────────────────────────────────────────────────
 
+_SEMANA = ("segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo")
+_DIAS_SEMANA = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
+
+
 def entender(t: str) -> dict | None:
     """t ja normalizado (minusculo, sem acento). None se nao for pedido de info."""
+    if re.fullmatch(r"(?:sera que )?(?:(?:ta|esta|vai (?:estar|ficar|fazer)) )(?:muito )?(?:quente|frio|calor|sol|abafado)(?: (?:la fora|na rua|hoje|agora|ai fora|amanha))+", t):
+        return {"intent": "clima", "cidade": None, "dia": 1 if "amanha" in t else 0}
     if re.search(r"\b(clima|tempo|previsao|temperatura|vai chover|chovendo|chuva|frio|calor|graus)\b", t) \
             and not re.search(r"\b(quanto tempo|tempo de|em tempo|tempo real|ao mesmo tempo|perda de tempo)\b", t):
         dia = 1 if re.search(r"\bamanha\b", t) else 0
@@ -164,15 +172,20 @@ def entender(t: str) -> dict | None:
         cidade = None
         if m and m.group(1).strip() not in ("hoje", "amanha", "agora", "casa", "rua"):
             cidade = m.group(1).strip()
+        d = re.search(r"\b(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:[- ]feira)?\b", t)
+        if d:                                    # "a previsao pra sabado": e o dia, nao a cidade
+            dia = (_SEMANA.index(d.group(1)) - datetime.now().weekday()) % 7
+        if cidade and (d and d.group(1) in cidade or re.match(r"(?:o |a )?(?:fim de semana|semana|noite|tarde|manha|dia)\b", cidade)):
+            cidade = None
         return {"intent": "clima", "cidade": cidade, "dia": dia}
     moedas = [m for m in _MOEDAS if re.search(rf"\b{m}\b", t)]
     if moedas or re.search(r"\bcotac", t):
         return {"intent": "cotacao", "moedas": moedas}
-    m = re.search(r"\b(noticias|noticia|manchetes|novidades|o que (?:esta|ta) acontecendo)\b"
+    m = re.search(r"\b(noticias|noticia|manchetes|novidades|o que (?:esta|ta) (?:acontecendo|rolando)(?= (?:no|pelo) (?:mundo|brasil)| hoje|$)|novidade)\b"
                   r"(?:.*?\b(?:de|sobre|do|da|dos|das)\s+(?:(?:o|a|os|as)\s+)?(\w+))?", t)
     if m:
         tema = (m.group(2) or "").strip()
-        if tema in ("hoje", "agora", "hj", "ontem", "dia", "semana", "brasil"):
+        if tema in ("hoje", "agora", "hj", "ontem", "dia", "semana", "brasil", "mundo"):
             tema = ""
         if tema and tema not in _FEEDS:
             # assunto especifico ("noticias sobre carros eletricos"): o feed

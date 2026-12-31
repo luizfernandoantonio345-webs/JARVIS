@@ -1,0 +1,301 @@
+{
+ "tema": "Node, NestJS e Prisma",
+ "itens": [
+  {
+   "id": "node-event-loop",
+   "p": "Como funciona o event loop do Node.js?",
+   "v": [
+    "quais são as fases do loop de eventos no Node",
+    "como o Node atende muitas conexões com uma thread só"
+   ],
+   "r": "O Node executa JavaScript em uma thread e delega a rede ao sistema operacional, enquanto arquivos, DNS e parte da criptografia usam o pool da libuv. O loop passa por fases como timers, poll e check, processando microtasks entre os callbacks. Ele brilha em entrada e saída, não em cálculo pesado."
+  },
+  {
+   "id": "node-bloqueio",
+   "p": "O que bloqueia o event loop no Node.js?",
+   "v": [
+    "como evitar que uma requisição pesada trave o servidor Node inteiro",
+    "por que não usar readFileSync em uma API Node"
+   ],
+   "r": "Código síncrono demorado trava todas as requisições: funções com Sync, JSON gigante, expressão regular com retrocesso exagerado e laços de cálculo. Use as versões assíncronas, divida o trabalho ou mande para worker threads ou uma fila. Colocar async na função não torna o cálculo não bloqueante."
+  },
+  {
+   "id": "node-worker-threads",
+   "p": "Quando usar worker threads no Node.js?",
+   "v": [
+    "como rodar processamento pesado de CPU no Node",
+    "qual a diferença entre worker thread e child process no Node"
+   ],
+   "r": "Worker threads executam JavaScript em paralelo dentro do mesmo processo, ideais para tarefas de CPU como compressão, imagem ou relatório. Child process cria outro processo, com mais isolamento e custo, bom para rodar programas externos. Criar um worker por requisição sai caro: use um pool."
+  },
+  {
+   "id": "node-streams",
+   "p": "Para que servem streams no Node.js?",
+   "v": [
+    "como processar um arquivo gigante no Node sem estourar a memória",
+    "quando usar stream em vez de ler tudo no Node"
+   ],
+   "r": "Streams processam dados em pedaços, mantendo a memória estável em upload, download, exportação e leitura de arquivos grandes. Prefira pipeline, que propaga erros e fecha os recursos, ao pipe encadeado. A pegadinha é o pipe não destruir os outros fluxos quando um falha, vazando descritores.",
+   "c": "import { createReadStream, createWriteStream } from \"node:fs\";\nimport { pipeline } from \"node:stream/promises\";\nimport { createGzip } from \"node:zlib\";\n\nawait pipeline(\n  createReadStream(\"dados.csv\"),\n  createGzip(),\n  createWriteStream(\"dados.csv.gz\"),\n);",
+   "l": "ts"
+  },
+  {
+   "id": "node-backpressure",
+   "p": "O que é backpressure em streams do Node.js?",
+   "v": [
+    "o que fazer quando o produtor é mais rápido que o consumidor no Node",
+    "por que o retorno false do write importa no Node"
+   ],
+   "r": "Backpressure é o sinal de que o destino não acompanha a origem. O write devolve false quando o buffer passa do limite, e você deve esperar o evento drain antes de continuar. Ignorar o aviso acumula dados na memória até o processo cair. O pipeline já controla o ritmo por você."
+  },
+  {
+   "id": "node-cluster",
+   "p": "Para que serve o módulo cluster no Node.js?",
+   "v": [
+    "como usar todos os núcleos da máquina com Node",
+    "como escalar uma API Node em vários processos"
+   ],
+   "r": "O cluster cria vários processos Node que compartilham a mesma porta, aproveitando os núcleos da máquina; gerenciadores como PM2 ou várias réplicas em contêiner dão o mesmo ganho. Cada processo tem memória própria, então sessão, cache e contadores de limite precisam ir para algo externo, como o Redis."
+  },
+  {
+   "id": "node-erros",
+   "p": "Como tratar erros assíncronos no Node.js?",
+   "v": [
+    "o que fazer com unhandledRejection no Node",
+    "por que o try catch não pega erro de um callback no Node"
+   ],
+   "r": "Use await dentro de try e catch ou trate o catch da promise, e centralize a resposta de erro em um único ponto. Um try não captura o que estoura depois em callback, nem promise sem await. Em uncaughtException ou rejeição não tratada, registre o log e encerre, deixando o orquestrador reiniciar."
+  },
+  {
+   "id": "node-graceful-shutdown",
+   "p": "Como fazer graceful shutdown em uma aplicação Node?",
+   "v": [
+    "o que fazer ao receber SIGTERM no Node",
+    "como encerrar um servidor Node sem cortar requisições em andamento"
+   ],
+   "r": "Ao receber SIGTERM, pare de aceitar conexões, espere as requisições em andamento, feche banco, fila e Redis e só então saia, com um tempo limite de segurança. No NestJS, habilite os shutdown hooks. Em contêiner, se o processo for iniciado por um shell, o sinal pode nem chegar.",
+   "c": "const server = app.listen(3000);\n\nprocess.on(\"SIGTERM\", () => {\n  server.close(async () => {\n    await prisma.$disconnect();\n    process.exit(0);\n  });\n  setTimeout(() => process.exit(1), 10_000).unref();\n});",
+   "l": "ts"
+  },
+  {
+   "id": "node-modules",
+   "p": "O que são módulos no NestJS?",
+   "v": [
+    "como organizar uma aplicação NestJS em módulos",
+    "por que o NestJS diz que não consegue resolver as dependências de um service"
+   ],
+   "r": "O módulo agrupa controllers e providers de um domínio e define o que é visível para fora. Para usar um service de outro módulo, ele precisa estar em exports lá e o módulo importado aqui. O erro de dependência não resolvida quase sempre é export ou import esquecido; forwardRef indica ciclo a repensar.",
+   "c": "@Module({\n  imports: [PrismaModule],\n  controllers: [PedidosController],\n  providers: [PedidosService],\n  exports: [PedidosService],\n})\nexport class PedidosModule {}",
+   "l": "ts"
+  },
+  {
+   "id": "node-providers",
+   "p": "O que é um provider e a injeção de dependência no NestJS?",
+   "v": [
+    "para que serve o decorator Injectable no NestJS",
+    "como um service é injetado no controller do NestJS"
+   ],
+   "r": "Provider é uma classe ou valor que o contêiner do NestJS cria e entrega a quem declara no construtor, normalmente services e repositórios. Por padrão é uma instância única, então não guarde dados do usuário ou do tenant em propriedades dela, pois vazam entre requisições. A injeção facilita trocar por mock no teste.",
+   "c": "@Injectable()\nexport class PedidosService {\n  constructor(private readonly prisma: PrismaService) {}\n}\n\n@Controller(\"pedidos\")\nexport class PedidosController {\n  constructor(private readonly pedidos: PedidosService) {}\n}",
+   "l": "ts"
+  },
+  {
+   "id": "node-escopo",
+   "p": "Quando usar provider com escopo de requisição no NestJS?",
+   "v": [
+    "qual a diferença entre singleton e request scope no NestJS",
+    "por que o escopo REQUEST deixa o NestJS mais lento"
+   ],
+   "r": "O padrão é singleton, criado uma vez para a aplicação. No escopo de requisição há uma instância nova por chamada, e isso sobe pela cadeia: quem depende dele também passa a ser recriado, com custo de desempenho. Para carregar o usuário ou tenant, avalie o AsyncLocalStorage antes de mudar o escopo."
+  },
+  {
+   "id": "node-guards",
+   "p": "Para que servem os guards no NestJS?",
+   "v": [
+    "como proteger uma rota por papel no NestJS",
+    "onde fazer autorização em uma API NestJS"
+   ],
+   "r": "O guard decide se a requisição pode seguir, sendo o lugar certo para autenticação e controle por papéis, lendo metadados com o Reflector. Ele roda depois dos middlewares e antes de interceptors e pipes. Checar o papel não basta em multitenant: confira também se o recurso pertence ao tenant.",
+   "c": "@Injectable()\nexport class RolesGuard implements CanActivate {\n  constructor(private reflector: Reflector) {}\n  canActivate(ctx: ExecutionContext): boolean {\n    const roles = this.reflector.get<string[]>(\"roles\", ctx.getHandler());\n    if (!roles) return true;\n    const { user } = ctx.switchToHttp().getRequest();\n    return roles.includes(user?.role);\n  }\n}",
+   "l": "ts"
+  },
+  {
+   "id": "node-pipes",
+   "p": "Para que servem os pipes no NestJS?",
+   "v": [
+    "como converter o parâmetro de rota em número no NestJS",
+    "quando criar um pipe personalizado no NestJS"
+   ],
+   "r": "Pipes transformam e validam os argumentos antes de o método do controller rodar, como o ParseIntPipe no id ou o ValidationPipe no corpo. Se o valor for inválido, a resposta já sai como erro de requisição. Sem pipe, o tipo declarado é ilusão: o parâmetro da URL chega como texto."
+  },
+  {
+   "id": "node-interceptors",
+   "p": "O que fazem os interceptors no NestJS?",
+   "v": [
+    "como medir o tempo de cada requisição no NestJS",
+    "como padronizar o formato da resposta de uma API NestJS"
+   ],
+   "r": "O interceptor envolve a execução do handler, podendo agir antes e depois com RxJS, para log, tempo de resposta, cache, timeout e transformação do retorno. Ele não substitui o guard na autorização. Se o método injeta a resposta do Express diretamente sem passthrough, a transformação do retorno deixa de funcionar."
+  },
+  {
+   "id": "node-dto",
+   "p": "Como validar o DTO de entrada no NestJS?",
+   "v": [
+    "para que serve o ValidationPipe com class-validator",
+    "como impedir campos extras no corpo da requisição no NestJS"
+   ],
+   "r": "Declare o DTO como classe com os decorators do class-validator e ligue o ValidationPipe global com whitelist e forbidNonWhitelisted. Precisa ser classe, porque interface desaparece na compilação. Sem whitelist, um cliente pode enviar campos como role ou tenantId e gravar o que não devia.",
+   "c": "export class CriarUserDto {\n  @IsEmail() email: string;\n  @IsString() @MinLength(8) senha: string;\n}\n\napp.useGlobalPipes(new ValidationPipe({\n  whitelist: true,\n  forbidNonWhitelisted: true,\n  transform: true,\n}));",
+   "l": "ts"
+  },
+  {
+   "id": "node-filtros",
+   "p": "Para que serve um exception filter no NestJS?",
+   "v": [
+    "como tratar exceções de forma centralizada no NestJS",
+    "como transformar um erro do Prisma em status HTTP no NestJS"
+   ],
+   "r": "O exception filter captura exceções e define o formato da resposta em um só lugar. É útil para traduzir erros de banco, como o código de violação de unicidade do Prisma, em conflito, e o de registro não encontrado em não encontrado. Nunca devolva a mensagem interna ou a pilha ao cliente."
+  },
+  {
+   "id": "node-ordem-nest",
+   "p": "Qual a ordem de execução de uma requisição no NestJS?",
+   "v": [
+    "o que roda primeiro no NestJS, middleware, guard, interceptor ou pipe",
+    "como é o ciclo de vida de um request no NestJS"
+   ],
+   "r": "A ordem é middleware, guards, interceptors, pipes, handler e, na volta, os interceptors de novo; os filtros de exceção agem quando algo lança erro. Saber disso evita bugs como esperar no guard um valor já convertido pelo pipe. No guard o corpo ainda está cru e sem validação."
+  },
+  {
+   "id": "node-filas",
+   "p": "Quando usar uma fila em uma aplicação Node?",
+   "v": [
+    "como processar tarefas em segundo plano no NestJS com BullMQ",
+    "por que tirar o envio de email da requisição no Node"
+   ],
+   "r": "Use fila para trabalho lento ou sujeito a falha, como email, relatório e integração: a API responde logo e um worker processa com retentativas e controle de concorrência. BullMQ sobre Redis é uma escolha comum. Um job pode executar mais de uma vez, então o processamento precisa ser idempotente.",
+   "c": "await fila.add(\"enviar-email\", { userId }, {\n  attempts: 5,\n  backoff: { type: \"exponential\", delay: 2000 },\n  removeOnComplete: true,\n});",
+   "l": "ts"
+  },
+  {
+   "id": "node-prisma-schema",
+   "p": "O que é o schema do Prisma?",
+   "v": [
+    "como declarar um model no arquivo schema.prisma",
+    "para que serve o prisma generate"
+   ],
+   "r": "O schema é o arquivo que descreve o banco, os geradores e os modelos com campos, relações e índices. Dele saem as migrations e o client tipado, gerado pelo prisma generate. Alterar o schema sem gerar de novo deixa os tipos desatualizados, e índice em chave estrangeira você declara por conta própria.",
+   "c": "model Pedido {\n  id        String   @id @default(uuid())\n  tenantId  String\n  userId    String\n  user      User     @relation(fields: [userId], references: [id])\n  criadoEm  DateTime @default(now())\n\n  @@index([tenantId, criadoEm])\n}",
+   "l": "prisma"
+  },
+  {
+   "id": "node-prisma-migrate",
+   "p": "Qual a diferença entre prisma migrate dev e migrate deploy?",
+   "v": [
+    "como aplicar migrations do Prisma em produção",
+    "quando usar prisma db push"
+   ],
+   "r": "O migrate dev é para desenvolvimento: cria a migration, aplica e pode pedir para resetar o banco. Em produção use migrate deploy, que só aplica as pendentes. O db push sincroniza sem histórico, bom para protótipo. Revise o SQL gerado, porque renomear um campo pode virar apagar e criar.",
+   "c": "npx prisma migrate dev --name add_status\nnpx prisma migrate dev --create-only\nnpx prisma migrate deploy",
+   "l": "bash"
+  },
+  {
+   "id": "node-prisma-zero-downtime",
+   "p": "Como renomear uma coluna com Prisma sem perder dados nem derrubar o sistema?",
+   "v": [
+    "como fazer uma migration segura em banco grande com Prisma",
+    "o que é a estratégia expandir e contrair em migrations do Prisma"
+   ],
+   "r": "Faça em etapas, no padrão expandir e contrair: adicione a coluna nova, grave nas duas, copie os dados em lotes, passe a ler da nova e só depois remova a antiga. Edite o SQL da migration quando o Prisma sugerir apagar e criar. Para mudar só o nome no código, o atributo map já resolve."
+  },
+  {
+   "id": "node-prisma-relacoes",
+   "p": "Como modelar relação muitos para muitos no Prisma?",
+   "v": [
+    "qual a diferença entre relação implícita e explícita no Prisma",
+    "como criar uma tabela de junção com campos extras no Prisma"
+   ],
+   "r": "Na relação implícita o Prisma cria e esconde a tabela de junção; na explícita você declara o modelo do meio. Escolha a explícita quando a ligação tem dados próprios, como papel do membro ou data de entrada, ou pode vir a ter. Migrar da implícita depois dá trabalho.",
+   "c": "model Membro {\n  userId String\n  orgId  String\n  papel  String\n  user   User @relation(fields: [userId], references: [id])\n  org    Org  @relation(fields: [orgId], references: [id])\n\n  @@id([userId, orgId])\n}",
+   "l": "prisma"
+  },
+  {
+   "id": "node-prisma-n1",
+   "p": "Como evitar o problema de N+1 no Prisma?",
+   "v": [
+    "por que um findMany dentro de um laço deixa o Prisma lento",
+    "quando usar include ou select no Prisma"
+   ],
+   "r": "O N+1 é buscar uma lista e fazer uma consulta por item. Traga a relação na mesma chamada com include ou select, ou busque todos os ids de uma vez com o filtro in. Ligue o log de queries para flagrar. Include sem paginação nem seleção de campos também pode trazer dados demais.",
+   "c": "const pedidos = await prisma.pedido.findMany({\n  where: { tenantId },\n  select: {\n    id: true,\n    user: { select: { nome: true } },\n  },\n  take: 20,\n});",
+   "l": "ts"
+  },
+  {
+   "id": "node-prisma-transacao",
+   "p": "Como fazer transação no Prisma?",
+   "v": [
+    "qual a diferença entre transação em lote e interativa no Prisma",
+    "como garantir que duas escritas no Prisma aconteçam juntas ou nenhuma"
+   ],
+   "r": "Passe uma lista de operações ao $transaction, ou uma função quando precisar ler e decidir no meio. Dentro dela use sempre o client tx, pois o prisma comum fica fora da transação. Não chame API externa ali: a conexão fica presa e há tempo limite. Para saldo, use decremento condicional.",
+   "c": "await prisma.$transaction(async (tx) => {\n  const r = await tx.produto.updateMany({\n    where: { id, estoque: { gte: qtd } },\n    data: { estoque: { decrement: qtd } },\n  });\n  if (r.count === 0) throw new Error(\"sem estoque\");\n  await tx.pedido.create({ data: { produtoId: id, qtd, userId } });\n});",
+   "l": "ts"
+  },
+  {
+   "id": "node-prisma-pool",
+   "p": "Como configurar o pool de conexões do Prisma?",
+   "v": [
+    "por que o Prisma estoura o limite de conexões do banco",
+    "onde instanciar o PrismaClient em uma aplicação Node"
+   ],
+   "r": "Crie uma única instância do PrismaClient por processo; instanciar a cada requisição esgota o banco. O total de conexões é o tamanho do pool vezes o número de réplicas, e precisa caber no limite do servidor. Em ambiente serverless ou com muitas réplicas, use um pooler como o PgBouncer."
+  },
+  {
+   "id": "node-prisma-soft-delete",
+   "p": "Como implementar soft delete no Prisma?",
+   "v": [
+    "como apagar registros sem remover do banco usando Prisma",
+    "quais os cuidados com o campo deletedAt no Prisma"
+   ],
+   "r": "Crie um campo deletedAt opcional, atualize em vez de apagar e filtre os ativos em toda leitura, de preferência centralizando em uma client extension. As armadilhas são esquecer o filtro em relações aninhadas e a restrição de unicidade, que continua contando o excluído; no PostgreSQL, use um índice único parcial."
+  },
+  {
+   "id": "node-prisma-paginacao",
+   "p": "Qual a diferença entre paginação por offset e por cursor no Prisma?",
+   "v": [
+    "como paginar uma tabela grande com Prisma",
+    "quando usar cursor com skip e take no Prisma"
+   ],
+   "r": "Com skip e take o banco percorre e descarta as linhas puladas, ficando lento em páginas distantes, e inserções causam repetição. A paginação por cursor parte do último item visto e se mantém rápida, mas não pula para uma página qualquer. Ordene por um critério único e indexado.",
+   "c": "const itens = await prisma.pedido.findMany({\n  take: 20,\n  ...(cursor && { skip: 1, cursor: { id: cursor } }),\n  orderBy: [{ criadoEm: \"desc\" }, { id: \"desc\" }],\n});\nconst proximo = itens.at(-1)?.id;",
+   "l": "ts"
+  },
+  {
+   "id": "node-prisma-raw",
+   "p": "Quando usar SQL puro no Prisma e como evitar injeção?",
+   "v": [
+    "qual a diferença entre queryRaw e queryRawUnsafe no Prisma",
+    "é seguro usar queryRaw no Prisma"
+   ],
+   "r": "Use SQL direto para o que o client não expressa bem, como funções de janela, CTE ou relatórios pesados. O queryRaw com template literal envia os valores como parâmetros. Já o queryRawUnsafe com texto concatenado abre injeção de SQL, e o resultado bruto não tem os tipos garantidos."
+  },
+  {
+   "id": "node-vazamento",
+   "p": "Como investigar vazamento de memória no Node.js?",
+   "v": [
+    "o que causa memory leak em um servidor Node",
+    "por que o heap de um processo Node só cresce sem parar"
+   ],
+   "r": "Os suspeitos comuns são cache em objeto global sem limite, listeners registrados a cada requisição, timers não limpos e closures segurando dados grandes. Acompanhe o heap e compare snapshots tirados com o inspector sob carga. Aumentar o limite de memória só adia a queda."
+  },
+  {
+   "id": "node-jwt-nest",
+   "p": "Como fazer autenticação com JWT no NestJS?",
+   "v": [
+    "como proteger rotas do NestJS com token de acesso",
+    "onde validar o JWT em um projeto NestJS"
+   ],
+   "r": "No login, emita um token de acesso curto e um refresh token revogável; um guard verifica assinatura e expiração e coloca o usuário na requisição. Registrar o guard como global e marcar as rotas públicas evita esquecer uma proteção. O conteúdo do JWT é só codificado, então não coloque segredo nele."
+  }
+ ]
+}

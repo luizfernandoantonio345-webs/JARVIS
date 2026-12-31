@@ -1,0 +1,250 @@
+{
+ "tema": "Redis, Celery e mensageria",
+ "itens": [
+  {
+   "id": "filas-estruturas",
+   "p": "Quais são as principais estruturas de dados do Redis?",
+   "v": [
+    "que tipos de dados o Redis oferece",
+    "quando usar hash, set ou sorted set no Redis"
+   ],
+   "r": "Strings servem para cache e contadores; hashes, para campos de um objeto; listas, para filas simples; sets, para itens únicos; e sorted sets, para rankings e agendamentos por pontuação. A pegadinha é criar chaves gigantes ou rodar comandos que varrem tudo, porque eles travam os outros clientes."
+  },
+  {
+   "id": "filas-ttl",
+   "p": "Como funciona o TTL de uma chave no Redis?",
+   "v": [
+    "como fazer uma chave do Redis expirar sozinha",
+    "o que acontece quando o tempo de expiração de uma chave Redis acaba"
+   ],
+   "r": "O TTL define quanto a chave vive; vencido o prazo, ela é removida ao ser acessada ou por uma limpeza periódica. Toda entrada de cache deveria ter expiração. Cuidado: um SET simples sobre a chave apaga o TTL anterior, e milhares de chaves expirando juntas causam pico no banco.",
+   "c": "SET sessao:42 dados EX 3600\nTTL sessao:42",
+   "l": "bash"
+  },
+  {
+   "id": "filas-cache-aside",
+   "p": "O que é o padrão cache-aside?",
+   "v": [
+    "como usar o Redis como cache na frente do banco",
+    "como funciona a estratégia de consultar o cache antes do banco"
+   ],
+   "r": "No cache-aside a aplicação consulta o cache; se não achar, busca no banco, grava no cache com expiração e devolve. É simples e tolera cache vazio. O risco é servir dado velho após uma escrita, então invalide a chave quando atualizar e trate queda do Redis indo direto ao banco.",
+   "c": "def buscar_usuario(uid: int) -> dict:\n    chave = f\"user:{uid}\"\n    if (cru := r.get(chave)) is not None:\n        return json.loads(cru)\n    dados = repo.buscar(uid)\n    r.set(chave, json.dumps(dados), ex=300)\n    return dados",
+   "l": "python"
+  },
+  {
+   "id": "filas-invalidacao",
+   "p": "Como fazer a invalidação de cache do jeito certo?",
+   "v": [
+    "como evitar dado desatualizado no cache depois de um update",
+    "o que apagar no Redis quando o registro muda no banco"
+   ],
+   "r": "O caminho mais seguro é gravar no banco, confirmar a transação e só então apagar a chave, mantendo um TTL como rede de proteção. Apagar antes do commit permite que outra requisição recoloque o valor antigo. Em sistema multi-tenant, inclua o tenant na chave para nunca misturar dados."
+  },
+  {
+   "id": "filas-stampede",
+   "p": "O que é cache stampede e como evitar?",
+   "v": [
+    "o que fazer quando muitas requisições recalculam o mesmo cache ao mesmo tempo",
+    "como impedir o efeito manada quando a chave expira"
+   ],
+   "r": "Stampede acontece quando uma chave popular expira e várias requisições vão ao banco juntas. Dá para deixar só uma recalcular com um lock, servir o valor antigo enquanto atualiza, renovar antes de vencer e espalhar as expirações com um tempo aleatório. Sem isso, um pico derruba o banco."
+  },
+  {
+   "id": "filas-lock",
+   "p": "Como fazer um lock distribuído com Redis?",
+   "v": [
+    "como garantir que só um worker execute a tarefa usando Redis",
+    "para que serve SET com NX e expiração como trava"
+   ],
+   "r": "Use SET com NX e expiração, guardando um valor único, e libere com um script que só apaga se o valor ainda for seu. A expiração evita trava eterna, mas o trabalho pode durar mais que ela e dois processos rodarem. Para operação crítica, garanta também no banco com restrição única ou versão.",
+   "c": "token = str(uuid4())\nif r.set(\"lock:fatura\", token, nx=True, ex=30):\n    try:\n        processar()\n    finally:\n        r.eval(\"if redis.call('get',KEYS[1])==ARGV[1] then \"\n               \"return redis.call('del',KEYS[1]) end\",\n               1, \"lock:fatura\", token)",
+   "l": "python"
+  },
+  {
+   "id": "filas-persistencia",
+   "p": "Qual a diferença entre RDB e AOF no Redis?",
+   "v": [
+    "o Redis perde os dados se reiniciar?",
+    "como funciona a persistência em disco do Redis"
+   ],
+   "r": "O RDB tira fotos periódicas, compactas e rápidas de restaurar, mas perde o que veio depois da última. O AOF registra cada escrita e perde menos, conforme a frequência de sincronização, com arquivo maior. Podem ser usados juntos. Se o dado é insubstituível, o Redis não deve ser a única fonte."
+  },
+  {
+   "id": "filas-eviction",
+   "p": "Como o Redis lida com o limite do maxmemory?",
+   "v": [
+    "para que serve o maxmemory-policy do Redis",
+    "como o Redis escolhe quais chaves remover quando enche"
+   ],
+   "r": "Ao atingir o limite configurado, o Redis segue a política de despejo: pode recusar escritas ou remover chaves menos usadas, em todo o conjunto ou só nas que expiram. Para cache, use algo como allkeys-lru. A pegadinha é dividir a instância entre cache e fila e o despejo apagar tarefas."
+  },
+  {
+   "id": "filas-pubsub-streams",
+   "p": "Qual a diferença entre pub/sub e streams no Redis?",
+   "v": [
+    "quando usar Redis Streams em vez de publish e subscribe",
+    "mensagem publicada no Redis se perde se ninguém estiver ouvindo?"
+   ],
+   "r": "O pub/sub entrega só para quem está conectado na hora, sem guardar nada: serve para notificação descartável. Streams armazenam as mensagens, permitem grupos de consumidores, confirmação e reprocessamento. No stream, confirme após processar, recupere pendentes de consumidor morto e limite o tamanho."
+  },
+  {
+   "id": "filas-rate-limit",
+   "p": "Como implementar rate limit com Redis?",
+   "v": [
+    "como limitar quantas requisições um cliente faz por minuto usando Redis",
+    "qual algoritmo usar para contar requisições e bloquear excesso no Redis"
+   ],
+   "r": "O jeito simples é uma janela fixa: incrementa um contador por cliente e define a expiração na criação. Ela permite rajada na virada da janela; janela deslizante ou balde de fichas suavizam. Faça de forma atômica, com script ou transação, senão a chave pode ficar sem expiração.",
+   "c": "pipe = r.pipeline(transaction=True)\npipe.set(chave, 0, ex=60, nx=True)\npipe.incr(chave)\n_, total = pipe.execute()\nif total > 100:\n    raise HTTPException(429)",
+   "l": "python"
+  },
+  {
+   "id": "filas-celery",
+   "p": "Para que serve o Celery?",
+   "v": [
+    "quando mandar uma tarefa para segundo plano com Celery",
+    "como funcionam worker e broker no Celery"
+   ],
+   "r": "O Celery executa tarefas fora da requisição, como e-mails, relatórios e integrações lentas. A aplicação publica a mensagem no broker, geralmente Redis ou RabbitMQ, e os workers consomem. Passe identificadores em vez de objetos grandes e enfileire só depois do commit, senão o worker não acha o registro.",
+   "c": "@app.task\ndef enviar_boas_vindas(usuario_id: int) -> None:\n    usuario = repo.buscar(usuario_id)\n    mailer.enviar(usuario.email)\n\nenviar_boas_vindas.delay(42)",
+   "l": "python"
+  },
+  {
+   "id": "filas-retry",
+   "p": "Como configurar retry numa task do Celery?",
+   "v": [
+    "como tentar de novo uma tarefa que falhou no Celery",
+    "o que é backoff exponencial nas tarefas do Celery"
+   ],
+   "r": "Declare quais erros são temporários e use repetição automática com backoff exponencial, variação aleatória e limite de tentativas. Não repita erro de validação, que vai falhar sempre. Como a tarefa roda de novo desde o começo, ela precisa ser idempotente, ou você cobra e envia duas vezes.",
+   "c": "@app.task(\n    autoretry_for=(ConnectionError, TimeoutError),\n    retry_backoff=True,\n    retry_jitter=True,\n    max_retries=5,\n)\ndef sincronizar(pedido_id: int) -> None:\n    api.enviar(pedido_id)",
+   "l": "python"
+  },
+  {
+   "id": "filas-acks-late",
+   "p": "O que faz o acks_late no Celery?",
+   "v": [
+    "quando o Celery confirma a mensagem para o broker",
+    "como não perder uma tarefa se o worker do Celery morrer no meio"
+   ],
+   "r": "Por padrão o worker confirma a mensagem antes de executar, então uma queda pode perder a tarefa. Com acks_late a confirmação vem depois, e ela pode ser reentregue. Só use em tarefa idempotente. Se o processo filho for morto, ainda é preciso ativar a rejeição por perda de worker para reenfileirar.",
+   "c": "@app.task(acks_late=True, reject_on_worker_lost=True)\ndef gerar_relatorio(relatorio_id: int) -> None:\n    ...",
+   "l": "python"
+  },
+  {
+   "id": "filas-idempotencia",
+   "p": "Como tornar uma tarefa assíncrona idempotente?",
+   "v": [
+    "o que fazer para a mesma mensagem processada duas vezes não duplicar o efeito",
+    "como evitar que um worker cobre o cliente duas vezes"
+   ],
+   "r": "Dê a cada operação uma chave única e registre no banco, com restrição de unicidade, na mesma transação do efeito. Se a chave já existe, a tarefa apenas sai. Verificar antes sem restrição tem corrida entre dois workers. Em chamada externa, envie a chave de idempotência que o provedor aceitar."
+  },
+  {
+   "id": "filas-beat",
+   "p": "Para que serve o Celery beat?",
+   "v": [
+    "como agendar uma tarefa periódica no Celery",
+    "como rodar uma rotina todo dia de madrugada com Celery"
+   ],
+   "r": "O beat é o agendador que publica tarefas nos horários configurados; quem executa são os workers. Mantenha apenas uma instância dele, senão cada tarefa é disparada em dobro. Confira o fuso horário e proteja rotinas longas com trava, para uma execução não atropelar a anterior.",
+   "c": "from celery.schedules import crontab\n\napp.conf.beat_schedule = {\n    \"limpeza-diaria\": {\n        \"task\": \"tarefas.limpar\",\n        \"schedule\": crontab(hour=3, minute=0),\n    },\n}",
+   "l": "python"
+  },
+  {
+   "id": "filas-visibility",
+   "p": "O que é o visibility timeout no Celery com Redis?",
+   "v": [
+    "por que uma tarefa longa do Celery está rodando duas vezes",
+    "o que acontece se a tarefa demora mais que o tempo de visibilidade do broker"
+   ],
+   "r": "É o prazo que o broker Redis espera pela confirmação antes de entregar a mensagem a outro worker. Tarefa mais longa que esse prazo, com confirmação tardia, ou agendada muito no futuro, pode executar em duplicidade. Aumente o valor, quebre a tarefa em partes e mantenha idempotência."
+  },
+  {
+   "id": "filas-prioridade",
+   "p": "Como priorizar tarefas no Celery?",
+   "v": [
+    "como impedir que relatório pesado atrase tarefa urgente no Celery",
+    "quando separar filas diferentes para os workers do Celery"
+   ],
+   "r": "O mais previsível é criar filas separadas para tarefas urgentes e pesadas, rotear cada uma e dar workers próprios a elas. Prioridade dentro da mesma fila depende do broker e não interrompe o que já começou. Em tarefas longas, reduza o prefetch para um worker não reservar várias e deixar outros ociosos.",
+   "c": "app.conf.task_routes = {\n    \"tarefas.email\": {\"queue\": \"rapidas\"},\n    \"tarefas.relatorio\": {\"queue\": \"pesadas\"},\n}\napp.conf.worker_prefetch_multiplier = 1",
+   "l": "python"
+  },
+  {
+   "id": "filas-timeout-tarefa",
+   "p": "Para que servem os limites de tempo de uma task no Celery?",
+   "v": [
+    "como evitar que uma tarefa travada prenda o worker do Celery",
+    "qual a diferença entre soft time limit e time limit no Celery"
+   ],
+   "r": "O limite suave lança uma exceção dentro da tarefa, para você limpar recursos e registrar o erro; o limite rígido mata o processo. Sem eles, uma chamada externa sem resposta prende o worker para sempre. Defina também timeout em cada requisição HTTP, que é a causa mais comum."
+  },
+  {
+   "id": "filas-rabbit-kafka",
+   "p": "Qual a diferença entre RabbitMQ e Kafka?",
+   "v": [
+    "quando escolher Kafka em vez de RabbitMQ",
+    "Kafka e RabbitMQ servem para a mesma coisa?"
+   ],
+   "r": "O RabbitMQ é um broker de mensagens com roteamento flexível, ideal para filas de trabalho, e nas filas clássicas a mensagem some após a confirmação. O Kafka é um log particionado e retido, que vários grupos releem, ótimo para eventos em alto volume. No Kafka, a ordem vale só dentro da partição."
+  },
+  {
+   "id": "filas-dead-letter",
+   "p": "O que é uma dead letter queue?",
+   "v": [
+    "para onde vai a mensagem da fila que sempre falha",
+    "como tratar mensagem venenosa com fila de descarte"
+   ],
+   "r": "É uma fila separada para mensagens que falharam além do limite, expiraram ou foram rejeitadas, evitando que travem as demais em repetição infinita. Guarde o motivo, monitore o tamanho e tenha como reprocessar depois da correção. Fila de descarte que ninguém olha é perda de dados silenciosa."
+  },
+  {
+   "id": "filas-outbox",
+   "p": "Como funciona o padrão outbox?",
+   "v": [
+    "como salvar no banco e publicar um evento na fila sem perder nenhum dos dois",
+    "o que é a tabela de outbox em mensageria"
+   ],
+   "r": "Na mesma transação você grava o dado e o evento numa tabela de saída; um processo separado lê e publica no broker, marcando o que foi enviado. Isso resolve a escrita dupla entre banco e fila. A publicação pode repetir, então o consumidor precisa descartar duplicados."
+  },
+  {
+   "id": "filas-exactly-once",
+   "p": "Existe entrega exatamente uma vez em mensageria?",
+   "v": [
+    "qual a diferença entre entrega at least once e at most once",
+    "como garantir que uma mensagem seja processada uma única vez"
+   ],
+   "r": "No máximo uma vez pode perder mensagem; pelo menos uma vez pode duplicar. Entrega exatamente uma vez de ponta a ponta, com efeitos externos, não se garante só pelo broker. Na prática usa-se pelo menos uma vez com consumidor idempotente. O recurso do Kafka cobre operações dentro dele."
+  },
+  {
+   "id": "filas-ordem",
+   "p": "Como garantir a ordem das mensagens numa fila?",
+   "v": [
+    "por que os eventos chegam fora de ordem aos consumidores",
+    "como processar em sequência na fila os eventos do mesmo pedido"
+   ],
+   "r": "Com vários consumidores e repetições, a ordem de conclusão não é garantida. Direcione as mensagens da mesma entidade para a mesma partição ou fila com um único consumidor, usando o identificador como chave. Guarde também uma versão no registro para ignorar evento atrasado."
+  },
+  {
+   "id": "filas-backpressure",
+   "p": "O que fazer quando a fila cresce mais rápido do que é consumida?",
+   "v": [
+    "como lidar com acúmulo de mensagens nos workers",
+    "o que é backpressure em um sistema de filas"
+   ],
+   "r": "Acompanhe o tamanho da fila e a idade da mensagem mais antiga. Depois descubra o gargalo: mais workers ajudam se o limite for eles, mas pioram se for o banco ou uma API externa. Controlar quem produz, com limites e rejeição, é a contrapressão que impede a memória do broker de estourar."
+  },
+  {
+   "id": "filas-chaves-big",
+   "p": "Por que não usar o comando KEYS do Redis em produção?",
+   "v": [
+    "como procurar chaves no Redis sem travar o servidor",
+    "qual a diferença entre KEYS e SCAN no Redis"
+   ],
+   "r": "O KEYS percorre todo o espaço de chaves de uma vez e, como a execução de comandos é basicamente sequencial, bloqueia os outros clientes. Use SCAN, que itera em lotes. Ele pode repetir chaves e não é uma foto consistente, então a lógica deve tolerar isso.",
+   "c": "for chave in r.scan_iter(match=\"user:*\", count=500):\n    r.unlink(chave)",
+   "l": "python"
+  }
+ ]
+}

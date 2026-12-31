@@ -1,0 +1,309 @@
+{
+ "tema": "Python",
+ "itens": [
+  {
+   "id": "python-modelo-execucao",
+   "p": "Como o Python executa um arquivo de código?",
+   "v": [
+    "Python é linguagem interpretada ou compilada?",
+    "o que é o bytecode do Python",
+    "o que acontece quando o interpretador do Python executa um script"
+   ],
+   "r": "O CPython compila o código para bytecode e uma máquina virtual interpreta essas instruções, guardando o resultado dos módulos importados em cache. Por isso erro de sintaxe aparece antes de rodar, mas erro de nome ou de tipo só quando a linha é executada. A pegadinha é que o código no topo do módulo roda na importação."
+  },
+  {
+   "id": "python-gil",
+   "p": "O que é o GIL do Python?",
+   "v": [
+    "para que serve o Global Interpreter Lock",
+    "por que threads em Python não rodam em paralelo de verdade",
+    "como o GIL atrapalha o desempenho"
+   ],
+   "r": "O GIL é uma trava do CPython padrão que deixa apenas uma thread executar bytecode por vez no processo. Threads continuam úteis para espera de rede e disco, porque a trava é liberada nesses momentos, mas para conta pesada em CPU use processos ou bibliotecas nativas. Ele também não torna o seu código seguro contra condição de corrida."
+  },
+  {
+   "id": "python-threads-processos",
+   "p": "Qual a diferença entre threading, multiprocessing e asyncio no Python?",
+   "v": [
+    "quando usar thread, processo ou corrotina em Python",
+    "como escolher o modelo de concorrência no Python"
+   ],
+   "r": "Asyncio serve para muitas esperas de rede com bibliotecas assíncronas, e threads servem para esperas com bibliotecas bloqueantes. Multiprocessing é para trabalho pesado de CPU, porque cada processo tem o próprio interpretador. A pegadinha dos processos é o custo de memória e de serializar os dados que vão de um para outro."
+  },
+  {
+   "id": "python-asyncio-event-loop",
+   "p": "Como funciona o event loop do asyncio?",
+   "v": [
+    "o que é o laço de eventos no Python assíncrono",
+    "quem escalona as corrotinas no asyncio"
+   ],
+   "r": "O event loop roda em uma única thread e alterna entre tarefas: cada corrotina executa até chegar em um await que precise esperar, e aí devolve o controle. Isso permite milhares de conexões esperando ao mesmo tempo. Se uma corrotina fizer conta pesada ou chamada bloqueante, todas as outras param junto."
+  },
+  {
+   "id": "python-asyncio-gather",
+   "p": "Como executar várias corrotinas ao mesmo tempo com asyncio?",
+   "v": [
+    "para que serve o asyncio gather",
+    "quando trocar gather por TaskGroup",
+    "como disparar requisições em paralelo com await"
+   ],
+   "r": "Use gather ou TaskGroup para agendar as corrotinas juntas, em vez de dar await em uma de cada vez. O TaskGroup cancela as irmãs quando uma falha, enquanto o gather por padrão deixa as outras rodando soltas. Com muitas chamadas, limite com um semáforo para não estourar o pool de conexões ou o serviço de destino.",
+   "c": "import asyncio\n\nasync def buscar(cliente, urls):\n    limite = asyncio.Semaphore(10)\n\n    async def um(url):\n        async with limite:\n            return await cliente.get(url)\n\n    async with asyncio.TaskGroup() as grupo:\n        tarefas = [grupo.create_task(um(u)) for u in urls]\n    return [t.result() for t in tarefas]",
+   "l": "python"
+  },
+  {
+   "id": "python-asyncio-bloqueio",
+   "p": "Como evitar que código bloqueante trave o asyncio?",
+   "v": [
+    "o que fazer com uma função síncrona demorada dentro de uma corrotina",
+    "para que serve o asyncio to_thread",
+    "por que time sleep congela o event loop"
+   ],
+   "r": "Troque a biblioteca por uma assíncrona ou mande a função bloqueante para uma thread com asyncio to_thread. Chamadas como time sleep, requests ou um driver de banco síncrono seguram o event loop inteiro e a latência de todos sobe. Para CPU pesada, a thread não basta: use um pool de processos ou uma fila de tarefas.",
+   "c": "import asyncio\nimport time\n\ndef gerar_relatorio(n: int) -> str:\n    time.sleep(2)  # bloqueante\n    return f\"relatorio {n}\"\n\nasync def main():\n    texto = await asyncio.to_thread(gerar_relatorio, 1)\n    print(texto)\n\nasyncio.run(main())",
+   "l": "python"
+  },
+  {
+   "id": "python-asyncio-task-sumida",
+   "p": "Por que uma tarefa criada com create_task no asyncio pode sumir no meio?",
+   "v": [
+    "qual o risco de disparar uma task do asyncio sem guardar referência",
+    "exceção de task em segundo plano que ninguém vê no asyncio"
+   ],
+   "r": "O event loop guarda só uma referência fraca para a tarefa, então se ninguém segurar o objeto ele pode ser coletado antes de terminar. Guarde em um conjunto e trate o resultado em um callback, senão a exceção passa despercebida. Para trabalho que não pode se perder em um reinício, use uma fila persistente."
+  },
+  {
+   "id": "python-geradores",
+   "p": "O que é um gerador em Python?",
+   "v": [
+    "para que serve o yield",
+    "quando usar uma função geradora no Python",
+    "como processar um arquivo gigante sem estourar a memória em Python"
+   ],
+   "r": "Gerador é uma função com yield que entrega um valor por vez e pausa até pedirem o próximo. É ótimo para ler arquivos grandes, paginar uma API ou montar um fluxo de processamento sem carregar tudo na memória. A pegadinha é que ele se esgota: depois de percorrido uma vez, a segunda volta vem vazia sem erro.",
+   "c": "def em_lotes(itens, tamanho):\n    lote = []\n    for item in itens:\n        lote.append(item)\n        if len(lote) == tamanho:\n            yield lote\n            lote = []\n    if lote:\n        yield lote",
+   "l": "python"
+  },
+  {
+   "id": "python-iterador-iteravel",
+   "p": "Qual a diferença entre iterável e iterador em Python?",
+   "v": [
+    "o que é o protocolo de iteração do Python",
+    "como o for percorre um objeto por baixo dos panos"
+   ],
+   "r": "Iterável é o que sabe entregar um iterador, como uma lista, e iterador é quem guarda a posição e devolve o próximo item até sinalizar o fim. O for chama iter uma vez e depois next repetidamente. A pegadinha é passar um iterador para uma função que percorre duas vezes: na segunda não sobra nada."
+  },
+  {
+   "id": "python-comprehension",
+   "p": "Qual a diferença entre list comprehension e expressão geradora?",
+   "v": [
+    "quando usar parênteses em vez de colchetes em uma compreensão no Python",
+    "compreensão de lista gasta mais memória que generator expression"
+   ],
+   "r": "A list comprehension monta a lista inteira na memória, e a expressão geradora, com parênteses, produz um item por vez. Use a lista quando precisar de tamanho, índice ou percorrer de novo, e a geradora para somar, filtrar ou alimentar outra função uma única vez. Compreensão com vários níveis aninhados vira código ilegível."
+  },
+  {
+   "id": "python-decorators",
+   "p": "O que é um decorator em Python?",
+   "v": [
+    "para que servem os decoradores no Python",
+    "como funciona o arroba em cima de uma função no Python"
+   ],
+   "r": "Decorator é uma função que recebe outra e devolve uma versão com comportamento extra, como log, cache, retentativa ou permissão. O arroba é só um atalho para reatribuir o nome da função na hora da definição. Use wraps do functools, senão o nome e a documentação originais se perdem e ferramentas que inspecionam a assinatura quebram.",
+   "c": "import functools\nimport time\n\ndef cronometrar(func):\n    @functools.wraps(func)\n    def envolvida(*args, **kwargs):\n        inicio = time.perf_counter()\n        try:\n            return func(*args, **kwargs)\n        finally:\n            print(func.__name__, time.perf_counter() - inicio)\n    return envolvida",
+   "l": "python"
+  },
+  {
+   "id": "python-decorator-parametro",
+   "p": "Como criar um decorator que recebe argumentos?",
+   "v": [
+    "como passar parâmetro para um decorador em Python",
+    "decorator com três níveis de função, como escrever um de retentativa"
+   ],
+   "r": "É preciso uma camada a mais: a função externa recebe os argumentos e devolve o decorator, que por sua vez devolve a função envolvida. Serve para configurar retentativas, limites ou o papel exigido em uma rota. Se a função decorada for assíncrona, o invólucro também precisa ser, com await, senão o erro escapa do seu tratamento.",
+   "c": "import functools\n\ndef repetir(vezes: int):\n    def decorator(func):\n        @functools.wraps(func)\n        def envolvida(*args, **kwargs):\n            for tentativa in range(1, vezes + 1):\n                try:\n                    return func(*args, **kwargs)\n                except ConnectionError:\n                    if tentativa == vezes:\n                        raise\n        return envolvida\n    return decorator",
+   "l": "python"
+  },
+  {
+   "id": "python-tipagem",
+   "p": "Os type hints do Python são verificados em tempo de execução?",
+   "v": [
+    "o mypy é necessário se o Python aceita anotações de tipo",
+    "anotação de tipo impede passar valor errado em Python"
+   ],
+   "r": "Não: o interpretador guarda as anotações mas não as valida, então passar texto onde se espera inteiro não dá erro por causa do tipo declarado. Quem confere é uma ferramenta como mypy ou pyright, de preferência no CI. Dados que vêm de fora precisam de validação real, por exemplo com Pydantic."
+  },
+  {
+   "id": "python-protocol",
+   "p": "Quando usar Protocol em vez de classe abstrata no Python?",
+   "v": [
+    "o que é tipagem estrutural com typing Protocol",
+    "diferença entre Protocol e ABC"
+   ],
+   "r": "Protocol define a forma esperada, e qualquer classe com os mesmos métodos é aceita pelo verificador de tipos sem precisar herdar. É bom para desacoplar serviços e criar dublês de teste. A classe abstrata faz sentido quando você quer herança explícita, código compartilhado e erro já na criação do objeto se faltar método.",
+   "c": "from typing import Protocol\n\nclass Notificador(Protocol):\n    def enviar(self, destino: str, texto: str) -> None: ...\n\nclass Email:\n    def enviar(self, destino: str, texto: str) -> None:\n        print(destino, texto)\n\ndef avisar(n: Notificador) -> None:\n    n.enviar(\"ana\", \"pedido pronto\")",
+   "l": "python"
+  },
+  {
+   "id": "python-dataclass",
+   "p": "Para que serve o dataclass?",
+   "v": [
+    "o que o decorator dataclass gera automaticamente",
+    "quando usar dataclass em vez de uma classe comum em Python"
+   ],
+   "r": "O dataclass gera o construtor, a representação e a comparação a partir dos campos anotados, ótimo para objetos que só carregam dados. Ele não valida tipos. Para lista ou dicionário como padrão use default factory, e considere frozen para objetos imutáveis e slots para economizar memória.",
+   "c": "from dataclasses import dataclass, field\n\n@dataclass(frozen=True, slots=True)\nclass Pedido:\n    id: int\n    cliente: str\n    itens: list[str] = field(default_factory=list)",
+   "l": "python"
+  },
+  {
+   "id": "python-dataclass-pydantic",
+   "p": "Qual a diferença entre dataclass e modelo Pydantic?",
+   "v": [
+    "quando escolher Pydantic ou dataclass",
+    "dataclass valida os dados como o BaseModel"
+   ],
+   "r": "O dataclass apenas organiza dados e confia no que recebe, enquanto o modelo Pydantic valida e converte os valores e sabe serializar. Use Pydantic nas bordas, como entrada de API, configuração e mensagens de fila, e dataclass dentro do domínio, onde o dado já é confiável. Validar tudo em laços internos custa desempenho à toa."
+  },
+  {
+   "id": "python-argumento-mutavel",
+   "p": "Por que não usar lista como valor padrão de argumento em Python?",
+   "v": [
+    "qual o problema do argumento padrão mutável",
+    "por que uma função Python acumula valores entre chamadas",
+    "como evitar que o dicionário padrão de um parâmetro seja compartilhado no Python"
+   ],
+   "r": "O valor padrão é criado uma única vez, quando a função é definida, e compartilhado entre todas as chamadas. Uma lista ou dicionário vai acumulando dados, o que em servidor pode vazar informação de uma requisição para outra. Use None como padrão e crie o objeto dentro da função.",
+   "c": "def adicionar(item: str, itens: list[str] | None = None) -> list[str]:\n    if itens is None:\n        itens = []\n    itens.append(item)\n    return itens",
+   "l": "python"
+  },
+  {
+   "id": "python-mutabilidade",
+   "p": "Quais tipos são mutáveis e imutáveis em Python?",
+   "v": [
+    "o que significa um objeto ser imutável no Python",
+    "diferença entre lista e tupla quanto à mutabilidade"
+   ],
+   "r": "Lista, dicionário e conjunto são mutáveis, enquanto número, texto, tupla e frozenset são imutáveis. Atribuir ou passar para função não copia nada, apenas cria outro nome para o mesmo objeto. A pegadinha é que a tupla não muda suas referências, mas uma lista guardada dentro dela pode ser alterada."
+  },
+  {
+   "id": "python-copia",
+   "p": "Qual a diferença entre cópia rasa e cópia profunda em Python?",
+   "v": [
+    "quando usar deepcopy",
+    "alterei a cópia e o original mudou junto em Python, por quê"
+   ],
+   "r": "A cópia rasa cria um novo contêiner que ainda aponta para os mesmos objetos internos, e o deepcopy duplica a estrutura inteira de forma recursiva. Se você mudar um dicionário aninhado em uma cópia rasa, o original muda junto. O deepcopy é lento e falha com recursos como conexões e travas."
+  },
+  {
+   "id": "python-is-igual",
+   "p": "Qual a diferença entre is e o operador de igualdade no Python?",
+   "v": [
+    "quando comparar com is None",
+    "comparação de identidade ou de valor em Python"
+   ],
+   "r": "O operador de igualdade compara valores, e o is verifica se os dois nomes apontam para o mesmo objeto na memória. Use is para None e sentinelas. Comparar números ou textos com is às vezes parece funcionar por causa do reaproveitamento interno de objetos, e depois falha com outros valores."
+  },
+  {
+   "id": "python-context-manager",
+   "p": "O que é um context manager em Python?",
+   "v": [
+    "para que serve o with no Python",
+    "como criar um gerenciador de contexto com contextlib"
+   ],
+   "r": "É um objeto que garante a preparação e a limpeza de um recurso ao redor de um bloco with, mesmo se houver exceção. Serve para arquivos, travas, conexões e transações. Na versão com contextlib, coloque o yield dentro de um try com finally, senão um erro no bloco pula a liberação do recurso.",
+   "c": "from contextlib import contextmanager\n\n@contextmanager\ndef transacao(sessao):\n    try:\n        yield sessao\n        sessao.commit()\n    except Exception:\n        sessao.rollback()\n        raise\n    finally:\n        sessao.close()",
+   "l": "python"
+  },
+  {
+   "id": "python-excecoes",
+   "p": "Como tratar exceções do jeito certo em Python?",
+   "v": [
+    "qual o perigo de usar except Exception e engolir o erro",
+    "quais as boas práticas de try e except"
+   ],
+   "r": "Capture só as exceções que você sabe tratar, no nível onde dá para fazer algo útil, e registre o rastreamento uma vez só, ali. Um except genérico com pass esconde falhas e deixa dados pela metade. Ao converter um erro em outro, use raise from para preservar a causa, e nunca engula o cancelamento do asyncio.",
+   "c": "import json\n\nclass ConfigInvalida(Exception):\n    pass\n\ndef ler_config(texto: str) -> dict:\n    try:\n        return json.loads(texto)\n    except json.JSONDecodeError as erro:\n        raise ConfigInvalida(\"JSON invalido\") from erro",
+   "l": "python"
+  },
+  {
+   "id": "python-finally-else",
+   "p": "Para que servem o else e o finally no try do Python?",
+   "v": [
+    "quando o bloco finally é executado",
+    "diferença entre else e finally no tratamento de exceção"
+   ],
+   "r": "O else roda apenas quando o try termina sem exceção, o que deixa o bloco protegido menor, e o finally roda sempre, com erro, sucesso ou retorno. Use o finally para liberar recursos. A pegadinha é colocar return dentro do finally, porque ele descarta silenciosamente a exceção que estava subindo."
+  },
+  {
+   "id": "python-venv",
+   "p": "O que é um ambiente virtual venv em Python?",
+   "v": [
+    "para que serve o venv",
+    "como isolar as dependências de cada projeto Python"
+   ],
+   "r": "O venv é uma pasta com um interpretador e pacotes isolados para um projeto, evitando conflito de versões entre projetos e com o Python do sistema. Crie, ative e instale dentro dele, e deixe a pasta fora do repositório. Ele não é portátil: não copie entre máquinas nem entre estágios de imagem em caminhos diferentes.",
+   "c": "python -m venv .venv\nsource .venv/bin/activate\npython -m pip install -r requirements.txt",
+   "l": "bash"
+  },
+  {
+   "id": "python-lockfile",
+   "p": "Como travar as versões das dependências em um projeto Python?",
+   "v": [
+    "qual a diferença entre pyproject e requirements txt",
+    "para que serve um lockfile no empacotamento Python"
+   ],
+   "r": "O pyproject declara os metadados e as faixas de versão aceitas, e o lockfile registra as versões exatas resolvidas, inclusive as indiretas. Aplicações devem instalar a partir do lock para que produção seja igual ao teste. Sem isso, uma dependência indireta atualizada pode quebrar um deploy sem você mudar nada."
+  },
+  {
+   "id": "python-import-circular",
+   "p": "Como resolver um erro de import circular em Python?",
+   "v": [
+    "por que aparece partially initialized module ao importar",
+    "dois módulos se importam um ao outro no Python, o que fazer"
+   ],
+   "r": "O import circular acontece quando um módulo pede um nome de outro que ainda não terminou de carregar. A solução de verdade é mover o que é compartilhado para um terceiro módulo ou inverter a dependência. Importar dentro da função ou só para tipagem funciona como paliativo, mas costuma esconder um problema de arquitetura."
+  },
+  {
+   "id": "python-main",
+   "p": "Para que serve o if name igual a main no Python?",
+   "v": [
+    "o que faz o bloco dunder main",
+    "como impedir que um script execute ao ser importado em Python"
+   ],
+   "r": "Ele faz o trecho rodar apenas quando o arquivo é executado diretamente, e não quando é importado por outro módulo ou por um teste. É também obrigatório com multiprocessing em sistemas que iniciam processos do zero, como o Windows, porque sem ele cada filho reexecuta o módulo e tenta criar novos processos.",
+   "c": "def main() -> None:\n    print(\"rodando como script\")\n\nif __name__ == \"__main__\":\n    main()",
+   "l": "python"
+  },
+  {
+   "id": "python-desempenho",
+   "p": "Como descobrir o gargalo de desempenho em um código Python?",
+   "v": [
+    "como fazer profiling no Python",
+    "programa Python lento, por onde começar a investigar"
+   ],
+   "r": "Meça antes de mexer: use cProfile em desenvolvimento ou um amostrador como o py-spy em um processo em produção. Na maioria das APIs o tempo está em consultas e rede, não no interpretador. Depois ataque o maior custo, trocando o algoritmo ou a estrutura de dados antes de pensar em micro-otimização.",
+   "c": "python -m cProfile -s cumulative app.py\npy-spy top --pid 1234",
+   "l": "bash"
+  },
+  {
+   "id": "python-set-dict",
+   "p": "Por que buscar em um set é mais rápido que em uma lista no Python?",
+   "v": [
+    "qual a complexidade de procurar em dicionário e em lista no Python",
+    "quando trocar lista por conjunto no Python para ganhar desempenho"
+   ],
+   "r": "Set e dicionário usam tabela de hash, então a busca é em tempo constante na média, enquanto a lista compara item por item. Se você faz muitas verificações de pertencimento dentro de um laço, converta para conjunto antes. O preço é mais memória e a exigência de que os elementos tenham hash, então lista e dicionário não entram."
+  },
+  {
+   "id": "python-lru-cache",
+   "p": "Para que serve o lru_cache do functools?",
+   "v": [
+    "como memorizar o resultado de uma função em Python",
+    "quais os riscos do cache do functools"
+   ],
+   "r": "Ele guarda o resultado de uma função por combinação de argumentos, evitando refazer cálculo ou consulta. Os argumentos precisam ter hash, e sem limite de tamanho a memória só cresce. Cuidado com dados que mudam e com vários processos, porque cada um tem o próprio cache e eles ficam divergentes.",
+   "c": "from functools import lru_cache\n\n@lru_cache(maxsize=256)\ndef fatorial(n: int) -> int:\n    return 1 if n < 2 else n * fatorial(n - 1)\n\nfatorial(50)\nprint(fatorial.cache_info())",
+   "l": "python"
+  }
+ ]
+}

@@ -333,7 +333,7 @@ _QP = (rf"(?:{din.VALOR}|metade|tudo|(?:o )?(?:resto|restante)|o que (?:faltava|
 _NOME_DITO = r"(?P<nome>\w[\w'-]*(?: \w[\w'-]*){0,4}?)"
 _PAGOU = re.compile(rf"(?:(?:que|ja|hoje|ontem) )*(?:[oa] )?{_NOME_DITO} (?:ja |finalmente |acabou de )*(?:me )?"
                     rf"(?P<v>pagou|pagar|transferiu|transferir|depositou|depositar|adiantou|mandou|enviou|fez (?:um |o )?pix(?: de)?|pagou um pix de)"
-                    rf"(?: (?:pra|para) mim)?(?: (?P<q>{_QP}))?(?P<cauda>(?:[ ,].*)?)")
+                    rf"(?: (?:pra|para) mim)?(?: (?:os |as )?(?P<q>{_QP}))?(?P<cauda>(?:[ ,].*)?)")
 _RECEBI = re.compile(rf"(?:eu )?(?:ja )?(?:recebi|entrou|caiu)(?: (?:um |o )?pix de)? (?P<q>{_QP}) (?:d[aeo] )(?P<resto>.+)")
 _MIUDO = re.compile(rf"[ ,]+(?:(?:pra|para) mim|agora(?: ha pouco)?|(?:no|por|pelo|via|de|em) (?:pix|dinheiro|transferencia)|de entrada|adiantado|"
                     rf"(?:(?:d[ao]|pel[ao]|referente a[o]?|em) )?(?:primeira |segunda |terceira |ultima )?parcela|(?P<d>{dt.DATA})|(?:do que )?(?:me )?devia)(?=$|[ ,])")
@@ -434,8 +434,8 @@ _DEVE = re.compile(r"(?:quanto (?:e que )?(?:[oa] )?(?P<a>.+?) (?:ainda )?(?:me 
 _PERIODO = rf"(?:hoje|ontem|(?:n?esse|n?este|no) mes|(?:n?o )?mes passado|(?:n?esse|n?este|no) ano|(?:n?o )?ano passado|em (?:{'|'.join(_MES)})(?: de \d{{4}})?|ate (?:agora|hoje)|no total)"
 _RECEBIDO = re.compile(rf"quanto (?:e que )?(?:eu )?(?:ja )?(?P<v>recebi|faturei|ganhei|entrou)(?P<f1>{_FREELAS})(?: (?P<p>{_PERIODO}))?(?P<f2>{_FREELAS})(?: d[aeo] (?P<nome>.+))?")
 _ATRASADOS = re.compile(r"(?:(?:quais|que|tem|tenho|algum|quantos)(?: algum| os| meus)* )?freelas?(?: que)?(?: estao| esta)? atrasad[oa]s?")
-_LISTA = re.compile(r"(?:(?:quais(?: sao)?|lista|liste|mostra|mostrar|ver|resumo d|como (?:estao|andam))(?: ?os| todos)*(?: meus)? )?(?:os )?(?:meus )?freelas(?: (?:em aberto|abertos|ativos|eu tenho|que eu tenho|em andamento))*")
-_UM = re.compile(r"(?:como (?:esta|anda|ta)|mostra|detalhes d|status d|quando (?:e|vence) a entrega d)(?: ?[oa])? ?(?P<nome>freela .+|.+)")
+_LISTA = re.compile(r"(?:(?:quais(?: sao)?|lista|liste|mostra|mostrar|ver|resumo d|como (?:estao|andam))(?: ?os| todos)*(?: meus)? )?(?:os )?(?:meus )?freelas(?:(?: (?:estao|tao))? (?:em aberto|abertos|ativos|eu tenho|que eu tenho|em andamento))*")
+_UM = re.compile(r"(?:como (?:esta|anda|ta)|mostra|detalhes d|status d|quando (?:e|vence) a entrega d|quando (?:e )?(?:que )?(?:eu )?(?:tenho que|preciso|devo|vou) entregar)(?: ?[oa])? ?(?P<nome>freela .+|.+)")
 _NENHUM = ("Nenhum freela cadastrado, senhor. Para cadastrar, diga, por exemplo: novo freela: site da Ana, 1500 reais, metade agora, entrega dia 20/01.",
            "O senhor não tem nenhum freela cadastrado.")
 
@@ -556,7 +556,7 @@ def _pergunta(t: str) -> tuple[str, str] | None:
     if (m := _DEVE.fullmatch(t)):
         fs = b.achar(m["a"] or m["b"], b.todos(), so_cliente=True)
         return _detalhes(fs) if fs else None
-    if (m := _UM.fullmatch(t)) and falou:
+    if (m := _UM.fullmatch(t)) and (falou or "entreg" in t):
         alvo = _alvo(m["nome"], t, b.todos())
         return _detalhes(alvo) if isinstance(alvo, list) else alvo
     return None

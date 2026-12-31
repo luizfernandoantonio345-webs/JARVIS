@@ -19,7 +19,8 @@ def db(tmp_path, monkeypatch):
 
 def test_so_confirmado_e_sem_claude(db):
     conhecimento.aprender("o que é um deadlock", "Dois processos esperando um pelo outro.", "usuario")
-    conhecimento.aprender("o que é OAuth", "Protocolo de autorização delegada.", "aprovado:ollama:qwen")
+    conhecimento.aprender("o que é um palíndromo", "Palavra igual de trás para frente.", "aprovado:ollama:qwen")
+    conhecimento.aprender("o que é OAuth2", "Protocolo de autorização delegada.", "aprovado:ollama:qwen")   # respondeu com a biblioteca
     conhecimento.aprender("o que é Kubernetes", "Orquestrador de containers.", "claude:claude-opus-5-5")
     caderno.registrar("s", "qual o maior planeta", "Júpiter.", "modelo", "ollama:qwen")
     caderno.retorno("boa resposta", "s")
@@ -27,7 +28,7 @@ def test_so_confirmado_e_sem_claude(db):
     caderno.retorno("boa resposta", "s")
     caderno.registrar("s", "qual a capital do Chile", "Santiago.", "modelo", "ollama:qwen")   # sem aprovacao
     perguntas = {e["pergunta"] for e in exportar.exemplos()}
-    assert perguntas == {"o que é um deadlock", "o que é OAuth", "qual o maior planeta"}
+    assert perguntas == {"o que é um deadlock", "o que é um palíndromo", "qual o maior planeta"}
 
 
 def test_prova_fica_de_fora(db):

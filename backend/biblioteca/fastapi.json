@@ -1,0 +1,299 @@
+{
+ "tema": "FastAPI",
+ "itens": [
+  {
+   "id": "fastapi-depends",
+   "p": "O que é injeção de dependência no FastAPI?",
+   "v": [
+    "para que serve o Depends no FastAPI",
+    "como funciona o Depends"
+   ],
+   "r": "O Depends declara o que a rota precisa, como sessão do banco, usuário logado ou configuração, e o FastAPI resolve isso a cada requisição. Dependências podem depender de outras e ser substituídas nos testes. Dentro da mesma requisição o resultado é reaproveitado, a menos que você desligue o cache.",
+   "c": "from typing import Annotated\nfrom fastapi import Depends, FastAPI\n\napp = FastAPI()\n\ndef paginacao(limite: int = 20, pagina: int = 1) -> dict:\n    return {\"limite\": limite, \"pagina\": pagina}\n\n@app.get(\"/itens\")\ndef listar(p: Annotated[dict, Depends(paginacao)]):\n    return p",
+   "l": "python"
+  },
+  {
+   "id": "fastapi-depends-yield",
+   "p": "Para que serve uma dependência com yield no FastAPI?",
+   "v": [
+    "como abrir e fechar a sessão do banco por requisição no FastAPI",
+    "onde colocar a limpeza de um recurso depois da rota no FastAPI"
+   ],
+   "r": "O que vem antes do yield prepara o recurso e o que vem depois faz a limpeza, ideal para sessão de banco e conexões. Use try e finally para garantir o fechamento quando a rota falhar. Se você capturar a exceção ali dentro, relance, senão o erro fica escondido e a resposta vira um 500 confuso.",
+   "c": "from fastapi import Depends, FastAPI\nfrom sqlalchemy.orm import Session, sessionmaker\n\nSessionLocal = sessionmaker()\napp = FastAPI()\n\ndef get_db():\n    with SessionLocal() as sessao:\n        yield sessao\n\n@app.get(\"/saude\")\ndef saude(db: Session = Depends(get_db)):\n    return {\"ok\": True}",
+   "l": "python"
+  },
+  {
+   "id": "fastapi-async-def",
+   "p": "Quando usar async def ou def em uma rota do FastAPI?",
+   "v": [
+    "diferença entre rota síncrona e assíncrona no FastAPI",
+    "o FastAPI roda endpoint com def em uma thread separada"
+   ],
+   "r": "Use async def quando tudo que espera dentro da rota for assíncrono e chamado com await. Com bibliotecas bloqueantes, declare com def, porque o FastAPI executa a função em um pool de threads sem travar o event loop. O erro clássico é chamar um driver síncrono dentro de async def e congelar o servidor inteiro."
+  },
+  {
+   "id": "fastapi-pydantic-v2",
+   "p": "O que mudou no Pydantic v2?",
+   "v": [
+    "quais métodos substituíram dict e parse_obj no Pydantic",
+    "como migrar um modelo Pydantic da versão um para a dois"
+   ],
+   "r": "O núcleo de validação foi reescrito em Rust e vários nomes mudaram: model dump no lugar de dict, model validate no lugar de parse obj e from orm, e field validator no lugar de validator. A configuração passou a usar model config. A pegadinha da migração é que a conversão de tipos ficou mais rígida em alguns casos.",
+   "c": "from pydantic import BaseModel, ConfigDict\n\nclass Usuario(BaseModel):\n    model_config = ConfigDict(from_attributes=True)\n    id: int\n    nome: str\n\nu = Usuario.model_validate({\"id\": 1, \"nome\": \"Ana\"})\nprint(u.model_dump())",
+   "l": "python"
+  },
+  {
+   "id": "fastapi-validador",
+   "p": "Como criar uma validação personalizada com Pydantic?",
+   "v": [
+    "para que serve o field_validator",
+    "qual a diferença entre field validator e model validator"
+   ],
+   "r": "Use field validator para regra de um campo só e model validator quando a regra cruza campos, como data final depois da inicial. Levante ValueError que o FastAPI devolve 422 com o detalhe. Evite consultar o banco no validador; regra que depende de estado pertence à camada de serviço.",
+   "c": "from datetime import date\nfrom pydantic import BaseModel, model_validator\n\nclass Periodo(BaseModel):\n    inicio: date\n    fim: date\n\n    @model_validator(mode=\"after\")\n    def conferir(self):\n        if self.fim < self.inicio:\n            raise ValueError(\"fim antes do inicio\")\n        return self",
+   "l": "python"
+  },
+  {
+   "id": "fastapi-response-model",
+   "p": "Para que serve o response_model no FastAPI?",
+   "v": [
+    "como impedir que a API FastAPI devolva o hash da senha",
+    "qual o papel do modelo de resposta em um endpoint"
+   ],
+   "r": "Ele define o formato de saída, filtrando campos extras, validando e documentando a resposta. Separe o modelo de entrada do de saída para nunca expor hash de senha ou dados internos. A pegadinha é devolver o objeto do banco sem esse filtro, ou um modelo que dispare carregamento preguiçoso na hora de serializar.",
+   "c": "from fastapi import FastAPI\nfrom pydantic import BaseModel\n\napp = FastAPI()\n\nclass UsuarioSaida(BaseModel):\n    id: int\n    email: str\n\n@app.get(\"/usuarios/{uid}\", response_model=UsuarioSaida)\ndef buscar(uid: int):\n    return {\"id\": uid, \"email\": \"a@b.com\", \"senha_hash\": \"x\"}",
+   "l": "python"
+  },
+  {
+   "id": "fastapi-erro-422",
+   "p": "Por que o FastAPI retorna erro 422?",
+   "v": [
+    "o que significa unprocessable entity no FastAPI",
+    "como resolver um 422 ao enviar o corpo da requisição"
+   ],
+   "r": "O 422 significa que os dados não passaram na validação: campo faltando, tipo errado ou parâmetro no lugar errado. O corpo da resposta diz em qual posição está o problema. Causas comuns são mandar formulário onde se espera JSON e declarar um valor simples que o FastAPI lê como query."
+  },
+  {
+   "id": "fastapi-erros",
+   "p": "Como tratar erros de forma centralizada no FastAPI?",
+   "v": [
+    "para que serve o exception handler do FastAPI",
+    "quando usar HTTPException"
+   ],
+   "r": "Levante HTTPException na borda para erros esperados e registre exception handlers para converter exceções de domínio em respostas padronizadas. Assim o serviço não conhece HTTP. Nunca devolva o texto da exceção interna ao cliente: registre o detalhe no log e responda com uma mensagem genérica e um identificador.",
+   "c": "from fastapi import FastAPI, Request\nfrom fastapi.responses import JSONResponse\n\nclass SemEstoque(Exception):\n    pass\n\napp = FastAPI()\n\n@app.exception_handler(SemEstoque)\nasync def sem_estoque(request: Request, erro: SemEstoque):\n    return JSONResponse(status_code=409, content={\"erro\": \"sem estoque\"})",
+   "l": "python"
+  },
+  {
+   "id": "fastapi-middleware",
+   "p": "Quando usar middleware no FastAPI?",
+   "v": [
+    "o que é um middleware no FastAPI",
+    "diferença entre middleware e dependência no FastAPI"
+   ],
+   "r": "Middleware envolve todas as requisições e serve para o que é transversal, como identificador de correlação, log, tempo de resposta e compressão. Regra que depende da rota, como permissão, fica melhor em uma dependência. Cuidado ao ler o corpo no middleware e ao empilhar muitos, porque isso custa latência e pode atrapalhar respostas em fluxo."
+  },
+  {
+   "id": "fastapi-cors",
+   "p": "Como resolver erro de CORS no FastAPI?",
+   "v": [
+    "o navegador bloqueia a chamada do React para a API FastAPI",
+    "como configurar o CORSMiddleware"
+   ],
+   "r": "Adicione o CORSMiddleware listando exatamente as origens do seu frontend, com os métodos e cabeçalhos necessários. CORS é uma proteção do navegador e não substitui autenticação. Com credenciais, evite curinga e liste as origens; e lembre que um erro 500 sem os cabeçalhos costuma aparecer no console como se fosse CORS.",
+   "c": "from fastapi import FastAPI\nfrom fastapi.middleware.cors import CORSMiddleware\n\napp = FastAPI()\napp.add_middleware(\n    CORSMiddleware,\n    allow_origins=[\"https://app.exemplo.com\"],\n    allow_credentials=True,\n    allow_methods=[\"GET\", \"POST\"],\n    allow_headers=[\"Authorization\", \"Content-Type\"],\n)",
+   "l": "python"
+  },
+  {
+   "id": "fastapi-lifespan",
+   "p": "Para que serve o lifespan no FastAPI?",
+   "v": [
+    "como executar código na subida e no desligamento da aplicação FastAPI",
+    "onde abrir o pool de conexões no startup do FastAPI"
+   ],
+   "r": "O lifespan é um gerenciador de contexto assíncrono: o que vem antes do yield roda na subida e o que vem depois roda no desligamento. Use para abrir e fechar pools, clientes HTTP e carregar modelos, no lugar dos eventos antigos de startup. Lembre que com vários workers ele executa uma vez em cada processo.",
+   "c": "from contextlib import asynccontextmanager\nimport httpx\nfrom fastapi import FastAPI\n\n@asynccontextmanager\nasync def lifespan(app: FastAPI):\n    app.state.http = httpx.AsyncClient()\n    yield\n    await app.state.http.aclose()\n\napp = FastAPI(lifespan=lifespan)",
+   "l": "python"
+  },
+  {
+   "id": "fastapi-backgroundtasks",
+   "p": "Quando usar BackgroundTasks no FastAPI?",
+   "v": [
+    "como rodar uma tarefa depois de enviar a resposta no FastAPI",
+    "para que serve BackgroundTasks"
+   ],
+   "r": "O BackgroundTasks executa uma função após enviar a resposta, no mesmo processo, bom para coisas curtas e descartáveis como um log ou aviso simples. Não há fila, retentativa nem garantia: se o processo reiniciar, a tarefa se perde. Também não passe a sessão da requisição para ela, abra uma nova lá dentro."
+  },
+  {
+   "id": "fastapi-celery",
+   "p": "Qual a diferença entre BackgroundTasks e Celery?",
+   "v": [
+    "quando trocar a tarefa em segundo plano do FastAPI por uma fila com Celery",
+    "trabalho pesado na API vai para Celery ou BackgroundTasks"
+   ],
+   "r": "O BackgroundTasks roda dentro do processo da API, enquanto o Celery manda o trabalho por um broker para workers separados, com retentativa, agendamento e escala independente. Escolha Celery para o que é demorado, pesado ou não pode se perder. Faça tarefas idempotentes, porque uma mensagem pode ser entregue mais de uma vez."
+  },
+  {
+   "id": "fastapi-upload",
+   "p": "Como receber upload de arquivo no FastAPI?",
+   "v": [
+    "diferença entre UploadFile e bytes no FastAPI",
+    "como validar um arquivo enviado para a API FastAPI"
+   ],
+   "r": "Use UploadFile, que mantém arquivos grandes em disco temporário em vez de carregar tudo na memória como o tipo bytes, e exige o pacote python multipart. Quando a rota começa, o arquivo já chegou inteiro, então limite o tamanho também no proxy. Confira o conteúdo e gere o nome no servidor, porque nome e tipo vêm do cliente.",
+   "c": "from fastapi import FastAPI, HTTPException, UploadFile\n\napp = FastAPI()\nLIMITE = 5 * 1024 * 1024\n\n@app.post(\"/arquivos\")\nasync def enviar(arquivo: UploadFile):\n    total = 0\n    while pedaco := await arquivo.read(64 * 1024):\n        total += len(pedaco)\n        if total > LIMITE:\n            raise HTTPException(413, \"arquivo grande demais\")\n    return {\"bytes\": total}",
+   "l": "python"
+  },
+  {
+   "id": "fastapi-streaming",
+   "p": "Como fazer streaming de resposta no FastAPI?",
+   "v": [
+    "para que serve o StreamingResponse",
+    "como enviar um CSV enorme aos poucos pela API"
+   ],
+   "r": "O StreamingResponse recebe um gerador e envia os pedaços conforme são produzidos, ótimo para exportações grandes e respostas de modelos de linguagem. Um proxy com buffer pode segurar tudo e anular o efeito. Depois que o envio começa o código de status não muda mais, então valide antes de abrir o fluxo."
+  },
+  {
+   "id": "fastapi-websocket",
+   "p": "Como usar WebSocket no FastAPI?",
+   "v": [
+    "como manter uma conexão em tempo real com o FastAPI",
+    "quando escolher WebSocket no lugar de requisições HTTP"
+   ],
+   "r": "Declare uma rota websocket, aceite a conexão e fique em um laço recebendo e enviando, tratando a desconexão. Serve para chat e painéis em tempo real; se só o servidor fala, eventos enviados pelo servidor são mais simples. Com vários processos, a lista de conexões em memória não basta e você precisa de algo como o Redis para distribuir."
+  },
+  {
+   "id": "fastapi-websocket-auth",
+   "p": "Como autenticar uma conexão WebSocket no FastAPI?",
+   "v": [
+    "onde validar o token JWT em um websocket",
+    "segurança de WebSocket com autenticação no FastAPI"
+   ],
+   "r": "O navegador não deixa definir o cabeçalho de autorização, então use cookie ou um ticket de uso único, conferido antes de aceitar a conexão. A alternativa é aceitar, exigir o token na primeira mensagem e fechar se ele não vier logo. Confira também a origem. Token na URL vaza em log, e conexão longa precisa ser derrubada quando o acesso expira."
+  },
+  {
+   "id": "fastapi-paginacao",
+   "p": "Como implementar paginação em uma API FastAPI?",
+   "v": [
+    "quais parâmetros usar para paginar um endpoint",
+    "por que limitar o tamanho da página na API"
+   ],
+   "r": "Receba limite e posição, ou um cursor, como parâmetros de query, com valor padrão e máximo definidos na validação. Devolva os itens junto da informação da próxima página e sempre ordene por uma chave estável. Sem teto no limite, um único cliente pede a tabela inteira e derruba a API."
+  },
+  {
+   "id": "fastapi-versionamento",
+   "p": "Como versionar uma API no FastAPI?",
+   "v": [
+    "qual a estratégia para mudar o contrato da API sem quebrar clientes",
+    "para que colocar v1 no prefixo das rotas"
+   ],
+   "r": "O caminho mais simples é um APIRouter por versão com prefixo na URL, compartilhando os serviços e mudando só os esquemas. Crie versão nova apenas para mudança incompatível, como remover ou renomear campo. A armadilha é duplicar a regra de negócio entre versões e corrigir o erro em uma só."
+  },
+  {
+   "id": "fastapi-testes",
+   "p": "Como testar uma API FastAPI?",
+   "v": [
+    "para que serve o TestClient",
+    "como escrever testes de endpoint com pytest e FastAPI"
+   ],
+   "r": "Use o TestClient com pytest para chamar as rotas sem subir servidor, conferindo status e corpo. Para testes assíncronos, o cliente do httpx com transporte ASGI funciona bem. O TestClient só dispara o lifespan quando usado dentro de um with, detalhe que faz teste falhar por pool não inicializado.",
+   "c": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\n\n@app.get(\"/ping\")\ndef ping():\n    return {\"ok\": True}\n\ndef test_ping():\n    with TestClient(app) as cliente:\n        assert cliente.get(\"/ping\").json() == {\"ok\": True}",
+   "l": "python"
+  },
+  {
+   "id": "fastapi-overrides",
+   "p": "Como substituir uma dependência nos testes do FastAPI?",
+   "v": [
+    "para que serve o dependency_overrides",
+    "como mockar o banco ou o usuário logado em um teste FastAPI"
+   ],
+   "r": "Preencha o dicionário dependency overrides trocando a função original por uma falsa, por exemplo um banco de teste ou um usuário fixo. Limpe o dicionário ao fim de cada teste, senão a troca vaza para os próximos. Mantenha também testes que passam pela autenticação real, para não esconder uma rota desprotegida."
+  },
+  {
+   "id": "fastapi-estrutura",
+   "p": "Como organizar a estrutura de pastas de um projeto FastAPI?",
+   "v": [
+    "como dividir um projeto FastAPI grande em módulos",
+    "para que serve o APIRouter"
+   ],
+   "r": "Separe por domínio, cada um com rotas, esquemas, serviços e acesso a dados, e junte tudo no aplicativo principal com APIRouter. A rota deve só traduzir HTTP e chamar o serviço, que guarda a regra de negócio. Jogar tudo no arquivo principal ou consultar o banco direto nas rotas complica testes e reaproveitamento."
+  },
+  {
+   "id": "fastapi-settings",
+   "p": "Como carregar variáveis de ambiente no FastAPI?",
+   "v": [
+    "para que serve o pydantic settings",
+    "onde guardar segredos e configuração de uma API FastAPI"
+   ],
+   "r": "Use o BaseSettings do pacote pydantic settings, que lê variáveis de ambiente, converte os tipos e falha na subida se faltar algo obrigatório. Entregue a instância por uma dependência com cache para facilitar os testes. Segredo não tem valor padrão no código, e o arquivo de ambiente fica fora do repositório."
+  },
+  {
+   "id": "fastapi-oauth2",
+   "p": "Como funciona o OAuth2PasswordBearer no FastAPI?",
+   "v": [
+    "o OAuth2PasswordBearer valida o token sozinho",
+    "como proteger uma rota com token Bearer no FastAPI"
+   ],
+   "r": "Ele apenas extrai o token do cabeçalho de autorização e documenta o esquema, devolvendo 401 se não vier nada. Quem valida assinatura, expiração e usuário é a sua dependência. Esquecer essa verificação, ou não fixar o algoritmo ao decodificar o JWT, deixa a rota aberta para token forjado.",
+   "c": "from fastapi import Depends, HTTPException\nfrom fastapi.security import OAuth2PasswordBearer\nimport jwt, os\n\noauth2 = OAuth2PasswordBearer(tokenUrl=\"/token\")\n\ndef usuario_atual(token: str = Depends(oauth2)) -> str:\n    try:\n        dados = jwt.decode(token, os.environ[\"JWT_SEGREDO\"], algorithms=[\"HS256\"],\n                           options={\"require\": [\"exp\", \"sub\"]})\n    except jwt.InvalidTokenError:\n        raise HTTPException(401, \"token invalido\")\n    return dados[\"sub\"]",
+   "l": "python"
+  },
+  {
+   "id": "fastapi-rbac",
+   "p": "Como implementar RBAC com dependências no FastAPI?",
+   "v": [
+    "como restringir um endpoint por papel do usuário",
+    "controle de permissão por perfil em rotas FastAPI"
+   ],
+   "r": "Crie uma função que recebe os papéis exigidos e devolve uma dependência que confere o usuário autenticado, respondendo 403 quando não tiver acesso. Em sistema multitenant, checar o papel não basta: filtre sempre pelo inquilino, senão um administrador de uma empresa acessa registros de outra trocando o identificador.",
+   "c": "from fastapi import Depends, FastAPI, HTTPException\n\napp = FastAPI()\n\ndef usuario_atual() -> dict:\n    return {\"papel\": \"leitor\"}\n\ndef exigir(*papeis: str):\n    def conferir(usuario: dict = Depends(usuario_atual)) -> dict:\n        if usuario[\"papel\"] not in papeis:\n            raise HTTPException(403, \"sem permissao\")\n        return usuario\n    return conferir",
+   "l": "python"
+  },
+  {
+   "id": "fastapi-workers",
+   "p": "Quantos workers usar para rodar o FastAPI em produção?",
+   "v": [
+    "como colocar o Uvicorn em produção com vários processos",
+    "preciso de Gunicorn para o FastAPI"
+   ],
+   "r": "Comece perto de um processo por núcleo e ajuste medindo; em orquestradores como Kubernetes é comum um processo por contêiner e escalar por réplicas. O Uvicorn já sabe subir vários workers, e o Gunicorn é opcional. Cada processo tem memória e pool próprios, então multiplique as conexões antes de estourar o banco."
+  },
+  {
+   "id": "fastapi-estado-memoria",
+   "p": "Por que uma variável global não funciona com vários workers no FastAPI?",
+   "v": [
+    "posso guardar cache ou sessão em memória na API com múltiplos processos",
+    "onde manter estado compartilhado entre instâncias do FastAPI"
+   ],
+   "r": "Cada worker é um processo separado com a própria memória, então contador, cache ou sessão guardados em variável global divergem entre requisições e somem no reinício. Coloque o estado compartilhado no Redis ou no banco. Isso aparece tarde, porque em desenvolvimento há um processo só e tudo parece funcionar."
+  },
+  {
+   "id": "fastapi-rate-limit",
+   "p": "Como limitar a taxa de requisições em uma API FastAPI?",
+   "v": [
+    "como implementar rate limit no login",
+    "como proteger a API contra força bruta"
+   ],
+   "r": "Aplique o limite no gateway ou proxy e, para regras por usuário ou rota, use um contador no Redis com expiração, respondendo 429. Contador em memória não vale com várias instâncias. No login, limite por conta e por IP, e só confie no cabeçalho de encaminhamento vindo do seu proxy."
+  },
+  {
+   "id": "fastapi-swagger",
+   "p": "Como funciona a documentação automática do FastAPI?",
+   "v": [
+    "de onde o Swagger do FastAPI tira as informações",
+    "como desativar o docs em produção"
+   ],
+   "r": "O FastAPI gera o esquema OpenAPI a partir das assinaturas, dos modelos Pydantic e dos metadados das rotas, e serve a tela do Swagger e do ReDoc. Capriche nos modelos de resposta e nos códigos de erro. Em API privada, desative ou proteja a documentação, lembrando que esconder não substitui autorização."
+  },
+  {
+   "id": "fastapi-idempotencia",
+   "p": "Como tornar um POST idempotente em uma API FastAPI?",
+   "v": [
+    "como evitar pedido duplicado quando o cliente reenvia a requisição",
+    "para que serve a chave de idempotência"
+   ],
+   "r": "O cliente manda uma chave única no cabeçalho, o servidor grava essa chave com o resultado e, se ela chegar de novo, devolve a mesma resposta sem repetir a operação. A garantia precisa ser uma restrição de unicidade no banco. Só consultar antes de inserir falha quando duas tentativas chegam juntas."
+  }
+ ]
+}

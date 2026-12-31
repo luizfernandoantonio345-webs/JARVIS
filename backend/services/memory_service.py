@@ -14,6 +14,7 @@ import zlib
 import sqlite3
 import struct
 import threading
+from contextlib import contextmanager
 import time
 from datetime import datetime
 from typing import List, Tuple
@@ -152,29 +153,42 @@ def _effective_score(base_score: float, ts_str: str) -> float:
         return base_score
 
 
+@contextmanager
+def _gravando():
+    """Conexao so desta escrita. A `_conn` de leitura e dividida entre threads: com uma
+    leitura aberta nela, gravar por ela dava "database is locked" na hora, sem esperar."""
+    with _lock:
+        c = sqlite3.connect(str(DB_PATH), timeout=10)
+        try:
+            c.execute("PRAGMA synchronous=NORMAL")
+            c.execute("PRAGMA secure_delete=ON")
+            with c:
+                yield c
+        finally:
+            c.close()
+
+
 def _boost_score(table: str, row_id: int) -> None:
     """Increment base_score when an entry is retrieved (capped at 1.0)."""
-    with _lock:
-        _conn.execute(
+    with _gravando() as c:
+        c.execute(
             f"UPDATE {table} SET score = MIN(1.0, score + ?) WHERE id = ?",
             (SCORE_BOOST_ON_USE, row_id),
         )
-        _conn.commit()
 
 
 def consolidate() -> dict:
     """Consolida a memoria episodica: remove duplicatas exatas (mesma sessao,
     pergunta e resposta; fica a mais recente) e as entradas que ja perderam
     relevancia (score efetivo abaixo de MIN_EFFECTIVE_SCORE)."""
-    with _lock:
-        antes = _conn.execute("SELECT COUNT(*) FROM memory").fetchone()[0]
-        dup = _conn.execute("""
+    with _gravando() as c:
+        antes = c.execute("SELECT COUNT(*) FROM memory").fetchone()[0]
+        dup = c.execute("""
             DELETE FROM memory WHERE id NOT IN (
                 SELECT MAX(id) FROM memory GROUP BY session_id, message, response)
         """).rowcount
-        _conn.commit()
-        _vacuum()
-        depois = _conn.execute("SELECT COUNT(*) FROM memory").fetchone()[0]
+    _vacuum()
+    depois = _conn.execute("SELECT COUNT(*) FROM memory").fetchone()[0]
     return {"antes": antes, "duplicatas_removidas": dup,
             "irrelevantes_removidas": antes - dup - depois, "depois": depois}
 
@@ -184,8 +198,8 @@ def _vacuum() -> None:
     rows  = _conn.execute("SELECT id, score, created_at FROM memory").fetchall()
     stale = [r[0] for r in rows if _effective_score(r[1] or 1.0, r[2] or "2000-01-01") < MIN_EFFECTIVE_SCORE]
     if stale:
-        _conn.execute(f"DELETE FROM memory WHERE id IN ({','.join('?'*len(stale))})", stale)
-        _conn.commit()
+        with _gravando() as c:
+            c.execute(f"DELETE FROM memory WHERE id IN ({','.join('?'*len(stale))})", stale)
         log.info("Vacuumed %d stale memory entries", len(stale))
 
 
@@ -221,17 +235,16 @@ def privadas() -> dict[str, float]:
 
 
 def mudar_privada(session_id: str, ligar: bool) -> None:
-    with _lock:
+    with _gravando() as c:
         if ligar:
             _privadas.setdefault(session_id, time.time())
-            _conn.execute("INSERT OR IGNORE INTO conversa_privada VALUES (?, ?)", (session_id, _privadas[session_id]))
+            c.execute("INSERT OR IGNORE INTO conversa_privada VALUES (?, ?)", (session_id, _privadas[session_id]))
         else:
             from services import session_store
             for s in [session_id, *_irmas(session_id)]:
                 _privadas.pop(s, None)
                 session_store._so_em_memoria.pop(s, None)
-                _conn.execute("DELETE FROM conversa_privada WHERE session_id = ?", (s,))
-        _conn.commit()
+                c.execute("DELETE FROM conversa_privada WHERE session_id = ?", (s,))
 
 
 # ── Embedding ──────────────────────────────────────────────────────────────────
@@ -298,13 +311,12 @@ def save_memory(
         return
     vec  = _embed(message)
     blob = _vec_to_blob(vec)
-    with _lock:
-        _conn.execute(
+    with _gravando() as c:
+        c.execute(
             "INSERT INTO memory (session_id, message, response, action, embedding) "
             "VALUES (?, ?, ?, ?, ?)",
             (session_id, message, response, action, blob),
         )
-        _conn.commit()
     _save_counter += 1
     if _save_counter >= _VACUUM_EVERY:
         _save_counter = 0
@@ -363,8 +375,8 @@ def set_preference(session_id: str, key: str, value: str, confidence: float = 0.
     Score is boosted on each confirmed update.
     """
     blob = _vec_to_blob(_embed(f"{key}: {value}"))
-    with _lock:
-        _conn.execute(
+    with _gravando() as c:
+        c.execute(
             """INSERT INTO preferences (session_id, key, value, embedding, score, confidence, updated_at)
                VALUES (?, ?, ?, ?, 1.0, ?, CURRENT_TIMESTAMP)
                ON CONFLICT(session_id, key) DO UPDATE SET
@@ -376,7 +388,6 @@ def set_preference(session_id: str, key: str, value: str, confidence: float = 0.
                WHERE excluded.confidence >= preferences.confidence""",
             (session_id, key, value, blob, confidence, SCORE_BOOST_ON_USE),
         )
-        _conn.commit()
     log.debug("Preference set [session=%s] %r = %r (conf=%.2f)", session_id, key, value, confidence)
 
 
@@ -431,8 +442,8 @@ def set_project_context(session_id: str, name: str, content: str) -> None:
               name="goals", content="Build a real-time trading dashboard"
     """
     blob = _vec_to_blob(_embed(f"{name}: {content}"))
-    with _lock:
-        _conn.execute(
+    with _gravando() as c:
+        c.execute(
             """INSERT INTO project_context (session_id, name, content, embedding, updated_at)
                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
                ON CONFLICT(session_id, name) DO UPDATE SET
@@ -441,7 +452,6 @@ def set_project_context(session_id: str, name: str, content: str) -> None:
                  updated_at=CURRENT_TIMESTAMP""",
             (session_id, name, content, blob),
         )
-        _conn.commit()
     log.debug("Project context set [session=%s] %r", session_id, name)
 
 
@@ -555,11 +565,10 @@ def get_session_list() -> List[dict]:
 
 
 def clear_memory(session_id: str) -> None:
-    with _lock:
-        _conn.execute("DELETE FROM memory WHERE session_id = ?", (session_id,))
-        _conn.execute("DELETE FROM preferences WHERE session_id = ?", (session_id,))
-        _conn.execute("DELETE FROM project_context WHERE session_id = ?", (session_id,))
-        _conn.commit()
+    with _gravando() as c:
+        c.execute("DELETE FROM memory WHERE session_id = ?", (session_id,))
+        c.execute("DELETE FROM preferences WHERE session_id = ?", (session_id,))
+        c.execute("DELETE FROM project_context WHERE session_id = ?", (session_id,))
 
 
 # ── Failure memory (Tier 4) ────────────────────────────────────────────────────
@@ -586,8 +595,8 @@ def record_failure(
     except Exception as exc:
         log.debug("record_failure: embedding skipped", exc_info=exc)
 
-    with _lock:
-        cur = _conn.execute(
+    with _gravando() as c:
+        cur = c.execute(
             """
             INSERT INTO failures
                 (session_id, step_type, goal_hash, goal_snippet, strategy,
@@ -597,7 +606,6 @@ def record_failure(
             (session_id, step_type, goal_hash, goal_snippet,
              strategy, error_snippet[:500], attempts, emb),
         )
-        _conn.commit()
     return cur.lastrowid
 
 
