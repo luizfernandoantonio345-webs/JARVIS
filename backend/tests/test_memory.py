@@ -99,5 +99,5 @@ def test_gravar_com_leitura_aberta_nao_trava():
     outra.commit()
     outra.close()
     ms.save_memory("trava", "depois", "r")
+    assert ("depois", "r") in [tuple(x)[:2] for x in ms.get_memory("trava", 10)]     # e ja aparece
     leitura.close()
-    assert ("depois", "r") in [tuple(x)[:2] for x in ms.get_memory("trava", 10)]
