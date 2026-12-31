@@ -21,6 +21,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
+from services import permissoes
+
 log = logging.getLogger("jarvis.ferramentas")
 
 MAX_ITENS = 40            # lembretes/tarefas por chamada
@@ -46,6 +48,14 @@ class Ferramenta:
     externo: bool = False                        # traz texto de fora (site, arquivo)
     obrigatorios: tuple[str, ...] = ()
     disponivel: Callable[[], bool] = field(default=lambda: True)
+    quando: str = ""                             # regex (sem acento): so e oferecida se o pedido casar
+    confirma: bool = False                       # sempre pede o "sim" antes (enviar, apagar, publicar)
+    nivel: str = ""                              # livre | avisa | pergunta; vazio = deduzido (services/permissoes)
+    volta: bool = field(init=False, default=False)   # o codigo dela sabe desfazer
+
+    def __post_init__(self):
+        self.volta = self.acao and self.nome not in permissoes.INOFENSIVAS and permissoes.sabe_desfazer(self.funcao)
+        self.nivel = permissoes.nivel_certo(self)
 
     def schema(self) -> dict:
         return {"type": "function", "function": {
@@ -57,20 +67,38 @@ CATALOGO: dict[str, Ferramenta] = {}
 
 
 def ferramenta(nome: str, descricao: str, parametros: dict, *, acao: bool, rotulo: str,
-               externo: bool = False, obrigatorios: tuple[str, ...] = (), disponivel=lambda: True):
+               externo: bool = False, obrigatorios: tuple[str, ...] = (), disponivel=lambda: True,
+               quando: str = "", confirma: bool = False, nivel: str = ""):
     def deco(fn):
-        CATALOGO[nome] = Ferramenta(nome, descricao, parametros, fn, acao, rotulo, externo, obrigatorios, disponivel)
+        CATALOGO[nome] = Ferramenta(nome, descricao, parametros, fn, acao, rotulo, externo, obrigatorios, disponivel, quando, confirma, nivel)
         return fn
     return deco
 
 
-def schemas() -> list[dict]:
-    return [f.schema() for f in CATALOGO.values() if f.disponivel()]
+MAX_ESPECIAIS = 6         # o contexto do modelo e de 4096: cada ferramenta custa ~90 tokens
+
+
+def especiais(pedido: str) -> list[Ferramenta]:
+    """Ferramentas dos extras que tem a ver com este pedido."""
+    import extras
+    extras.modulos()                             # importar os extras registra as ferramentas deles
+    t = _norm(pedido)
+    return [f for f in CATALOGO.values() if f.quando and re.search(f.quando, t) and f.disponivel()][:MAX_ESPECIAIS]
+
+
+def schemas(pedido: str = "") -> list[dict]:
+    return [f.schema() for f in [*especiais(pedido), *(f for f in CATALOGO.values() if not f.quando and f.disponivel())]]
 
 
 def _norm(x: str) -> str:
     x = "".join(c for c in unicodedata.normalize("NFKD", (x or "").lower()) if not unicodedata.combining(c))
     return re.sub(r"\s+", " ", x).strip()
+
+
+def sem_ordens(texto: str, origem: str = "") -> str:
+    """O texto de fora sem as ordens a assistente (services/blindagem)."""
+    from services import blindagem
+    return blindagem.limpar(texto, origem)
 
 
 def _desktop() -> bool:
@@ -273,7 +301,9 @@ def _ler_lembretes(ids: list[int]) -> list[tuple]:
 def _estado_lembretes(ids: list[int], de: int, para: int) -> None:
     from services import lembretes as lb
     with lb._conn() as c:
-        c.executemany("UPDATE lembretes SET feito=? WHERE id=? AND feito=?", [(para, i, de) for i in ids])
+        cur = c.executemany("UPDATE lembretes SET feito=? WHERE id=? AND feito=?", [(para, i, de) for i in ids])
+        if ids and not cur.rowcount:
+            raise RuntimeError("esses lembretes já mudaram")
 
 
 @ferramenta("ver_lembretes", "Lista os lembretes e compromissos marcados.",
@@ -291,20 +321,35 @@ def ver_lembretes(dia: str = "todos") -> Resultado:
     return Resultado(True, lb.listar())
 
 
+def sao_todos(assunto: Any) -> bool:
+    return bool(re.fullmatch(r"(?:todos|todas|tudo)(?: (?:os |meus |os meus )?lembretes)?", _norm(str(assunto or ""))))
+
+
+def lembretes_de(assunto: str) -> list[tuple[int, str]]:
+    """(id, texto) do que cancelar este assunto alcança. "amanha" e a data, como na regra fixa."""
+    from services import lembretes as lb
+    a = _norm(assunto)
+    if not a:
+        return []
+    with lb._conn() as c:
+        rows = c.execute("SELECT id, texto, quando FROM lembretes WHERE feito=0 ORDER BY quando").fetchall()
+    dia = {"hoje": 0, "amanha": 1}.get(a)
+    if dia is not None:
+        data = (datetime.now() + timedelta(days=dia)).date()
+        return [(i, t) for i, t, q in rows if datetime.fromtimestamp(q).date() == data]
+    return [(i, t) for i, t, _ in rows if sao_todos(a) or a in _norm(t)]
+
+
 @ferramenta("cancelar_lembrete", "Cancela lembretes que falam de um assunto.",
             {"assunto": {"type": "string", "description": "palavra do lembrete; 'todos' cancela todos"}},
             acao=True, rotulo="Cancelando lembrete", obrigatorios=("assunto",))
 def cancelar_lembrete(assunto: str) -> Resultado:
-    from services import lembretes as lb
-    a = _norm(assunto)
-    if not a:
+    if not _norm(assunto):
         return Resultado(False, "Qual lembrete devo cancelar, senhor?")
-    with lb._conn() as c:
-        rows = c.execute("SELECT id, texto FROM lembretes WHERE feito=0").fetchall()
-    ids = [i for i, t in rows if a in ("todos", "tudo") or a in _norm(t)]
-    if not ids:
+    alvo = lembretes_de(assunto)
+    if not alvo:
         return Resultado(False, f"Não achei lembrete sobre {assunto}, senhor.")
-    textos = [t for i, t in rows if i in ids]
+    ids, textos = [i for i, _ in alvo], [t for _, t in alvo]
     _estado_lembretes(ids, 0, 2)
     txt = f"Cancelei o lembrete de {textos[0]}." if len(ids) == 1 else (
         f"Cancelei {len(ids)} lembretes:\n" + "\n".join(f"- {t}" for t in textos))
@@ -345,7 +390,7 @@ def ver_tarefas() -> Resultado:
 # ── PC: musica, volume, aplicativos ──────────────────────────────────────────
 
 # O executor de comandos responde em portugues, sem um codigo de erro.
-_NAO_FEZ = re.compile(r"^(n[aã]o |nenhum|o spotify recusou|n[aã]o h[aá])", re.I)
+_NAO_FEZ = re.compile(r"^(n[aã]o |nenhum|o spotify recusou|o spotify n[aã]o respondeu|n[aã]o h[aá])", re.I)
 
 
 def _pc(intencao: dict) -> Resultado:
@@ -443,20 +488,51 @@ def guardar_fato(fato: str) -> Resultado:
         return Resultado(False, "Não entendi o que devo guardar.")
     if _SIGILO.search(fato):
         return Resultado(False, "Não guardo senhas nem dados de cartão na memória, senhor. Use um gerenciador de senhas.")
-    chave = f"fato_{int(time.time() * 1000)}"
-    r = sm.save_memory({"category": "notes", "key": chave, "value": fato})
-    if r != "ok" or chave not in sm._load_memory().get("notes", {}):
+    try:
+        g = sm.guardar(fato)
+    except OSError:
         return Resultado(False, "Não consegui guardar isso, senhor.")
+    if not any(f["id"] == g.id for f in sm.fatos()):
+        return Resultado(False, "Não consegui guardar isso, senhor.")
+    antigos = [v for v in g.trocou if _norm(v) != _norm(fato)]
+    if antigos:
+        return Resultado(True, f"Guardado: {fato}\nTroquei o que eu tinha: {'; '.join(antigos)}", f"Troquei, senhor: era {antigos[0]}.", g.voltar)
+    return Resultado(True, f"Guardado: {fato}", "Guardado, senhor.", g.voltar)
 
-    def _tirar():
-        m = sm._load_memory()
-        m.get("notes", {}).pop(chave, None)
-        sm._save_memory_file(m)
-    return Resultado(True, f"Guardado: {fato}", "Guardado, senhor.", _tirar)
+
+@ferramenta("anotar_projeto", "Anota algo num projeto do Senhor: o que falta, o que ficou pronto ou uma informação.",
+            {"projeto": {"type": "string"}, "nota": {"type": "string"},
+             "tipo": {"type": "string", "enum": ["falta", "feito", "info"]}},
+            acao=True, rotulo="Anotando no projeto", obrigatorios=("projeto", "nota"),
+            disponivel=lambda: _base_ligada())
+def anotar_projeto(projeto: str, nota: str, tipo: str = "info") -> Resultado:
+    from services import base_pessoal as bp
+    if _SIGILO.search(nota):
+        return Resultado(False, "Não guardo senhas nem dados de cartão nas notas, senhor. Use um gerenciador de senhas.")
+    t = _norm(tipo)
+    itens = [nota]
+    if t == "falta":                              # "falta o login, o pagamento e os testes": um item para cada
+        itens = [x.strip() for x in re.split(r"\s*[,;]\s*(?:e\s+)?|\s+e\s+(?=(?:o|a|os|as)\s)", nota) if len(x.strip()) > 1] or [nota]
+    voltas, escritos = [], []
+    for x in itens[:MAX_ITENS]:
+        e, v = bp.anotar(x, projeto, t if t in ("falta", "feito") else "info")
+        escritos.append(e)
+        voltas.append(v)
+    p = bp.achar_projeto(projeto)
+    nome = p["nome"] if p else projeto
+    cab = {"falta": "Falta", "feito": "Marquei como pronto"}.get(t, "Anotado")
+    txt = f"{cab} no projeto {nome}:\n" + "\n".join(f"- {e}" for e in escritos)
+    return Resultado(True, txt, f"{'Marquei como pronto' if t == 'feito' else 'Anotei'} no projeto {nome}: {'; '.join(escritos)}.",
+                     lambda: [v() for v in reversed(voltas)])
 
 
-@ferramenta("procurar_na_memoria", "Procura no que o Senhor já contou ou conversou antes.",
-            {"assunto": {"type": "string"}}, acao=False, rotulo="Procurando na memória", obrigatorios=("assunto",))
+def _base_ligada() -> bool:
+    from services import base_pessoal
+    return base_pessoal.ligado()
+
+
+@ferramenta("procurar_na_memoria", "Procura no que o Senhor já contou, nas anotações, estudos, documentos e projetos dele.",
+            {"assunto": {"type": "string"}}, acao=False, rotulo="Procurando na memória", obrigatorios=("assunto",), externo=True)
 def procurar_na_memoria(assunto: str, sessao: str = "default") -> Resultado:
     from actions import save_memory as sm
     alvo = {w for w in _norm(assunto).split() if len(w) > 2}
@@ -471,6 +547,12 @@ def procurar_na_memoria(assunto: str, sessao: str = "default") -> Resultado:
         achados += [f"- o Senhor disse: {m[:200]}" for m, _ in get_relevant_memory(sessao, assunto, limit=3)]
     except Exception as e:
         log.debug("[FERRAMENTA] memoria de conversas: %s", e)
+    if _base_ligada():
+        from services import base_pessoal as bp
+        try:
+            achados = [f"- {a['arquivo']}: {a['texto'][:600]}" for a in bp.buscar(assunto, limite=3)] + achados
+        except Exception as e:
+            log.debug("[FERRAMENTA] base pessoal: %s", e)
     if not achados:
         return Resultado(True, f"Não tenho registro sobre {assunto}.")
     return Resultado(True, "\n".join(dict.fromkeys(achados[:10])))
@@ -546,11 +628,12 @@ def ler_arquivo(caminho: str) -> Resultado:
             texto = f.read(20_000)
     else:
         return Resultado(False, f"Ainda não sei ler arquivo {p.suffix or 'sem extensão'}.")
+    texto = sem_ordens(texto, p.name)            # antes do corte: metade de uma ordem ainda engana
     corte = 3000
     return Resultado(True, f"{p.name}:\n{texto[:corte]}" + ("\n[... o arquivo continua; li só o começo]" if len(texto) > corte else ""))
 
 
-@ferramenta("nao_consigo", "Use quando NENHUMA outra ferramenta faz o que foi pedido (mandar e-mail ou mensagem, "
+@ferramenta("nao_consigo", "Use quando NENHUMA outra ferramenta faz o que foi pedido (mandar mensagem, "
             "ligar, comprar, apagar ou mover arquivo).",
             {"pedido": {"type": "string", "description": "o que o Senhor pediu, em poucas palavras"}},
             acao=True, rotulo="Conferindo o que sei fazer", obrigatorios=("pedido",))
@@ -573,15 +656,21 @@ def argumentos_validos(f: Ferramenta, args: Any) -> tuple[dict, str]:
     return limpos, f"faltou: {', '.join(falta)}" if falta else ""
 
 
-def executar(nome: str, args: Any, sessao: str = "default", simular: bool = False) -> Resultado:
+def executar(nome: str, args: Any, sessao: str = "default", simular: bool = False, *,
+             confirmado: bool = False, leu_de_fora: bool = False) -> Resultado:
+    """`confirmado` so depois do "sim" do Senhor (services/agir.responder_confirmacao)."""
     f = CATALOGO.get(nome)
     if f is None or not f.disponivel():
         return Resultado(False, f"Não tenho a ferramenta “{nome}”.")
     limpos, erro = argumentos_validos(f, args)
     if erro:
         return Resultado(False, f"Não consegui usar “{nome}”: {erro}.")
-    if simular and f.acao:
+    decisao = permissoes.decidir(f, limpos, permissoes.contexto(sessao, leu_de_fora))
+    if (simular or decisao == permissoes.SIMULA) and (f.acao or f.nivel != permissoes.LIVRE):
         return Resultado(True, f"(simulado) {nome} {limpos}")
+    if not confirmado and decisao == permissoes.PERGUNTA:
+        log.warning("[FERRAMENTA] %s sem o sim do Senhor: nao executada", nome)
+        return Resultado(False, f"Não fiz “{f.rotulo.lower()}”: preciso do seu sim, senhor.")
     if nome == "procurar_na_memoria":
         limpos["sessao"] = sessao
     try:

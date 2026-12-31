@@ -125,6 +125,30 @@ def test_repeticao_e_amanha_inventados_saem(monkeypatch):
     assert q - time.time() < 24 * 3600
 
 
+@pytest.mark.parametrize("q,errado,certo", [
+    ("me lembra do remédio às 22h e da reunião amanhã às 10h",                    # medido no PC do Senhor em 30/12
+     [("tomar remédio", "amanhã às 22h"), ("reunião", "amanhã às 10h")], {"tomar remédio": ("às 22h", ""), "reunião": ("amanhã às 10h", "")}),
+    ("me lembra do teste um às 22h e do teste dois amanhã às 10h",
+     [("teste um", "amanhã às 10h"), ("teste dois", "amanhã às 1h")], {"teste um": ("às 22h", ""), "teste dois": ("amanhã às 10h", "")}),
+    ("me lembra amanhã do remédio às 8h e da reunião às 10h",
+     [("remédio", "amanhã às 8h"), ("reunião", "amanhã às 10h")], {"remédio": ("amanhã às 8h", ""), "reunião": ("amanhã às 10h", "")}),
+    ("me lembra em 20 minutos de tirar o bolo e às 22h do remédio",
+     [("remédio", "em 20 minutos"), ("tirar o bolo", "em 20 minutos")], {"tirar o bolo": ("em 20 minutos", ""), "remédio": ("às 22h", "")}),
+    ("ter e qui 20h aula, sáb 9h projeto, todo dia às 7h remédio. cria os lembretes",
+     [("aula", "20h"), ("projeto", "9h", "todo dia"), ("remédio", "7h", "segunda a sexta")],
+     {"aula": ("às 20h", "terça e quinta"), "remédio": ("às 7h", "todo dia")}),
+    ("me lembra de estudar 2h às 19h", [("estudar", "às 2h")], {"estudar": ("às 19h", "")}),
+    ("me lembra da reunião com João e Maria sexta às 15h e do dentista dia 5/1 às 10h",
+     [("reunião com João e Maria", "sexta às 10h"), ("dentista", "dia 5/1 às 15h")],
+     {"reunião com João e Maria": ("sexta às 15h", ""), "dentista": ("dia 5/1 às 10h", "")}),
+    ("me lembra da aula das 9h às 10h30 amanhã", [("aula", "amanhã às 10h30")], {"aula": ("amanhã às 9h", "")}),
+])
+def test_cada_lembrete_com_o_seu_dia_e_hora(q, errado, certo):
+    args, recusa = agir._so_o_pedido(*L(*errado), agir._norm(q), "", q)
+    itens = {i["texto"]: (i["quando"], i["repetir"]) for i in args["itens"]}
+    assert not recusa and {k: itens[k] for k in certo} == certo
+
+
 def test_ferramenta_errada_para_o_pedido_e_recusada(monkeypatch):
     abertos = []
     monkeypatch.setattr(fx, "_pc", lambda i: abertos.append(i) or fx.Resultado(True, "abri"))

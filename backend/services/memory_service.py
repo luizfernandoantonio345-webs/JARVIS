@@ -14,6 +14,7 @@ import zlib
 import sqlite3
 import struct
 import threading
+import time
 from datetime import datetime
 from typing import List, Tuple
 
@@ -47,6 +48,7 @@ def _get_conn() -> sqlite3.Connection:
     conn.execute("PRAGMA cache_size=-8000")     # 8 MB page cache
     conn.execute("PRAGMA mmap_size=134217728")  # 128 MB memory-mapped I/O
     conn.execute("PRAGMA busy_timeout=5000")    # wait up to 5s instead of failing immediately
+    conn.execute("PRAGMA secure_delete=ON")     # apagado some do arquivo, nao so da tabela
 
     # Tier 1 — episodic memory
     conn.execute("""
@@ -116,6 +118,9 @@ def _get_conn() -> sqlite3.Connection:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_fail_session ON failures(session_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_fail_type_hash ON failures(step_type, goal_hash)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_fail_resolved ON failures(resolved)")
+
+    # Conversa privada: sobrevive a um reinicio, senao ela voltaria a gravar calada
+    conn.execute("CREATE TABLE IF NOT EXISTS conversa_privada (session_id TEXT PRIMARY KEY, desde REAL NOT NULL)")
 
     conn.commit()
     _migrate(conn)
@@ -187,6 +192,48 @@ def _vacuum() -> None:
 _conn = _get_conn()
 
 
+# ── Conversa privada ("não guarda essa conversa") ──────────────────────────────
+
+_privadas: dict[str, float] = dict(_conn.execute("SELECT session_id, desde FROM conversa_privada").fetchall())
+
+
+def privada(session_id: str) -> bool:
+    """Quem grava conversa em disco pergunta aqui antes. Vale para a conversa
+    toda: privada no PC, o iPhone e a voz dentro dela tambem nao gravam."""
+    if not _privadas:
+        return False
+    return (session_id or "") in _privadas or bool(_irmas(session_id))
+
+
+def _irmas(session_id: str) -> list[str]:
+    """Sessoes privadas que dividem a conversa com esta."""
+    try:
+        from services.session_store import conversa_de
+        c = conversa_de(session_id or "")
+        return [s for s in list(_privadas) if s != session_id and conversa_de(s) == c] if c else []
+    except Exception:
+        return []
+
+
+def privadas() -> dict[str, float]:
+    """sessao -> desde quando."""
+    return dict(_privadas)
+
+
+def mudar_privada(session_id: str, ligar: bool) -> None:
+    with _lock:
+        if ligar:
+            _privadas.setdefault(session_id, time.time())
+            _conn.execute("INSERT OR IGNORE INTO conversa_privada VALUES (?, ?)", (session_id, _privadas[session_id]))
+        else:
+            from services import session_store
+            for s in [session_id, *_irmas(session_id)]:
+                _privadas.pop(s, None)
+                session_store._so_em_memoria.pop(s, None)
+                _conn.execute("DELETE FROM conversa_privada WHERE session_id = ?", (s,))
+        _conn.commit()
+
+
 # ── Embedding ──────────────────────────────────────────────────────────────────
 
 def _embed_ollama(text: str) -> list[float]:
@@ -247,6 +294,8 @@ def save_memory(
     action: str = "chat",
 ) -> None:
     global _save_counter
+    if privada(session_id):
+        return
     vec  = _embed(message)
     blob = _vec_to_blob(vec)
     with _lock:

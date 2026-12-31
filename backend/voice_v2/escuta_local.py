@@ -20,6 +20,10 @@ Como funciona (barato: o Whisper so roda quando alguem fala):
   6. enquanto a propria Friday fala, o microfone ouve a voz dele: o que foi
      dito por cima da fala dele so vale se for "Friday, para". Sem isso uma
      resposta com "Friday" no meio virava comando dele mesmo.
+  7. conversa continua: depois da resposta falada, por alguns segundos, a frase
+     vale sem o nome se parecer dirigida a ela (extras/conversa_continua).
+  8. com a voz do dono cadastrada (extras/voz_do_dono), outra voz nao entra na
+     conversa sem o nome nem pede ou aprova o que exige confirmacao.
 """
 from __future__ import annotations
 
@@ -37,6 +41,7 @@ from typing import NamedTuple
 import numpy as np
 
 from core.identidade import FRIDAY, JARVIS
+from extras import conversa_continua, voz_do_dono
 
 log = logging.getLogger("jarvis.escuta")
 
@@ -65,6 +70,8 @@ MAX_S = 20.0
 CONTINUA_S = _env_s("JARVIS_CONTINUA_S", 2.5)
 JANELA_COMANDO_S = 7.0      # depois de so "Friday"
 PRE_ROLL_S = 0.4
+# O trecho traz o pre-roll: a voz comeca ~0,28 s depois do inicio dele.
+INICIO_FALA_S = PRE_ROLL_S - 0.12
 # Microfone aberto o tempo todo ouve TV/conversa: abaixo disso o Whisper
 # inventa ("Friday, VESHO, VIAMOIRO" a 43% virou comando no teste real).
 CONF_MIN = 0.5
@@ -160,6 +167,8 @@ def tocar_wav(dados: bytes) -> None:
     Por arquivo: "pw-play -" (stdin) retorna sem tocar nada (medido: 0,6 s
     para um audio de 2,3 s) -- a voz sem janela saia muda."""
     import tempfile
+    if _instancia:
+        _instancia.som_ate = float("inf")
     try:
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as f:
             f.write(dados)
@@ -169,6 +178,9 @@ def tocar_wav(dados: bytes) -> None:
                 log.warning("[ESCUTA] pw-play falhou (%s): %s", r.returncode, r.stderr[:120])
     except Exception as e:
         log.warning("[ESCUTA] nao consegui tocar o audio: %s", e)
+    finally:
+        if _instancia:
+            _instancia.som_ate = time.time() + ECO_S
 
 
 def bipe_wav() -> bytes:
@@ -264,6 +276,11 @@ class EscutaLocal:
         self.ultimo_texto = ""
         self.voz_desde = 0.0     # intervalo em que a propria Friday esta falando
         self.voz_ate = 0.0
+        self.so_sim_ate = 0.0    # perguntou "o senhor disse ...?": sem o nome, so sim ou nao
+        self.seg: Segmentador | None = None
+        self.som_ate = 0.0       # som pela caixa (aviso sem janela), que voz() nao ve
+        self.conversa = conversa_continua.Conversa()
+        self._locutor: asyncio.Task | None = None    # de quem e a ultima fala
 
     def pausar(self, s: float) -> None:
         self.pausado_ate = max(self.pausado_ate, time.time() + s)
@@ -283,6 +300,13 @@ class EscutaLocal:
         """O trecho [inicio, fim] cruzou a fala da Friday?"""
         return inicio < self.voz_ate and fim > self.voz_desde
 
+    def _em_conversa(self, inicio: float) -> bool:
+        """O trecho dispensa o nome? So se a fala comecou dentro da janela e depois
+        de todo som da Friday: a voz dela nunca responde a ela mesma."""
+        fala = inicio + INICIO_FALA_S
+        return (fala >= max(self.voz_ate, self.som_ate) and time.time() >= self.so_sim_ate
+                and self.conversa.vale(fala))
+
     def _propria_voz(self, cmd: str) -> bool:
         """O microfone ouviu a propria assistente? Sem saber o que ela dizia, sim."""
         p = _palavras(cmd)
@@ -298,7 +322,7 @@ class EscutaLocal:
     # thread do microfone -> fila do asyncio
     def _captura(self):
         import sounddevice as sd
-        seg = Segmentador()
+        seg = self.seg = Segmentador()
 
         def cb(indata, frames, t, status):
             trecho = seg.bloco(indata[:, 0].copy())
@@ -325,13 +349,14 @@ class EscutaLocal:
             return
         armado = time.time() < self.armado_ate
         inicio_id = seg.inicio_id
+        conversa = self._em_conversa(time.time() - len(audio) / SR)
 
         async def _rodar():
             res = await asyncio.to_thread(stt_precise.transcrever, _wav(audio), True, armado, False)
             if (res.get("accepted") and (res.get("confidence") or 0) >= CONF_MIN
                     and tem_chamado(res.get("text", ""))[0]):
                 self._chamado_em = pausa_id
-            seg.antecipar(pausa_id, pausa_para(res, armado or self._chamou_antes(inicio_id, pausa_id)))
+            seg.antecipar(pausa_id, pausa_para(res, armado or conversa or self._chamou_antes(inicio_id, pausa_id)))
             return res, armado
         self._previa = (pausa_id, self.loop.create_task(_rodar()))
 
@@ -344,18 +369,106 @@ class EscutaLocal:
             try:
                 res, com_armado = await tarefa
                 if com_armado == armado:
-                    await asyncio.to_thread(stt_precise._guardar_clipe, _wav(t.audio), res)
-                    return res
+                    return await asyncio.to_thread(self._aproveitar, _wav(t.audio), res, armado)
             except Exception as e:
                 log.debug("[ESCUTA] previa falhou, transcrevendo de novo: %s", e)
         return await asyncio.to_thread(stt_precise.transcrever, _wav(t.audio), True, armado)
 
+    @staticmethod
+    def _aproveitar(dados: bytes, res: dict, armado: bool) -> dict:
+        from voice_v2 import stt_precise
+        res = stt_precise.melhorar(dados, res, armado)
+        stt_precise._guardar_clipe(dados, res)
+        stt_precise.registrar(res, armado)
+        return res
+
+    async def _mal_ouvido(self, texto: str, sobre_voz: bool) -> bool:
+        """Chamou a Friday, mas a confianca e baixa. Acao: pergunta antes de agir.
+        True = tratado; False = ignora (TV, conversa, frase sem pedido)."""
+        chamado, cmd = tem_chamado(texto)
+        if not chamado or not cmd:
+            return False
+        if _PARAR.fullmatch(cmd):                 # calar a voz nunca espera confirmacao
+            if sobre_voz:
+                await self._executar(cmd)
+            return sobre_voz
+        if sobre_voz or incompleta(texto):
+            return False
+        from extras import escuta_melhor
+        if not await asyncio.to_thread(escuta_melhor.duvidar, cmd):
+            return False
+        self.conversa.chamou()
+        t0 = time.time()
+        await self._executar(cmd)                 # a conversa responde com a pergunta
+        if self.voz_desde >= t0:
+            # sem janela, a pergunta saiu por aqui e a resposta tambem vem por aqui;
+            # com janela, quem ouve o "sim" e ela
+            self.armado_ate = self.so_sim_ate = max(self.voz_ate, time.time()) + JANELA_COMANDO_S
+        return True
+
+    def _ouvir_quem(self, audio: np.ndarray) -> None:
+        """Confere a voz junto com a transcricao: quando ela acaba, isto ja acabou."""
+        self._locutor = (self.loop.create_task(asyncio.to_thread(voz_do_dono.conferir, audio))
+                         if voz_do_dono.cadastrado() else None)
+
+    async def _estranho(self) -> bool:
+        v = await self._locutor if self._locutor else None
+        return v is not None and v.quem == "outra"
+
+    async def _permitido(self, cmd: str) -> str:
+        """O comando, ou "" se exige o dono e a voz nao e a dele (ela ja explicou)."""
+        if not self._locutor:
+            return cmd
+        try:
+            tipo = voz_do_dono.sensivel(cmd)
+            if not tipo:
+                return cmd
+            cmd_ok, recusa = voz_do_dono.decidir(cmd, tipo, await self._locutor)
+        except Exception as e:
+            log.warning("[ESCUTA] nao conferi a voz: %s", e)
+            return cmd
+        if recusa:
+            await self._dizer(recusa)
+        return cmd_ok
+
+    async def _dizer(self, texto: str) -> None:
+        """Fala daqui mesmo: na janela, se aberta; senao na caixa de som. Sem a
+        notificacao no celular que extras.avisar manda."""
+        try:
+            import main
+            if await main.manager.enviar_locais(main.speaking_msg(texto)):
+                return
+            from routes.jarvis_tts import sintetizar_wav
+            if (audio := await sintetizar_wav(texto)):
+                self.voz("tocando", texto)
+                try:
+                    await asyncio.to_thread(tocar_wav, audio)
+                finally:
+                    self.voz("fim")
+        except Exception as e:
+            log.warning("[ESCUTA] nao consegui falar: %s", e)
+
+    async def _cadastrar(self, t: Trecho, inicio: float) -> None:
+        """As frases do "aprende a minha voz" nao sao comandos."""
+        if inicio + INICIO_FALA_S < max(self.voz_ate, self.som_ate):
+            return                                # a voz dela nunca entra no cadastro
+        res = await self._transcrever(t, True)
+        if res.get("text") and (msg := await asyncio.to_thread(
+                voz_do_dono.receber, t.audio, res["text"], inicio + INICIO_FALA_S)):
+            await self._dizer(msg)
+
     async def _executar(self, cmd: str) -> None:
+        if not (cmd := await self._permitido(cmd)):
+            return
         log.info("[ESCUTA] comando: %s", cmd)
+        self.conversa.entregou()
+        t0 = time.time()
         try:
             await self.entregar(cmd)
         except Exception as e:
             log.warning("[ESCUTA] falha ao executar %r: %s", cmd, e)
+        if self.voz_desde >= t0 and self.voz_ate <= time.time() + ECO_S:
+            self.conversa.abrir()     # sem janela: a resposta ja saiu por aqui, inteira
 
     async def rodar(self):
         self.ativo = True
@@ -379,22 +492,36 @@ class EscutaLocal:
             silencio = PAUSA_FIM_S if t.silencio is None else t.silencio
             inicio = fim - len(trecho) / SR
             sobre_voz = self.sobre_a_voz(inicio, max(inicio, fim - silencio))
+            if voz_do_dono.cadastrando():
+                pendente = ""
+                try:
+                    await self._cadastrar(t, inicio)
+                except Exception as e:
+                    log.warning("[ESCUTA] cadastro da voz: %s", e)
+                continue
             armado = time.time() < self.armado_ate
+            conversa = self._em_conversa(inicio)
+            self._ouvir_quem(trecho)
             res = await self._transcrever(t, armado)
             if not res.get("accepted"):
                 log.info("[ESCUTA] fala de %.1fs ignorada (%s)", len(trecho) / SR, res.get("reason"))
                 continue
             texto = res["text"]
             if (res.get("confidence") or 0) < CONF_MIN:
+                if await self._mal_ouvido(texto, sobre_voz):
+                    continue
                 log.info("[ESCUTA] fala de %.1fs com confianca baixa (%.0f%%), ignorada",
                          len(trecho) / SR, 100 * (res.get("confidence") or 0))
                 continue
             if not tem_chamado(texto)[0] and self._chamou_antes(t.inicio_id, t.pausa_id):
                 texto = f"Friday, {texto}"
-            if sobre_voz:
+            if tem_chamado(texto)[0] and not (sobre_voz and self._propria_voz(tem_chamado(texto)[1])):
+                self.conversa.chamou()
+            if sobre_voz and not conversa:
                 chamado, cmd = tem_chamado(texto)
                 if chamado and _PARAR.fullmatch(cmd or ""):
                     pendente = ""
+                    self.conversa.encerrar()
                     await self._executar(cmd)
                     continue
                 if not (chamado and cmd) or self._propria_voz(cmd):
@@ -412,16 +539,34 @@ class EscutaLocal:
                 await self._executar(cmd)
                 continue
             chamado, cmd = tem_chamado(texto)
+            if chamado and cmd and conversa_continua.encerra(cmd):
+                self.conversa.encerrar()          # "Friday, obrigado": responde e nao reabre
+            if conversa and not chamado and not armado:
+                if conversa_continua.encerra(texto):
+                    self.conversa.encerrar()
+                    log.info("[ESCUTA] conversa encerrada")
+                    if not conversa_continua.recusa(texto, self.voz_texto):
+                        continue
+                    armado = True
+                else:
+                    armado = ((res.get("confidence") or 0) >= conversa_continua.CONF_MIN
+                              and conversa_continua.dirigida(texto, self.voz_texto))
+                if armado and await self._estranho():
+                    armado = False
+                    log.info("[ESCUTA] fala de %.1fs de outra voz (ignorada)", len(trecho) / SR)
+            if armado and not chamado and time.time() < self.so_sim_ate:
+                from extras import escuta_melhor
+                armado = escuta_melhor.e_resposta(texto)
             if not chamado and not armado:
                 # conversa ambiente / TV: registra so que houve fala, nunca o texto
                 log.info("[ESCUTA] fala de %.1fs sem \"Friday\" (ignorada)", len(trecho) / SR)
                 continue
             if chamado and not cmd:
-                self.armado_ate = time.time() + JANELA_COMANDO_S
+                self.armado_ate, self.so_sim_ate = time.time() + JANELA_COMANDO_S, 0.0
                 log.info("[ESCUTA] chamado — aguardando o comando")
                 await asyncio.to_thread(tocar_wav, bipe_wav())
                 continue
-            self.armado_ate = 0.0
+            self.armado_ate = self.so_sim_ate = 0.0
             cmd = cmd or texto.strip(" ,.!?")
             if incompleta(texto) and not _comando_fechado(cmd):
                 log.info("[ESCUTA] frase parou no meio, aguardando a continuacao")

@@ -14,6 +14,7 @@ router = APIRouter(tags=["Voice"])
 
 @router.post("/command")
 async def voice_command(
+    request: Request,
     audio: UploadFile = File(..., description="Arquivo de áudio (wav/mp3/webm)"),
     session_id: str = Form("voice"),
     language: str = Form("pt"),
@@ -41,6 +42,8 @@ async def voice_command(
     if len(content) < 100:
         raise HTTPException(400, "Arquivo de áudio muito pequeno ou vazio")
 
+    from services import permissoes
+    permissoes.marcar_origem(session_id, permissoes.veio_do_pc(request))
     log.info("[VOICE] Comando recebido: %dB session=%s lang=%s", len(content), session_id, language)
 
     try:
@@ -54,7 +57,8 @@ async def voice_command(
 
 
 def _do_pc(request: Request) -> bool:
-    return (request.client.host if request.client else "") in ("127.0.0.1", "::1", "testclient")
+    from services.permissoes import veio_do_pc
+    return veio_do_pc(request)
 
 
 def _retomar_escuta_local() -> None:
@@ -71,7 +75,9 @@ def _retomar_escuta_local() -> None:
 @router.post("/transcribe")
 async def voice_transcribe(request: Request, audio: UploadFile = File(..., description="WAV 16 kHz mono (ou webm/ogg)"),
                            esperando: str = Form("0", description="1 = fala esperada (bipe/botao)"),
-                           previa: str = Form("0", description="1 = a pessoa ainda pode continuar falando")):
+                           previa: str = Form("0", description="1 = a pessoa ainda pode continuar falando"),
+                           conversa: str = Form("0", description="1 = dita sem o nome, logo depois de uma resposta"),
+                           ultima: str = Form("", description="o que a Friday acabou de falar")):
     """So transcreve (Whisper local + reducao de ruido + filtro de confianca).
 
     Usado pela interface depois do "Friday": o texto volta para o navegador,
@@ -96,6 +102,19 @@ async def voice_transcribe(request: Request, audio: UploadFile = File(..., descr
             pausa = pausa_para(res, esperando == "1")
             if pausa < PAUSA_FIM_S:
                 res["encerrar_ms"] = int(pausa * 1000)
+        if conversa == "1" and res.get("accepted"):
+            # celular: la quem ouve e a pagina, mas a regra e a mesma da escuta do PC
+            from extras import conversa_continua as cc
+            fim = cc.encerra(res["text"])
+            res = {**res, "encerra": fim, "dirigida": cc.recusa(res["text"], ultima[:600]) if fim else
+                   (res.get("confidence") or 0) >= cc.CONF_MIN and cc.dirigida(res["text"], ultima[:600])}
+        if _do_pc(request) and res.get("accepted"):
+            from extras import voz_do_dono as vd
+            if previa != "1":
+                res = await asyncio.to_thread(vd.conferir_gravacao, dados, res)
+            elif vd.cadastrado() and vd.sensivel(res.get("text") or ""):
+                # um "sim" so vale conferido na gravacao inteira: a tela transcreve de novo
+                return {"accepted": False, "text": "", "reason": "previa_indisponivel"}
         return res
     except Exception as e:
         log.error("[VOICE] transcricao falhou: %s", e)

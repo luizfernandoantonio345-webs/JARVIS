@@ -6,11 +6,12 @@ O que faz uma voz soar como o JARVIS do Stark não é a identidade de quem fala
 informa, não que vende. O Ultron é a mesma base puxada para baixo e para
 devagar, com pausas maiores: o que assusta nele é a calma, não o volume.
 
-Isso se obtém com três controles do edge-tts:
+Isso se obtém com quatro controles do edge-tts:
 
     voice   timbre base
     rate    velocidade — negativo deixa pausado e deliberado
     pitch   altura — negativo aprofunda
+    volume  +0% de dia; quem abaixa à noite é extras/tom.py
 
 Nomes de voz mudam de tempos em tempos no serviço da Microsoft. Por isso cada
 perfil declara uma cadeia de fallback, e `resolver_voz()` confere contra a
@@ -21,7 +22,7 @@ Uso:
 
     from voice_v2.voice_profiles import perfil, PERFIS
     p = perfil("jarvis")
-    comm = edge_tts.Communicate(texto, p.voice, rate=p.rate, pitch=p.pitch)
+    comm = edge_tts.Communicate(texto, p.voice, rate=p.rate, pitch=p.pitch, volume=p.volume)
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ class PerfilVoz:
     pitch: str
     # Tentadas em ordem se `voice` não existir no serviço.
     alternativas: tuple[str, ...] = field(default_factory=tuple)
+    volume: str = "+0%"
 
     def como_dict(self) -> dict[str, str]:
         return {
@@ -49,6 +51,7 @@ class PerfilVoz:
             "voice": self.voice,
             "rate": self.rate,
             "pitch": self.pitch,
+            "volume": self.volume,
         }
 
 
@@ -181,10 +184,10 @@ async def parametros_de_fala(nome: str | None = None) -> dict[str, str]:
     Tudo que o edge_tts.Communicate precisa, com a voz já validada.
 
         p = await parametros_de_fala("ultron")
-        edge_tts.Communicate(texto, p["voice"], rate=p["rate"], pitch=p["pitch"])
+        edge_tts.Communicate(texto, p["voice"], rate=p["rate"], pitch=p["pitch"], volume=p["volume"])
     """
     p = perfil(nome)
-    return {"voice": await resolver_voz(p), "rate": p.rate, "pitch": p.pitch}
+    return {"voice": await resolver_voz(p), "rate": p.rate, "pitch": p.pitch, "volume": p.volume}
 
 
 __all__ = [

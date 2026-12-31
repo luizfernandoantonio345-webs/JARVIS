@@ -36,6 +36,7 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
 
@@ -223,12 +224,14 @@ def gerar_padrao(mensagens: list[dict], temperatura: float = 0.3, max_tokens: in
     import httpx
     # 4500 tokens cabem um projeto pequeno inteiro; mais que isso e modelo em
     # laco (testado: 200 arquivos "arquivoN.txt" numa resposta)
-    r = httpx.post(f"{c._ollama()}/api/chat", timeout=httpx.Timeout(300, connect=10), json={
-        "model": modelo or c.MODELO, "messages": mensagens, "stream": False, "keep_alive": 60,
-        # qwen3 sem o modo "pensando" (gastaria os tokens antes do codigo)
-        **({"think": False} if (modelo or c.MODELO).startswith("qwen3") else {}),
-        "options": {"num_ctx": contexto, "num_predict": max_tokens, "temperature": temperatura,
-                    "repeat_penalty": 1.1}, **({"format": formato} if formato else {})})
+    modelo = modelo or c.modelos.modelo_para("codigo")
+    with c.modelos.passo():
+        r = httpx.post(f"{c._ollama()}/api/chat", timeout=httpx.Timeout(300, connect=10), json={
+            "model": modelo, "messages": mensagens, "stream": False, "keep_alive": 60,
+            # qwen3 sem o modo "pensando" (gastaria os tokens antes do codigo)
+            **({"think": False} if modelo.startswith("qwen3") else {}),
+            "options": {"num_ctx": contexto, "num_predict": max_tokens, "temperature": temperatura,
+                        "repeat_penalty": 1.1}, **({"format": formato} if formato else {})})
     r.raise_for_status()
     d = r.json()
     texto = d["message"]["content"]
@@ -1175,7 +1178,7 @@ def criar(i: dict, gerar=None) -> str:
             mensagens[-1]["content"] += "\n\n" + plano_em_texto(plano) + "\nSiga o plano (mesmos nomes e assinaturas)."
     probs, resumo, rodadas = laco(i, p, mensagens, gerar=g, texto_inicial=inicial)
     meta = {"slug": s, "tipo": i["linguagem"], "pedido": i["pedido"], "molde": i.get("molde"),
-            "criado": datetime.now().isoformat(timespec="seconds"), "modelo": c.MODELO,
+            "criado": datetime.now().isoformat(timespec="seconds"), "modelo": c.modelos.modelo_para("codigo"),
             "segundos": round(time.time() - t0), "testes": resumo.get("passaram", 0), "ok": not probs}
     _gravar_meta(p, meta)
     _registrar_licao(i, p, historico, not probs)
@@ -1260,14 +1263,12 @@ def executar(i: dict, avisar=None) -> str:
     if c.ocupado():
         return f"Ainda estou trabalhando no {c.ocupado().replace('-', ' ')}, senhor. Aviso quando terminar."
     it = i["intent"]
-    troquei = {"sim": False}
-
-    def trocar():
-        c._trocar_para_codigo()
-        troquei["sim"] = True
 
     def trabalho():
-        with c._trava:
+        with c._trava, ExitStack() as gpu:
+            def trocar():
+                gpu.enter_context(c.modelos.pesado("codigo", f"trabalhando no {i['nome'].replace('-', ' ')}",
+                                                   espera=300, longa=True))
             c._em_andamento["nome"] = i["nome"]
             try:
                 if it == "programador_testar":
@@ -1275,13 +1276,13 @@ def executar(i: dict, avisar=None) -> str:
                 else:
                     trocar()
                     r = (criar if it == "programar" else editar)(i)
+            except c.modelos.ModeloIndisponivel as e:
+                r = str(e)
             except Exception as e:
                 log.exception("[PROG] falhou")
                 r = f"Tive um problema com o projeto, senhor: {str(e)[:80]}."
             finally:
                 c._em_andamento.clear()
-                if troquei["sim"]:
-                    c._voltar_para_conversa()
             log.info("[PROG] %s -> %s", i.get("nome"), r[:160])
             if avisar:
                 try:

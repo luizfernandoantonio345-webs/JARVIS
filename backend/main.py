@@ -88,6 +88,10 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 # agente do computador) ou chamar /security/lockdown.
 @app.middleware("http")
 async def _anti_csrf(request: Request, call_next):
+    from middleware.origin_policy import host_permitido
+    if not host_permitido(request.headers.get('host')):
+        log.warning('[HOST] %s recusado: endereco %s', request.url.path, request.headers.get('host'))
+        return JSONResponse(status_code=400, content={'error': 'endereço não reconhecido'})
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         from middleware.origin_policy import pedido_cruzado
         ip = request.client.host if request.client else None
@@ -225,7 +229,10 @@ async def serve_frontend():
             arq = os.path.join(FRONTEND_DIR, m.group(1))
             return f'/static/{m.group(1)}?v={int(os.path.getmtime(arq))}' if os.path.exists(arq) else m.group(0)
         with open(index, encoding='utf-8') as f:
-            html = re.sub(r'/static/([\w./-]+\.(?:js|css))(?=")', _versao, f.read())
+            import extras
+            from pathlib import Path
+            pagina = f.read().replace('</body>', extras.da_tela(Path(FRONTEND_DIR)) + '\n</body>', 1)
+            html = re.sub(r'/static/([\w./-]+\.(?:js|css))(?=")', _versao, pagina)
         return HTMLResponse(html, headers={'Cache-Control': 'no-cache'})
     return {'message': 'Friday API v9.0'}
 
@@ -400,6 +407,19 @@ def _mount_routers():
 # Registrar todas as rotas imediatamente ao importar o módulo
 _mount_routers()
 
+
+def _montar_extras():
+    import extras
+    extras.montar(app)
+
+    @app.get('/x', tags=['extras'])
+    def lista_de_extras():
+        """Os extras, se estao ligados e a ultima falha de cada um."""
+        return {'extras': extras.estado()}
+
+
+_montar_extras()
+
 # v6: recursos atrás de feature flags. Com todas desligadas só existem
 # GET /api/features e o WS /ws/v6 (vazio): o app se comporta como a v5.
 try:
@@ -450,6 +470,11 @@ async def startup():
     asyncio.create_task(_init_voice())
     asyncio.create_task(_aquecer_rag())
     asyncio.create_task(_lembretes())
+    if os.getenv('JARVIS_TEST_MODE') != '1' and os.getenv('JARVIS_NO_DESKTOP') != '1':
+        from services import base_pessoal
+        asyncio.create_task(base_pessoal.laco())
+    import extras
+    extras.iniciar(asyncio.get_running_loop(), _falar_ao_dono, lacos=os.getenv('JARVIS_NO_DESKTOP') != '1')
     asyncio.create_task(_prewarm_ollama())
     asyncio.create_task(_check_model_health())
 
@@ -584,7 +609,8 @@ async def _executar_comando_voz(cmd: str):
         return
     from services import chat_service
     r = await asyncio.to_thread(lambda: chat_service.coletar(chat_service.eventos(cmd, 'voz_local')))
-    resposta = r.get('fala') or r['response']
+    import extras
+    resposta = extras.fala_inteira(r.get('fala') or r['response'] or '')
     log.info('[ESCUTA] resposta (sem janela): %s', (resposta or '')[:120])
     # sem janela nao ha tela: fala ate ~3 frases
     frases = re.split(r'(?<=[.!?])\s+', (resposta or '').strip())
@@ -650,8 +676,9 @@ async def _init_headset_pipeline():
 async def _speak_boot():
     await asyncio.sleep(1)
     try:
+        from routes.intro import saudacao
         from voice_v2.output import speak
-        await speak('All systems online. Good evening, Sir. F.R.I.D.A.Y. is ready.')
+        await speak(saudacao())
     except Exception as e:
         log.debug('[BOOT_TTS] %s', e)
 
@@ -738,6 +765,8 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
     # If none provided, generate a new one and return it so the client can persist it.
     if not session_id:
         session_id = f'ws_{uuid.uuid4().hex[:16]}'
+    from services import permissoes
+    permissoes.marcar_origem(session_id, permissoes.veio_do_pc(ws))
 
     try:
         init_msg = idle_msg('Friday online. Awaiting your command, Sir.')
@@ -825,10 +854,11 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
             # Pedido de trabalho vai para o laço com ferramentas (se nenhum
             # comando pronto responder); conversa segue pelo caminho de sempre.
             # Modelo pequeno com 9 schemas na frente de um "bom dia" se perde.
-            usar_agente = False
+            usar_agente, pronto = False, None
             try:
                 from core.agent_bridge import precisa_de_ferramentas
-                usar_agente = precisa_de_ferramentas(data)
+                from services import agir
+                usar_agente = precisa_de_ferramentas(data) and not agir.composto(data)
             except Exception as exc:
                 log.debug('[WS] detector de tarefa indisponível: %s', exc)
             if usar_agente:
@@ -841,12 +871,12 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
                                             'full_response': full[:300]})
                         if full:
                             asyncio.create_task(_speak_bg(full))
-                        await manager.broadcast(speaking_msg(full[:200]))
+                        await ws.send_json(speaking_msg(full[:200]))      # so a tela que pediu fala
                         continue
                     # Laço indisponível: cai no caminho de conversa sem reclamar.
 
             try:
-                r = await asyncio.wait_for(_responder_ws(ws, data, session_id), timeout=180.0)
+                r = await asyncio.wait_for(_responder_ws(ws, data, session_id, pronto), timeout=180.0)
             except asyncio.TimeoutError:
                 r = {'response': 'A resposta demorou demais, senhor. Tente de novo.', 'fala': None,
                      'action': 'erro'}
@@ -863,7 +893,7 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
             fala = r.get('fala') or full
             if fala:
                 asyncio.create_task(_speak_bg(fala))
-            await manager.broadcast(speaking_msg(fala[:200]))
+            await ws.send_json(speaking_msg(fala[:200]))
 
     except WebSocketDisconnect:
         log.info('[WS] Desconectado: %s', session_id)
@@ -873,9 +903,11 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
         manager.disconnect(ws)
 
 
-async def _responder_ws(ws, texto: str, session_id: str) -> dict:
+async def _responder_ws(ws, texto: str, session_id: str, pronto: tuple | None = None) -> dict:
     """O mesmo caminho do /chat/stream (services.chat_service.eventos), com os
-    tokens repassados ao socket enquanto chegam. Devolve chat_service.coletar()."""
+    tokens repassados ao socket enquanto chegam. Devolve chat_service.coletar().
+    `pronto` = etapas_rapidas ja respondeu (e ja executou): so mostra, senao o
+    comando rodava duas vezes."""
     from services import chat_service
     loop = asyncio.get_running_loop()
     fila: asyncio.Queue = asyncio.Queue()
@@ -883,7 +915,7 @@ async def _responder_ws(ws, texto: str, session_id: str) -> dict:
 
     def _produzir():
         try:
-            for ev in chat_service.eventos(texto, session_id):
+            for ev in (chat_service._pronto(*pronto) if pronto else chat_service.eventos(texto, session_id)):
                 loop.call_soon_threadsafe(fila.put_nowait, ev)
         finally:
             loop.call_soon_threadsafe(fila.put_nowait, fim)

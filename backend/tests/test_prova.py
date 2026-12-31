@@ -57,7 +57,7 @@ def test_sessao_de_prova_nao_troca_a_aba(monkeypatch):
     """A prova roda de madrugada: 'Abra Globo' responde, mas a tela de quem esta usando fica onde esta."""
     from features import commands
     entregues = []
-    monkeypatch.setattr(commands, "interceptar", lambda t: commands.Resposta("Abrindo o globo.", {"type": "navigate"}))
+    monkeypatch.setattr(commands, "interceptar", lambda t, **k: commands.Resposta("Abrindo o globo.", {"type": "navigate"}))
     monkeypatch.setattr(commands, "entregar", entregues.append)
     assert commands.tentar("Abra Globo", ui=False) == "Abrindo o globo." and entregues == []
     assert commands.tentar("Abra Globo") == "Abrindo o globo." and len(entregues) == 1

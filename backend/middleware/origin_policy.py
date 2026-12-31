@@ -15,6 +15,8 @@ Regra (fail-closed):
 """
 from __future__ import annotations
 
+import ipaddress
+import socket
 from urllib.parse import urlsplit
 
 _LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
@@ -29,6 +31,24 @@ def _origens_configuradas() -> set[str]:
     return {o.strip().rstrip("/") for o in raw.split(",") if o.strip() and o.strip() != "*"}
 
 
+def host_permitido(host: str | None) -> bool:
+    """O endereco que o navegador usou e da Friday? Um site pode fazer o proprio
+    dominio apontar para 127.0.0.1 (DNS rebinding) e virar "mesma origem". Ele
+    nao consegue fazer isso com um IP escrito, um nome sem ponto ou o Tailscale."""
+    if not host:
+        return True                                          # HTTP/1.0, scripts
+    nome = (urlsplit(f"//{host.strip()}").hostname or "").lower().rstrip(".")
+    if "." not in nome and ":" not in nome:
+        return True
+    try:
+        ipaddress.ip_address(nome)
+        return True
+    except ValueError:
+        pass
+    return nome.endswith((".ts.net", ".local")) or nome in {urlsplit(o).hostname for o in _origens_configuradas()} \
+        or nome == socket.gethostname().lower()
+
+
 def origem_permitida(origin: str | None, host: str | None, client_ip: str | None) -> bool:
     if not origin:
         return (client_ip or "") in _LOOPBACK
@@ -38,7 +58,7 @@ def origem_permitida(origin: str | None, host: str | None, client_ip: str | None
     partes = urlsplit(origin)
     if partes.scheme not in ("http", "https") or not partes.netloc:
         return False
-    if host and partes.netloc.lower() == host.strip().lower():
+    if host and partes.netloc.lower() == host.strip().lower() and host_permitido(host):
         return True
     return origin in _origens_configuradas()
 

@@ -1,0 +1,23 @@
+/* Guia da primeira abertura (primeiros_passos.js): cartão de canto, não cobre a conversa. */
+.pp-cartao{position:fixed;right:16px;top:72px;z-index:903;width:min(380px,calc(100vw - 32px));max-height:min(70vh,560px);display:flex;
+  flex-direction:column;color:var(--nv-text,#d9f6ff);background:rgba(4,14,22,.97);border:1px solid var(--nv-line-2,rgba(0,229,255,.34));
+  border-radius:var(--nv-r,14px);box-shadow:0 18px 50px rgba(0,0,0,.55);font:14px/1.45 var(--nv-font,system-ui,sans-serif);cursor:default}
+.pp-cartao[hidden]{display:none}
+.pp-cartao h2{margin:0;padding:14px 16px 6px;font-size:15px;font-weight:600}
+.pp-corpo{overflow-y:auto;overscroll-behavior:contain;padding:0 16px;scrollbar-width:thin;user-select:text}
+.pp-corpo[aria-busy]{opacity:.6}
+.pp-lista{list-style:none;margin:0;padding:0}
+.pp-passo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-top:1px solid var(--nv-line,rgba(0,229,255,.14))}
+.pp-lista>.pp-passo:first-child{border-top:0}
+.pp-passo b{font-weight:600}
+.pp-passo p,.pp-passo code{grid-column:1/-1;margin:0;overflow-wrap:anywhere;color:var(--nv-dim,rgba(175,215,228,.85))}
+.pp-passo code{padding:5px 8px;border-radius:6px;background:rgba(0,229,255,.07);font-size:12.5px;user-select:all}
+.pp-estado{font-size:12px;color:var(--nv-warn,#ffd166)}
+.pp-ok .pp-estado{color:var(--nv-ok,#4effa0)}
+.pp-mais{border-top:1px solid var(--nv-line,rgba(0,229,255,.14))}
+.pp-mais summary{padding:10px 0;cursor:pointer}
+.pp-cartao footer{display:flex;gap:8px;padding:12px 16px 14px}
+.pp-cartao button{min-height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--nv-line-2,rgba(0,229,255,.34));background:transparent;
+  color:var(--nv-text,#d9f6ff);font:600 12.5px var(--nv-font,system-ui,sans-serif);cursor:pointer}
+.pp-cartao button:hover{border-color:var(--nv-ac,#00e5ff)}
+.pp-cartao :is(button,summary):focus-visible{outline:2px solid var(--nv-ac,#00e5ff);outline-offset:2px}

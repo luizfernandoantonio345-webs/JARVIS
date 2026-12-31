@@ -8,7 +8,7 @@
  * - WebSocket: ignorado pelo SW.
  */
 
-const CACHE_NAME = 'friday-v19';
+const CACHE_NAME = 'friday-v22';
 
 const PRECACHE_ASSETS = ['/', '/manifest.json'];
 
@@ -17,6 +17,7 @@ const API_PREFIXES = [
   '/investigate', '/analyze', '/architect', '/generate',
   '/tasks', '/memory', '/metrics', '/network', '/security', '/ws', '/push',
   '/intro',  // a musica de abertura nao vai para o cache do navegador
+  '/x/',  // extras (backend/extras)
   '/api',  // v6 (tarefas, PC, globo, conexoes...): dado vivo, nunca do cache
 ];
 

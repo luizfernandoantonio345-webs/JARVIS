@@ -18,9 +18,9 @@ class RateLimitConfig:
     # Default limits (requests per minute)
     LIMITS = {
         "/health": "1000/minute",  # Health checks are cheap
-        "/chat": "10/minute",  # Chat is expensive
-        "/chat/process": "10/minute",
-        "/chat/stream": "10/minute",
+        "/chat": "60/minute",  # conversa por voz passa facil de 10 por minuto
+        "/chat/process": "60/minute",
+        "/chat/stream": "60/minute",
         "/autodev": "3/minute",  # Code generation is very expensive
         "/autodev/start": "1/minute",
         "/autonomy/start": "1/minute",  # One per 5 min recommended
@@ -33,7 +33,7 @@ class RateLimitConfig:
 
     # Session-based limits
     SESSION_LIMITS = {
-        "chat": (10, 60),  # 10 requests per 60 seconds per session
+        "chat": (60, 60),  # por sessao; com 10, uma conversa normal parava com erro
         "autodev": (1, 300),  # 1 job per 5 minutes per session
         "autonomy": (1, 300),  # 1 start per 5 minutes
     }

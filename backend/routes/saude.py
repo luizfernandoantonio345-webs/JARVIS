@@ -14,33 +14,46 @@ from fastapi import APIRouter
 router = APIRouter(tags=["saude"])
 
 
-def _ollama() -> list[dict]:
+def modelo_carregado() -> tuple[str, int | None]:
+    """(modelo de conversa, % dele na GPU); None = nao carregado. Levanta se o Ollama nao responde."""
     import httpx
-    from config import get_config
-    cfg = get_config()
-    from ai.client import modelo_conversa
+    from ai.client import modelo_conversa, ollama_url
     modelo = modelo_conversa()
+    r = httpx.get(f"{ollama_url()}/api/ps", timeout=2)
+    r.raise_for_status()
+    m = next((x for x in r.json().get("models", []) if x.get("name", "").startswith(modelo)), None)
+    if not m:
+        return modelo, None
+    total = m.get("size", 0)
+    return modelo, round(100 * m.get("size_vram", 0) / total) if total else 0
+
+
+def _ollama() -> list[dict]:
     try:
-        ps = httpx.get(f"{cfg.ollama_url}/api/ps", timeout=2).json().get("models", [])
+        modelo, gpu = modelo_carregado()
     except Exception:
         return [{"nome": "Modelo (Ollama)", "ok": False, "detalhe": "Ollama não responde"}]
-    m = next((x for x in ps if x.get("name", "").startswith(modelo)), None)
-    if not m:
+    if gpu is None:
         return [{"nome": "Modelo (Ollama)", "ok": False, "detalhe": f"{modelo} não carregado"}]
-    total, vram = m.get("size", 0), m.get("size_vram", 0)
-    gpu = round(100 * vram / total) if total else 0
     return [{"nome": "Modelo na GPU", "ok": gpu >= 99,
              "detalhe": f"{modelo}: {gpu}% GPU" + ("" if gpu >= 99 else " (parte na CPU: mais lento)")}]
 
 
-def _gpu() -> dict:
+def vram() -> tuple[int, int] | None:
+    """(MB usados, MB totais) da placa NVIDIA; None = nao da para medir."""
     try:
         out = subprocess.run(["nvidia-smi", "--query-gpu=memory.used,memory.total", "--format=csv,noheader,nounits"],
-                             capture_output=True, text=True, timeout=2).stdout.split(",")
-        usado, total = int(out[0]), int(out[1])
-        return {"nome": "VRAM", "ok": usado / total < 0.95, "detalhe": f"{usado} de {total} MB"}
+                             capture_output=True, text=True, timeout=2).stdout.split("\n")[0].split(",")
+        return int(out[0]), int(out[1])
     except Exception:
+        return None
+
+
+def _gpu() -> dict:
+    v = vram()
+    if not v:
         return {"nome": "VRAM", "ok": False, "detalhe": "nvidia-smi indisponível"}
+    return {"nome": "VRAM", "ok": v[0] / v[1] < 0.95, "detalhe": f"{v[0]} de {v[1]} MB"}
 
 
 def _ouvido() -> dict:
@@ -117,8 +130,12 @@ def saude():
     from services.celular import item_de_saude as _celular
     from services.prova_noturna import item_de_saude as _prova
     from services.semana import item_de_saude as _semana
+
+    def _autodiagnostico() -> list[dict]:
+        from extras import autodiagnostico
+        return autodiagnostico.itens_de_saude() if autodiagnostico.ligado() else []
     for f in (_ollama, _gpu, _ouvido, _escuta, _voz, _spotify, _backup, _avisos, _celular, _prova, _semana,
-              _isolamento):
+              _isolamento, _autodiagnostico):
         try:
             r = f()
             itens += r if isinstance(r, list) else [r]

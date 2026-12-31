@@ -130,10 +130,10 @@ _NOMES = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"
 def _repeticao(t: str) -> tuple[str, int, int] | None:
     """'todo dia', 'de segunda a sexta', 'toda terca e quinta', 'fim de semana'
     -> (dias da semana '0123456', ini, fim)."""
-    m = re.search(r"\b(?:todos? os dias|todo (?:santo )?dia|diariamente)\b", t)
+    m = re.search(r"\b(?:(?:todos? os dias|todo (?:santo )?dia)(?! (?:uteis|util|de semana)\b)|diariamente)\b", t)
     if m:
         return "0123456", m.start(), m.end()
-    m = re.search(r"\b(?:nos |em )?(?:dias? (?:uteis|util)|dias? de semana|durante a semana)\b", t)
+    m = re.search(r"\b(?:tod[oa]s? (?:os )?|nos |em )?(?:dias? (?:uteis|util)|dias? de semana|durante a semana)\b", t)
     if m:
         return "01234", m.start(), m.end()
     m = re.search(r"\b(?:nos |todo |todos os |aos )?(?:fins? de semana|finais de semana|final de semana)\b", t)
@@ -394,7 +394,7 @@ def hoje() -> list[str]:
 
 
 _CRIAR = re.compile(r"\b(?:cri[ae]r?|mont[ae]r?|fa(?:z|ca|zer) uma|adiciona|muda|mudar|ajusta|planej|sugir|sugere|organiz|"
-                    r"melhor|monta|lembra|lembre|lembrar)\w*")
+                    r"melhor|monta|lembra|lembre|lembrar|coloc|bot[ae]|marca|marque|anot)\w*")
 
 
 def pergunta_da_rotina(t: str) -> dict | None:
@@ -404,17 +404,18 @@ def pergunta_da_rotina(t: str) -> dict | None:
     t = t.strip()
     sobre_rotina = re.search(r"\b(?:minhas? (?:rotinas?|agendas?|programacao|compromissos)|meus compromissos|"
                              r"(?:rotina|agenda|programacao) (?:de|pra|para|da|do) (?:hoje|amanha|semana|essa semana))\b", t)
-    o_que_tenho = re.search(r"\bo que (?:eu )?(?:tenho|vou fazer|eu faco|faco)\b(?: (?:pra|para) fazer)?"
+    o_que_tenho = re.search(r"\bo que (?:eu )?(?:tenho|vou fazer|eu faco|faco)\b(?: (?:pra|para|que|de) \w+)?"
                             r"(?: (?:hoje|amanha|essa semana|esta semana|na semana|(?:na |no |de |nas )?"
                             r"(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)\w*))", t)
-    estudo = re.search(r"\bo que (?:eu )?(?:vou|tenho que|preciso|devo) estudar\b|\bqual (?:e )?(?:o )?(?:meu )?estudo (?:de )?(?:hoje|amanha)\b", t)
+    estudo = re.search(r"\bo que (?:eu )?(?:vou|tenho (?:que|de|pra|para)|preciso|devo) estudar\b|\bqual (?:e )?(?:o )?(?:meu )?estudo (?:de )?(?:hoje|amanha)\b", t)
     if not (sobre_rotina or o_que_tenho or estudo) or _CRIAR.search(t):
         return None
     if re.search(r"\bamanha\b", t):
         return {"intent": "lembrete_hoje", "dia": "amanha"}
     rep = _repeticao(t)
     if rep or re.search(r"\bsemana\b", t):
-        return {"intent": "lembrete_hoje", "dia": "semana", "dias": rep[0] if rep else "0123456"}
+        i = {"intent": "lembrete_hoje", "dia": "semana", "dias": rep[0] if rep else "0123456"}
+        return i if re.search(r"\brotina", t) else {**i, "com_datas": True}
     m = re.search(r"\b(segunda|terca|quarta|quinta|sexta|sabado|domingo)", t)
     if m:
         return {"intent": "lembrete_hoje", "dia": str(_DIA[m.group(1)])}
@@ -462,7 +463,20 @@ def rotina_de_hoje(agora: datetime | None = None) -> str:
     return rotina_do_dia(agora, agora)
 
 
-def rotina_da_semana(dias: str = "0123456", agora: datetime | None = None) -> str:
+def _datados(dias: str, agora: datetime) -> str:
+    """Os de data marcada (que nao repetem) dos proximos 7 dias, por dia."""
+    rows = [r for r in _ativos() if not r[2]]
+    partes = []
+    for n in range(7):
+        dia = agora + timedelta(days=n)
+        itens = [(dt, t) for dt, t in _do_dia(dia, rows) if dt >= agora]
+        if str(dia.weekday()) in dias and itens:
+            nome = "hoje" if n == 0 else "amanhã" if n == 1 else f"{_NOMES[dia.weekday()]}, dia {dia.day}"
+            partes.append(f"{nome}: " + "; ".join(f"{t} às {_hora(dt.timestamp())}" for dt, t in itens))
+    return "Com data marcada, " + ". ".join(partes) + "." if partes else ""
+
+
+def rotina_da_semana(dias: str = "0123456", agora: datetime | None = None, com_datas: bool = False) -> str:
     """Os que repetem, agrupados pelos dias em que valem ('De segunda a sexta: ...')."""
     agora = agora or datetime.now()
     grupos: dict[str, list[tuple[int, int, str]]] = {}
@@ -470,6 +484,9 @@ def rotina_da_semana(dias: str = "0123456", agora: datetime | None = None) -> st
         if d and set(d) & set(dias):
             dt = datetime.fromtimestamp(q)
             grupos.setdefault(d, []).append((dt.hour, dt.minute, t))
+    datados = _datados(dias, agora)
+    if not grupos and datados:
+        return datados
     if not grupos:
         return ("O senhor ainda não tem rotina marcada nesses dias. Para marcar, diga por exemplo: "
                 "me lembra da academia de segunda a sexta às 19h.")
@@ -492,7 +509,7 @@ def rotina_da_semana(dias: str = "0123456", agora: datetime | None = None) -> st
             itens = "; ".join(f"{t} às {_hm(h, m)}" for h, m, t in sorted(resto))
             quando = _falar_dias(d)
             frases.append(f"{quando[0].upper()}{quando[1:]}: {itens}.")
-    return " ".join(frases)
+    return " ".join(frases + ([datados] if datados and com_datas else []))
 
 
 # ── Disparo ───────────────────────────────────────────────────────────────────

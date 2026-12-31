@@ -29,6 +29,7 @@ from requests import RequestException
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from ai import modelos
 from config import get_config
 
 logger = logging.getLogger(__name__)
@@ -76,11 +77,17 @@ def ollama_url() -> str:
     return get_config().ollama_url.replace("localhost", "127.0.0.1").rstrip("/")
 
 
-def modelo_conversa() -> str:
-    """Modelo de conversa. JARVIS_MODEL vence (o main.py tambem o define na
-    partida pela RAM); senao o do config. Uma fonte so: antes o cliente usava o
-    config e outros modulos a variavel, e dois modelos se revezavam na GPU."""
+def padrao_conversa() -> str:
+    """O modelo de conversa configurado. JARVIS_MODEL vence (o main.py tambem o
+    define na partida pela RAM); senao o do config."""
     return (os.getenv("JARVIS_MODEL") or get_config().model).strip()
+
+
+def modelo_conversa() -> str:
+    """O modelo de conversa da vez: o configurado, o que o Senhor escolheu para a
+    sessao ou, se o configurado nao esta instalado, o melhor que houver. Uma fonte
+    so: antes cada modulo decidia, e dois modelos se revezavam na GPU."""
+    return modelos.conversa_agora(padrao_conversa())
 
 
 # Modelo fica carregado sempre: recarregado depois que o Whisper ocupa ~450 MB
@@ -89,6 +96,8 @@ _ka = os.getenv("JARVIS_LLM_KEEP_ALIVE", "-1").strip()
 # Ollama: numero (segundos; -1 = sempre) ou duracao COM unidade ("30m").
 # O texto "-1" sem unidade da 400 em toda chamada.
 LLM_KEEP_ALIVE = int(_ka) if _ka.lstrip("-").isdigit() else _ka
+# Outro modelo (codigo, imagem) nao fica: a GPU volta para o de conversa.
+KEEP_ALIVE_OUTROS = 60
 # Contexto fixo: com os resultados da internet o prompt passa de 1500 tokens.
 # Fixo (e nao dinamico) porque o Ollama recarrega o modelo a cada mudanca de
 # num_ctx (~5 s medidos com o qwen3:8b).
@@ -149,7 +158,7 @@ def payload(messages: List[Dict], *, model: str | None = None, stream: bool = Fa
         "model": model,
         "messages": messages,
         "stream": stream,
-        "keep_alive": LLM_KEEP_ALIVE,
+        "keep_alive": LLM_KEEP_ALIVE if model == modelo_conversa() else KEEP_ALIVE_OUTROS,
         "options": opcoes(model, **opts),
         **_think_flag(model, pensar),
     }
@@ -373,8 +382,9 @@ class JarvisAIClient:
         """POST /api/chat sem streaming. Devolve o texto (sem <think>)."""
         endpoint = f"{self.ollama_url}/api/chat"
         try:
-            response = self._session.post(endpoint, json={**corpo, "stream": False},
-                                          timeout=timeout or self.request_timeout)
+            with modelos.conversa(corpo["model"]):
+                response = self._session.post(endpoint, json={**corpo, "stream": False},
+                                              timeout=timeout or self.request_timeout)
         except requests.ConnectionError as exc:
             _abrir_disjuntor()
             raise OllamaIndisponivel(str(exc)) from exc
@@ -431,6 +441,10 @@ class JarvisAIClient:
     def stream(self, messages: List[Dict], compactar: bool = True, pensar: bool = False,
                **opts) -> Generator[str, None, None]:
         """Tokens da resposta. Levanta OllamaIndisponivel/OllamaErro."""
+        with modelos.conversa(opts.get("model")):
+            yield from self._stream(messages, compactar, pensar, **opts)
+
+    def _stream(self, messages: List[Dict], compactar: bool, pensar: bool, **opts) -> Generator[str, None, None]:
         if _disjuntor_aberto():
             raise OllamaIndisponivel(self._offline_message())
         corpo = payload(self._preparar(messages, compactar), stream=True, pensar=pensar, **opts)
@@ -523,8 +537,9 @@ class JarvisAIClient:
         try:
             response = self._session.get(f"{self.ollama_url}/api/tags", timeout=self.health_timeout)
             if response.status_code == 200:
-                return {"ok": True, "model": self.model,
-                        "models": [m["name"] for m in response.json().get("models", [])]}
+                lista = response.json().get("models", [])
+                modelos.anotar(lista)
+                return {"ok": True, "model": self.model, "models": [m["name"] for m in lista]}
             return {"ok": False, "error": f"Status {response.status_code}"}
         except Exception as e:
             logger.warning("Ollama /api/tags falhou: %s", e)

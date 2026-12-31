@@ -17,6 +17,9 @@ cache de 10 min e falha silenciosa: sem internet, a conversa segue como antes.
 
 Privacidade: só a consulta sai da máquina (para o buscador) e o pedido da
 página (para o site). Endereços da rede local nunca são abertos.
+
+Tudo que chega de fora passa por services/blindagem antes de sair daqui: uma
+página não dá ordens.
 """
 from __future__ import annotations
 
@@ -31,6 +34,8 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import asdict, dataclass, field
 
 import httpx
+
+from services import blindagem
 
 log = logging.getLogger("jarvis.internet")
 
@@ -102,7 +107,8 @@ _PERGUNTA = re.compile(r"(\?|^\s*(qual|quais|quem|quando|onde|quanto|quantos|com
 # "minha nota", "meus compromissos": dado do Senhor, nao da internet
 _LOCAL = re.compile(r"\b(meu pc|meu computador|minha m[aá]quina|no meu|na minha|arquivo|pasta|abr[ae]|"
                     r"toca|tocar|volume|lembre|lembrete|timer|alarme|minhas?|meus?|eu (fiz|tirei|almocei|"
-                    r"jantei|fui|estive|deixei|comprei|paguei))\b", re.I)
+                    r"jantei|fui|estive|deixei|comprei|paguei|anotei|estudei|escrevi)|"
+                    r"(?:o )?que eu (?:tenho|preciso|devo|vou)|eu te (?:falei|disse|contei)|sobre mim)\b", re.I)
 
 
 # Bloco de codigo (a extensao do VSCode manda o trecho selecionado assim):
@@ -250,6 +256,9 @@ def buscar(consulta: str, n: int = 6, noticias: bool = False) -> list[Resultado]
             res = _via_html(consulta, n)
         except Exception as exc:
             log.warning("[INTERNET] busca falhou: %s", exc)
+    for r in res:
+        r.titulo = blindagem.nome_limpo(r.titulo)
+        r.trecho = blindagem.limpar(r.trecho, r.site)
     if res:
         _put(chave, res)
     return res
@@ -266,7 +275,7 @@ def endereco_publico(url: str) -> bool:
             return False
         for info in socket.getaddrinfo(p.hostname, None):
             ip = ipaddress.ip_address(info[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            if not ip.is_global or ip.is_multicast:       # tambem 100.64/10: o Tailscale
                 return False
         return True
     except (OSError, ValueError):
@@ -281,6 +290,13 @@ class Pagina:
     imagem: str | None = None
 
 
+def _so_publico(pedido: httpx.Request) -> None:
+    """Roda antes de CADA pedido, inclusive o de um redirecionamento: conferir
+    so no fim deixava um site fazer o PC bater no roteador."""
+    if not endereco_publico(str(pedido.url)):
+        raise httpx.RequestError("endereco interno", request=pedido)
+
+
 def ler_pagina(url: str, limite: int = 6000, timeout: float = TIMEOUT_S) -> Pagina | None:
     if not endereco_publico(url):
         return None
@@ -289,7 +305,7 @@ def ler_pagina(url: str, limite: int = 6000, timeout: float = TIMEOUT_S) -> Pagi
         return hit  # type: ignore[return-value]
     try:
         with httpx.Client(timeout=timeout, headers={"User-Agent": USER_AGENT, "Accept-Language": "pt-BR,pt;q=0.9"},
-                          follow_redirects=True) as c:
+                          follow_redirects=True, event_hooks={"request": [_so_publico]}) as c:
             with c.stream("GET", url) as r:
                 if r.status_code >= 400 or "html" not in r.headers.get("content-type", "html"):
                     return None
@@ -304,20 +320,24 @@ def ler_pagina(url: str, limite: int = 6000, timeout: float = TIMEOUT_S) -> Pagi
     except Exception as exc:
         log.info("[INTERNET] nao li %s: %s", _site(url), type(exc).__name__)
         return None
+    aparece, escondido = blindagem.visivel(html)
     texto = ""
     try:
         import trafilatura
-        texto = trafilatura.extract(html, include_comments=False, include_tables=True, favor_precision=True,
+        texto = trafilatura.extract(aparece, include_comments=False, include_tables=True, favor_precision=True,
                                     deduplicate=True) or ""
     except Exception as exc:
         log.debug("[INTERNET] trafilatura falhou em %s: %s", _site(url), exc)
     if not texto:
-        texto = _strip_html(html)
+        texto = _strip_html(aparece)
+    texto = blindagem.limpar(texto, _site(url))      # antes do corte: metade de uma ordem ainda engana
+    if blindagem.MARCA not in texto and blindagem.MARCA in blindagem.limpar(escondido, _site(url)):
+        texto = f"{texto[:limite - len(blindagem.MARCA) - 1]}\n{blindagem.MARCA}"
     t = re.search(r"(?is)<title[^>]*>(.*?)</title>", html)
     img = re.search(r'(?is)<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', html) or \
         re.search(r'(?is)<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image', html)
     imagem = urllib.parse.urljoin(url, img.group(1)) if img else None
-    pag = Pagina(url, _strip_html(t.group(1))[:200] if t else "", texto[:limite],
+    pag = Pagina(url, blindagem.nome_limpo(_strip_html(t.group(1))) if t else "", texto[:limite],
                  imagem if imagem and imagem.startswith("https://") else None)
     _put(f"p|{url}", pag)
     return pag
@@ -376,7 +396,7 @@ def instrucao(p: Pesquisa) -> str:
     """Mensagem de sistema com os resultados, para o modelo responder com base neles."""
     hoje = time.strftime("%d/%m/%Y")
     return (
-        f"RESULTADOS DA INTERNET (pesquisados agora, {hoje}, para: \"{p.consulta}\"):\n\n{p.contexto}\n\n"
+        f"RESULTADOS DA INTERNET (pesquisados agora, {hoje}, para: \"{p.consulta}\").\n{blindagem.envolver(p.contexto, 'sites')}\n\n"
         "Responda à pergunta do Senhor usando SOMENTE estes resultados para os fatos atuais. "
         "Cite a fonte de cada dado com o número entre colchetes, ex.: [1]. "
         "Se os resultados não trouxerem a resposta, diga isso com franqueza. "
@@ -384,5 +404,16 @@ def instrucao(p: Pesquisa) -> str:
     )
 
 
+
+def fechar(p: Pesquisa, resposta: str, pergunta: str = "") -> str:
+    """A resposta conferida contra o que foi lido, com os avisos ao Senhor."""
+    fonte = "\n".join([p.contexto, *(f"{r.url} {r.site}" for r in p.resultados)])
+    texto, cuidado = blindagem.conferir(resposta, fonte, pergunta)
+    sites = [m.group(1) for bloco in re.split(r"\n\n(?=\[\d+\] )", p.contexto) if blindagem.MARCA in bloco
+             and (m := re.match(r"\[\d+\] [^\n]*\(([^(),\n]+)", bloco))]
+    ignorada = blindagem.aviso(p.contexto, "em " + ", ".join(dict.fromkeys(sites)) if sites else "nos resultados")
+    return "\n\n".join(x for x in (texto, cuidado, ignorada) if x)
+
+
 __all__ = ["Resultado", "Pesquisa", "Pagina", "precisa_internet", "tem_codigo", "recusou_internet", "consulta_de",
-           "buscar", "ler_pagina", "pesquisar", "instrucao", "endereco_publico"]
+           "buscar", "ler_pagina", "pesquisar", "instrucao", "fechar", "endereco_publico"]

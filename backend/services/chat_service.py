@@ -33,8 +33,8 @@ import time
 from typing import Generator, Iterable, Iterator
 
 from services.llm_service import call_llm, call_llm_stream
-from services.memory_service import get_memory, save_memory
-from services.session_store import SYSTEM_PROMPT, append_message, get_history
+from services.memory_service import get_memory, privada, save_memory
+from services.session_store import SYSTEM_PROMPT, append_message, append_turno, get_history  # noqa: F401
 
 log = logging.getLogger(__name__)
 
@@ -147,7 +147,8 @@ def _documentos(pergunta: str) -> str:
     linhas = ["[CONTEXTO RELEVANTE DA BASE DE CONHECIMENTO]"]
     for i, (doc, meta, _score) in enumerate(achados, 1):
         linhas.append(f"--- Fonte {i}: {meta.get('source', 'desconhecido')} ---\n{doc[:600]}")
-    return "\n".join(linhas)
+    from services import blindagem
+    return blindagem.envolver("\n".join(linhas), "documentos")
 
 
 def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
@@ -176,6 +177,13 @@ def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
     docs = _documentos(pedido) if len(pedido) >= 12 else ""
     if docs:
         messages.append({"role": "system", "content": docs})
+    try:
+        import extras
+        extra = extras.contexto(pedido, session_id)
+    except Exception:
+        extra = ""
+    if extra:
+        messages.append({"role": "system", "content": extra[:1500]})
     messages.extend(_historico_recente(session_id))
     messages.append({"role": "user", "content": _caber(pedido)})
     return messages
@@ -185,8 +193,7 @@ def _persist_response(session_id: str, message: str, response: str, action: str)
     if (session_id or "").startswith(PREFIXO_PROVA) or not response:
         return
     message = _raw_query(message)
-    append_message(session_id, "user", message)
-    append_message(session_id, "assistant", response)
+    append_turno(session_id, message, response)
     save_memory(session_id, message, response, action=action)
 
 
@@ -258,7 +265,13 @@ def _responder_com_web(message: str, session_id: str, pesquisa):
         partes.append(token)
         yield {"type": "token", "content": token}
     yield {"type": "step", "id": "resposta", "estado": "ok", "texto": "Resposta pronta"}
-    return sanitizar("".join(partes))
+    from services import internet
+    texto = sanitizar("".join(partes))
+    final = internet.fechar(pesquisa, texto, _raw_query(message))
+    if final != texto:
+        yield {"type": "reset"}
+        yield {"type": "token", "content": final}
+    return final
 
 
 def _corrigir_recusa(message: str, session_id: str, response: str):
@@ -524,7 +537,19 @@ def etapas_rapidas(message: str, session_id: str = "default",
     if registrar is not None:
         registrar[0] = True
 
-    message = habilidades.traduzir(message) or message         # atalho aprendido
+    if not (session_id or "").startswith(PREFIXO_PROVA):       # a prova nunca executa um atalho de madrugada
+        message = habilidades.traduzir(message) or message     # atalho aprendido
+    import extras
+    traduzida = extras.traduzir(message, session_id)
+    if registrar is not None and registrar[0] and traduzida != message:
+        registrar[0] = traduzida                               # o caderno guarda o pedido, nao o "sim"
+    message = traduzida
+    pronto = extras.direto(_raw_query(message), session_id) if len(message) < 2000 else None
+    if pronto:
+        return ("acao", *pronto), message
+    proprio = _memoria_direta(message, session_id)             # "quais projetos eu tenho?", "anota no projeto X que..."
+    if proprio:
+        return ("acao", *proprio), message
     if agir.composto(message):
         return None, message                                   # varios pedidos: as regras entendem um so
 
@@ -555,9 +580,69 @@ def responder(message: str, session_id: str = "default", registrar: list | None 
     if pronto:
         yield from _pronto(*pronto)
         return
-    feito = yield from _com_ferramentas(message, session_id)
+    feito = (yield from _com_extras(message, session_id)) or (yield from _com_base(message, session_id)) or (yield from _com_ferramentas(message, session_id))
     if not feito:
         yield from process_message_stream(message, session_id)
+
+
+def _memoria_direta(message: str, session_id: str) -> tuple[str, str] | None:
+    """O que a memoria pessoal responde ou grava sem precisar do modelo."""
+    from services import agir, base_pessoal
+    pergunta = _raw_query(message)
+    if not base_pessoal.ligado() or len(pergunta) > 500:
+        return None
+    try:
+        nota = base_pessoal.pedido_de_nota(pergunta)
+        if nota:
+            return agir.uma("anotar_projeto", nota, session_id, simular=(session_id or "").startswith(PREFIXO_PROVA))
+        return base_pessoal.direto(pergunta)
+    except Exception as e:
+        log.warning("[BASE] %s", e)
+        return None
+
+
+def _com_extras(message: str, session_id: str):
+    """Gerador: o primeiro extra (backend/extras) que souber responder."""
+    import extras
+    pergunta = _raw_query(message)
+    if len(pergunta) > 4000:
+        return False
+    for m, f in extras.respondedores():
+        serve = getattr(m, "serve", None)                    # filtro barato: evita mostrar um passo a toa
+        if serve and not extras._chamar(m, serve, pergunta, session_id):
+            continue
+        passo = getattr(m, "PASSO", "") if serve else ""
+        if passo:
+            yield {"type": "step", "id": extras.nome(m), "estado": "ativo", "texto": passo}
+        r = extras._chamar(m, f, pergunta, session_id)
+        if passo:
+            yield {"type": "step", "id": extras.nome(m), "estado": "ok" if r else "erro", "texto": passo}
+        if r:
+            _persist_response(session_id, message, getattr(m, "HISTORICO", "") or r[0], action=extras.nome(m))
+            yield from _pronto("acao", *r)
+            return True
+    return False
+
+
+def _com_base(message: str, session_id: str):
+    """Gerador: pergunta sobre as anotacoes, estudos e projetos do Senhor."""
+    from services import agir, base_pessoal
+    pergunta = _raw_query(message)
+    if agir.composto(pergunta) or not base_pessoal.pessoal(pergunta):
+        return False
+    yield {"type": "step", "id": "base", "estado": "ativo", "texto": "Procurando nas suas anotações"}
+    try:
+        r = base_pessoal.responder(pergunta)
+    except Exception as e:
+        log.warning("[BASE] %s", e)
+        r = None
+    yield {"type": "step", "id": "base", "estado": "ok" if r else "erro",
+           "texto": "Procurei nas suas anotações" if r else "Nada nas suas anotações sobre isso"}
+    if not r:
+        return False
+    _persist_response(session_id, message, r[0], action="base")
+    yield from _pronto("acao", *r)
+    return True
 
 
 def _com_ferramentas(message: str, session_id: str):
@@ -616,7 +701,9 @@ def com_caderno(eventos: Iterable[Evento], session_id: str, pergunta: str, regis
             partes.append(ev.get("detail") or "")
         elif tipo == "done" and not caminho:
             caminho = "web" if ev.get("action") == "web" else "modelo"
-    if not registrar[0]:
+    if isinstance(registrar[0], str):
+        pergunta = registrar[0]
+    if not registrar[0] or privada(session_id):
         return
     origem = llm_service.ultima_origem() or origem
     ms = int(time.monotonic() * 1000 - t0)
@@ -644,7 +731,23 @@ def eventos(message: str, session_id: str = "default") -> Iterator[Evento]:
         except Exception as exc:
             log.exception("[CHAT] falha ao responder")
             yield {"type": "error", "detail": str(exc)}
-    yield from com_caderno(_seguro(), session_id, message, registrar, t0)
+    partes: list[str] = []
+    for ev in com_caderno(_seguro(), session_id, message, registrar, t0):
+        if ev["type"] == "token":
+            partes.append(ev.get("content") or "")
+        elif ev["type"] == "reset":
+            partes.clear()
+        elif ev["type"] == "turbo":
+            partes = [ev.get("response") or ""]
+            if not (session_id or "").startswith(PREFIXO_PROVA):
+                import extras
+                fala = ev.get("fala") or partes[0]
+                if (curta := extras.fala_inteira(fala)) != fala:
+                    ev = {**ev, "fala": curta}      # copia: o caderno guarda a resposta inteira
+        yield ev
+    if not (session_id or "").startswith(PREFIXO_PROVA):
+        import extras
+        extras.depois(_raw_query(message), "".join(partes), session_id)
 
 
 def sse(ev: Evento) -> str:

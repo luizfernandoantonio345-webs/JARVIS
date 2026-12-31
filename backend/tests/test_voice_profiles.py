@@ -94,7 +94,7 @@ def test_parametros_de_fala_entrega_o_que_o_edge_tts_espera(monkeypatch):
 
     monkeypatch.setattr(vp, "listar_vozes", fake)
     p = asyncio.run(vp.parametros_de_fala("ultron"))
-    assert set(p) == {"voice", "rate", "pitch"}
+    assert set(p) == {"voice", "rate", "pitch", "volume"} and p["volume"] == "+0%"
     assert p["rate"] == vp.PERFIS["ultron"].rate
 
 

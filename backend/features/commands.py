@@ -161,8 +161,9 @@ def registrados() -> list[Comando]:
     return list(_REGISTRO)
 
 
-def interceptar(texto: str) -> Resposta | None:
-    """Resposta da v6 para a frase, ou None para seguir o fluxo da v5."""
+def interceptar(texto: str, pular: frozenset[str] = frozenset()) -> Resposta | None:
+    """Resposta da v6 para a frase, ou None para seguir o fluxo da v5. Os
+    comandos em `pular` nem chegam a rodar."""
     if not texto or len(texto) > 300:
         return None
     frase, acentuada = normalizar_par(texto)
@@ -182,7 +183,7 @@ def interceptar(texto: str) -> Resposta | None:
             return r
 
     for cmd in _REGISTRO:
-        if not enabled(cmd.flag):
+        if cmd.nome in pular or not enabled(cmd.flag):
             continue
         for pad in cmd.padroes:
             m = pad.fullmatch(frase)
@@ -211,6 +212,7 @@ def entregar(resposta: Resposta) -> None:
 # Comandos que os pontos de entrada deixam para o entendedor da Friday
 # (services.command_agent): os lembretes de la mandam push para o celular e
 # entram na rotina de bom dia. Pela pagina de Lembretes a v6 continua igual.
+# Eles sao pulados ANTES de rodar: descartar so a resposta criava dois lembretes.
 CEDIDOS = frozenset({"lembrete_em", "lembrete_as"})
 
 
@@ -221,8 +223,8 @@ def tentar(texto: str, ui: bool = True) -> str | None:
     command_agent: as frases da v6 sao exatas, e la "abrir o globo" virava
     "abrir aplicativo globo". Sincrono; em codigo assincrono use asyncio.to_thread.
     """
-    r = interceptar(texto)
-    if r is None or r.comando in CEDIDOS:
+    r = interceptar(texto, pular=CEDIDOS)
+    if r is None:
         return None
     if ui:   # ui=False: sessao de prova, a tela de quem esta usando fica onde esta
         entregar(r)

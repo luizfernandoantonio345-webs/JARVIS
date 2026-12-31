@@ -84,6 +84,16 @@ def _norm(texto: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
+# "a senha do wifi é abc123": a frase nao fica gravada em lugar nenhum
+_SEGREDO = re.compile(
+    r"\b(?:senhas?|cvv|pin|tokens?|api[ _-]?key|chave de api)\b[^.?!\n]{0,40}?"
+    r"(?:(?:\b(?:é|eh|era)\b|[:=])\s*[\"'“]?\S{3,}|\s[\"'“]?(?=\S*\d)\S{4,})", re.I)
+
+
+def tem_segredo(texto: str) -> bool:
+    return bool(_SEGREDO.search(texto or ""))
+
+
 _RECUSA = re.compile(
     r"\b(nao (tenho|possuo) (acesso|como acessar|internet|conexao)|nao (consigo|posso) (acessar|navegar|ver|fazer isso)"
     r"|como (um|uma) (modelo|ia|assistente)( de linguagem)?,? (eu )?nao)")
@@ -122,6 +132,8 @@ def registrar(sessao: str, pergunta: str, resposta: str, caminho: str,
         return None
     agora = time.time()
     resultado = classificar(resposta, caminho)
+    if tem_segredo(pergunta) or tem_segredo(resposta):
+        pergunta, resposta = "(oculto: a frase tinha uma senha)", ""
     try:
         with _trava:
             c = _conn()
@@ -147,6 +159,36 @@ def registrar(sessao: str, pergunta: str, resposta: str, caminho: str,
     except Exception as e:  # o caderno nunca derruba a conversa
         log.warning("[CADERNO] nao registrou: %s", e)
         return None
+
+
+def ultima(sessao: str, janela_s: float = JANELA_FEEDBACK_S) -> dict | None:
+    """A ultima pergunta da sessao, se for recente."""
+    if not ligado():
+        return None
+    try:
+        with _trava:
+            c = _conn()
+            try:
+                r = c.execute("SELECT id, ts, pergunta, caminho, resultado FROM experiencias WHERE sessao = ? "
+                              "ORDER BY id DESC LIMIT 1", (sessao or "",)).fetchone()
+            finally:
+                c.close()
+    except sqlite3.Error as e:
+        log.warning("[CADERNO] nao leu: %s", e)
+        return None
+    if not r or time.time() - r[1] > janela_s:
+        return None
+    return dict(zip(("id", "ts", "pergunta", "caminho", "resultado"), r))
+
+
+def marcar(ident: int, resultado: str) -> None:
+    with _trava:
+        c = _conn()
+        try:
+            c.execute("UPDATE experiencias SET resultado = ? WHERE id = ?", (resultado, ident))
+            c.commit()
+        finally:
+            c.close()
 
 
 # ── retorno do usuario por voz ───────────────────────────────────────────────
@@ -197,7 +239,10 @@ def retorno(texto: str, sessao: str = "") -> str | None:
         if conhecimento.ligado():
             if caminho == "conhecimento":
                 conhecimento.desativar(pergunta)
-            conhecimento.esperar_correcao(sessao, pergunta)
+            conhecimento.esperar_correcao(sessao, pergunta, caminho)
+            if caminho in conhecimento.DE_COMANDO:
+                return (f"Anotado, {titulo}. Diga \"era para\" e o pedido certo, "
+                        "que eu faço agora e não erro mais.")
             return (f"Anotado, {titulo}. Se quiser me ensinar, diga \"o certo é\" "
                     "e a resposta, que eu guardo.")
         return f"Anotado, {titulo}. Essa resposta fica marcada como errada para eu corrigir."

@@ -44,6 +44,7 @@ _COMPILED = [(re.compile(pat, re.IGNORECASE | re.DOTALL), name) for pat, name in
 # ── Tamanhos máximos ─────────────────────────────────────────────────────────
 _MAX_MESSAGE_LEN = 8_000      # chars por mensagem
 _MAX_BODY_BYTES  = 5_242_880  # 5MB por request
+_MAX_ARQUIVO     = 26_500_000 # arquivo anexado na conversa (25 MB + formulario)
 _MAX_QUERY_LEN   = 512        # chars em query strings
 
 # ── Endpoints que devem verificar o body ─────────────────────────────────────
@@ -89,10 +90,11 @@ class InputGuardMiddleware(BaseHTTPMiddleware):
 
         # ── 1. Verificar tamanho do body ─────────────────────────────────────
         content_length = request.headers.get("content-length")
-        if content_length and int(content_length) > _MAX_BODY_BYTES:
+        limite = _MAX_ARQUIVO if path == "/x/arquivos_soltos/enviar" else _MAX_BODY_BYTES
+        if content_length and int(content_length) > limite:
             log.warning("[GUARD] Body muito grande: %s bytes — %s", content_length, path)
             return JSONResponse(
-                {"error": "Payload too large", "max_bytes": _MAX_BODY_BYTES},
+                {"error": "Payload too large", "max_bytes": limite},
                 status_code=413,
             )
 

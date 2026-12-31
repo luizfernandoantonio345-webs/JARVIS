@@ -4,7 +4,13 @@
 const _h = window.location.hostname || 'localhost';
 const API_URL = window.location.protocol.startsWith('http') ? window.location.origin : 'http://localhost:8000';
 // session_id persiste entre recarregamentos via localStorage
+// Cada aparelho tem a sua (o "sim" de uma confirmação só vale onde ela apareceu);
+// o histórico é um só: ver frontend/extras/mesma_conversa.js
 let _sessionId = localStorage.getItem('jarvis_session') || '';
+if(!_sessionId){
+  _sessionId='ws_'+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
+  try{localStorage.setItem('jarvis_session',_sessionId);}catch(e){}
+}
 
 // ── TOKEN DE AUTENTICAÇÃO FRIDAY ──────────────────────────────────────────────
 // Salva token se vier na URL (?auth=TOKEN) — ex: link gerado por generate_token.bat
@@ -354,6 +360,7 @@ function sendMessage(msg){
   if(_norm===_ultimoEnvio.txt&&Date.now()-_ultimoEnvio.em<5000){addEvent('info','Pedido repetido ignorado');return;}
   _ultimoEnvio={txt:_norm,em:Date.now()};
   const porVoz=!!window._origemVoz;window._origemVoz=false;
+  _conv.turno=porVoz?'abrir':'estado';_conv.falou=false;_convAvisar('sessao');
   if(currentStream){currentStream.abort();currentStream=null;}
   if(window.JarvisTTS)window.JarvisTTS.calar();_ttsStream.reset();
   clearResponse();resPanel.classList.add('show');
@@ -363,7 +370,7 @@ function sendMessage(msg){
   document.getElementById('lring').classList.add('on');
   startElapsed();
   // Add user entry to conv log
-  addConvEntry('user',msg);
+  addConvEntry('user',msg);window.JarvisConversa?.enviei(msg);
   // Add thinking dots for Friday
   const thinkId='ce_think_'+Date.now();
   convHistory.push({id:thinkId,role:'jarvis',text:'',thinking:true,ts:tsNow()});
@@ -398,7 +405,7 @@ function sendMessage(msg){
             addConvEntry('jarvis',ev.response);_falarResposta(_fala,ev.tier==='instant'||ev.tier==='acao');spoke=true;
             // Pergunta de volta ("Qual musica, senhor?"): ouve a resposta sem
             // precisar de "Friday" de novo, como a Alexa.
-            if(porVoz&&(ev.tier==='instant'||ev.tier==='acao')&&/\?\s*$/.test(_fala))_ouvirResposta();
+            if(porVoz&&(ev.tier==='instant'||ev.tier==='acao')&&/\?\s*$/.test(_fala)&&_ouvirResposta())_conv.turno='';
             addEvent('ok',`RESP [${ev.tier||'turbo'}]: ${_fala.substring(0,60)}…`);
           }else if(ev.type==='step'){
             // passos ao vivo (pesquisando, lendo cada site, escrevendo)
@@ -415,6 +422,7 @@ function sendMessage(msg){
             if(!spoke)window.JarvisDetalhes?.fim(_fullResponseText);
             // turbo ja registrou e falou a resposta; o done que vem depois nao repete
             if(_fullResponseText&&!spoke){addConvEntry('jarvis',_fullResponseText);_ttsStream.fim();}
+            _convVozAcabou();
             addEvent('ok',`CONCLUÍDO em ${((Date.now()-_reqStart)/1000).toFixed(1)}s`);
           }else if(ev.type==='error'){
             removeThinking();showResponse('⚠ Erro: '+ev.detail);setSpeaking(false);currentStream=null;
@@ -468,6 +476,7 @@ function connectWS(){
         // Duas janelas abertas no PC: so a que o dono usa fala (ver ConnectionManager)
         if(m.type==='voz'){
           window._outraJanelaFala=!m.principal;
+          if(m.principal)_convAvisar('sessao');else _convMostrar(null);
           if(!m.principal){
             window.JarvisTTS?.calar();window.JarvisIntro?.parar();
             addEvent('info','VOZ: outra janela da Friday está falando');
@@ -479,15 +488,13 @@ function connectWS(){
           const t=(m.texto||'').trim();
           if(window.JarvisIntro&&window.JarvisIntro.tocando()){
             window.JarvisIntro.parar();
-            if(/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t))return;
+            if(/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t)&&!/grava/i.test(t))return;
           }
-          if(window.JarvisTTS&&window.JarvisTTS.estaFalando()&&/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t)){
+          if(window.JarvisTTS&&window.JarvisTTS.estaFalando()&&/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t)&&!/grava/i.test(t)){
             window.JarvisTTS.calar();addEvent('voice','FALA INTERROMPIDA');return;
           }
           if(_pttWhisper||!t)return;
-          window._origemVoz=true;cmdText.value=t;cmdInput.classList.add('show');
-          addEvent('voice','OUVI (local): '+t.substring(0,60));runCmd(t);
-          setTimeout(()=>cmdInput.classList.remove('show'),1600);
+          _executarFalado(t,'OUVI (local): '+t.substring(0,60));
           return;
         }
         // Atalho global (Super+J): comeca a ouvir; apertar de novo encerra.
@@ -509,12 +516,15 @@ function connectWS(){
           localStorage.setItem('jarvis_session',_sessionId);
           document.getElementById('convSession').textContent='SESSÃO: '+_sessionId.substring(0,12)+'…';
           document.getElementById('sSessionVal').textContent=_sessionId.substring(0,20);
+          _convAvisar('sessao');
         }
         if(m.status==='speaking'){setSpeaking(true);
           if(m.message){showResponse(m.message);addConvEntry('jarvis',m.message);
             // Toca no NAVEGADOR para o orb poder analisar a voz. Se o backend
             // tambem estiver falando (JARVIS_VOICE_ENABLED=true), desligue um
             // dos dois para nao ouvir em dobro.
+            // Aviso espontaneo nao abre a conversa, a menos que pergunte algo.
+            _conv.turno=/\?\s*$/.test(m.message)?'pergunta':'';_conv.falou=false;
             _falarResposta(m.message);
           }
           addEvent('voice','TTS: FALANDO');}
@@ -549,7 +559,9 @@ function connectWS(){
     setTimeout(connectWS,_wsBackoff(wsRetry));
   }
 }
-function reconnectWS(){wsRetry=0;if(ws){try{ws.close();}catch(e){}}connectWS();}
+// sem tirar o onclose, a conexao velha tambem reconectava: duas conexoes na
+// mesma janela, e cada resposta falada duas vezes
+function reconnectWS(){wsRetry=0;if(ws){ws.onclose=ws.onerror=ws.onmessage=null;try{ws.close();}catch(e){}}connectWS();}
 // ── HEALTH POLL ──
 async function pollHealth(){
   try{
@@ -696,8 +708,60 @@ window.addEventListener('jarvis-tts',e=>{
   try{if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'diag',ev:'voz:'+estado,info:String(info||'').slice(0,300),audio:window.JarvisTTS&&window.JarvisTTS.diag()}));}catch(_){}
   if(estado==='bloqueado'){addEvent('warn','VOZ BLOQUEADA: '+info);showToast('🔊 CLIQUE NA TELA PARA ATIVAR A VOZ','info');}
   else if(estado==='erro'){addEvent('err','VOZ FALHOU: '+info);showToast('Falha na voz: '+info,'error');}
-  else if(estado==='tocando'){setSpeaking(true,4000);}
+  else if(estado==='tocando'){setSpeaking(true,4000);_conv.fala=String(info||'');_convMostrar(null);}
+  // o aviso de fim sai antes de a fila andar: confere no instante seguinte
+  else if(estado==='fim'){if(info==='ok')_conv.falou=true;setTimeout(_convVozAcabou,30);}
 });
+
+// ── CONVERSA CONTINUA ──
+// Depois da resposta falada a proxima frase vale sem "Friday" por alguns
+// segundos. No PC quem ouve e decide e a escuta local; a janela principal so
+// avisa quando a voz ACABOU (fila vazia, nada mais chegando) e quando ela mesma
+// vai gravar -- a mesma fala nunca vale nos dois. No iPhone quem ouve e a pagina.
+const _conv={turno:'',falou:false,fala:'',fila:Promise.resolve(),desde:0,ate:0,nomeEm:-1e9,conf:null};
+const _convMostrar=e=>window.dispatchEvent(new CustomEvent('jarvis-conversa',{detail:e||{aberta:false}}));
+function _convAvisar(evento,texto){
+  if(!_JANELA_DO_PC||window._outraJanelaFala)return Promise.resolve(null);
+  // em fila: "vou gravar" e "parei" fora de ordem deixariam os dois ouvindo
+  _conv.fila=_conv.fila.then(()=>fetch(`${API_URL}/x/conversa_continua/evento`,{method:'POST',signal:AbortSignal.timeout(3000),
+    headers:{..._bearerHeaders(),'Content-Type':'application/json'},
+    body:JSON.stringify({evento,texto:texto||'',sessao:_sessionId||'jarvis'})})).then(r=>r.ok?r.json():null).catch(()=>null);
+  return _conv.fila;
+}
+async function _convVozAcabou(){
+  if(!_conv.turno||currentStream||!window.JarvisTTS)return;
+  const d=window.JarvisTTS.diag();
+  if(d.tocando||d.fila||d.bloqueado)return;
+  const evento=_conv.turno,falou=_conv.falou;_conv.turno='';
+  if(_JANELA_DO_PC){
+    const e=await _convAvisar(falou?evento:'estado');
+    if(e&&!_vozOcupada&&!window.JarvisTTS.diag().tocando)_convMostrar(e);
+  }else if(falou&&evento!=='estado')_convAbrirAqui(evento);
+}
+async function _convAbrirAqui(evento){
+  if(!_conv.conf){
+    try{const r=await fetch(`${API_URL}/x/conversa_continua/estado`,{headers:_bearerHeaders()});if(r.ok)_conv.conf=await r.json();}catch(e){}
+    if(!_conv.conf)return;
+  }
+  const{segundos,teto_s,som}=_conv.conf;
+  // a pagina so volta a ouvir depois da margem de eco da voz (tts-voice.js)
+  while(_jarvisFalando())await new Promise(r=>setTimeout(r,100));
+  const agora=performance.now();
+  if(evento==='pergunta')_conv.nomeEm=agora;
+  if(!segundos||currentStream||_vozOcupada||agora-_conv.nomeEm>teto_s*1000)return;
+  _conv.desde=agora-200;_conv.ate=agora+segundos*1000;
+  _convMostrar({aberta:true,restante_ms:segundos*1000,som});
+}
+function _convFecharAqui(){_conv.desde=_conv.ate=0;_convMostrar(null);}
+// Pedido que veio da voz: a tela mostra, executa e, no fim da fala, a conversa segue.
+function _executarFalado(cmd,evento){
+  _convMostrar(null);
+  cmdText.value=cmd;cmdInput.classList.add('show');addEvent('voice',evento);
+  window._origemVoz=true;runCmd(cmd);
+  window._origemVoz=false;                    // comando de tela nao consome: sobrava para o proximo digitado
+  if(!currentStream)_convAvisar('estado').then(e=>{if(e&&e.aberta)_convMostrar(e);});
+  setTimeout(()=>cmdInput.classList.remove('show'),1600);
+}
 
 // ── PALAVRA DE ATIVACAO ──
 // O reconhecimento fica ouvindo sempre, mas so envia o que vier depois de
@@ -747,6 +811,7 @@ async function _transcrever(wav,esperando,previa){
   const fd=new FormData();fd.append('audio',wav,'comando.wav');
   if(esperando)fd.append('esperando','1');   // depois do bipe: fala esperada
   if(previa)fd.append('previa','1');         // a pessoa ainda pode continuar falando
+  if(!_JANELA_DO_PC&&!esperando){fd.append('conversa','1');fd.append('ultima',_conv.fala);}
   const resp=await fetch(`${API_URL}/voice/transcribe`,{method:'POST',body:fd,headers:_bearerHeaders()});
   return resp.ok?resp.json():null;
 }
@@ -763,6 +828,8 @@ async function _textoDaCaptura(r,esperando){
 async function _comandoPorWhisper(armado,chave,modo){
   modo=modo||(armado?'armado':'wake');
   _vozOcupada=true;
+  _convFecharAqui();_convAvisar('tela_ouve');
+  let dito='';
   if(typeof setWakeWordVisual==='function')setWakeWordVisual(true);
   const h=document.getElementById('hint');
   if(h)h.textContent='[ ◉ OUVINDO... ]';
@@ -824,11 +891,12 @@ async function _comandoPorWhisper(armado,chave,modo){
     cmd=cmd.replace(/^[\s,.:;!?-]+/,'').trim();
     if(!cmd){addEvent('voice','Friday: chamado, mas nenhum comando depois');_desarmarWake();return;}
     _desarmarWake();
-    cmdText.value=cmd;cmdInput.classList.add('show');
-    addEvent('voice','OUVI: '+cmd.substring(0,60)+conf);
-    window._origemVoz=true;runCmd(cmd);
-    setTimeout(()=>cmdInput.classList.remove('show'),1600);
+    dito=cmd;
+    // responder a pergunta dela nao renova o teto de 2 min; o nome ou o botao, sim
+    if(m||!ehResposta){_conv.nomeEm=performance.now();_convAvisar('chamou',cmd);}
+    _executarFalado(cmd,'OUVI: '+cmd.substring(0,60)+conf);
   }finally{
+    _convAvisar('tela_parou',dito).then(e=>{if(e&&e.modo&&e.aberta&&!_jarvisFalando())_convMostrar(e);});
     _capturaFimEm=Date.now();
     _vozOcupada=false;
     if(Date.now()>=_wakeArmadoAte)_desarmarWake();
@@ -836,14 +904,16 @@ async function _comandoPorWhisper(armado,chave,modo){
 }
 // Depois que a Friday termina de fazer a pergunta, bipe e escuta a resposta.
 function _ouvirResposta(){
-  if(!_whisperOk||!window.JarvisMic)return;
+  if(!_whisperOk||!window.JarvisMic)return false;
+  _convAvisar('tela_ouve');                   // ja: no modo conversa o PC ouviria a mesma resposta
   const t0=Date.now();
   const tick=()=>{
-    if(Date.now()-t0>20000)return;
+    if(Date.now()-t0>20000){_convAvisar('tela_parou');return;}
     if(_vozOcupada||_jarvisFalando()){setTimeout(tick,150);return;}
     _comandoPorWhisper(true,null,'resposta');
   };
   setTimeout(tick,400);
+  return true;
 }
 // Janela aberta no proprio PC (localhost) ou em outro aparelho (iPhone pelo
 // Tailscale). A escuta local do backend usa o microfone DO PC: no iPhone ela
@@ -891,17 +961,19 @@ async function _escutaContinua(){
       try{j=await _textoDaCaptura(r,false);}catch(e){await espera(2000);}
       if(!j||!j.accepted||(j.confidence||0)<_ESCUTA_CONF_MIN||_vozOcupada)continue;
       const m=j.text.match(_WAKE_QQ);
-      if(!m||m.index>12)continue;              // sem "Friday" no comeco: ignora
-      const cmd=j.text.slice(m.index+m[0].length).replace(/^[\s,.:;!?-]+/,'').trim();
+      const chamou=!!m&&m.index<=12;
+      // sem "Friday" no comeco: so em conversa
+      if(!chamou&&(!_conv.desde||r.falaEm<_conv.desde||r.falaEm>_conv.ate))continue;
+      if(chamou)_conv.nomeEm=performance.now();
+      if(j.encerra){_convFecharAqui();_conv.nomeEm=-1e9;}
+      if(!chamou&&!j.dirigida)continue;
+      const cmd=j.text.slice(chamou?m.index+m[0].length:0).replace(/^[\s,.:;!?-]+/,'').trim();
       if(!cmd){                                 // so "Friday": bipe e escuta o comando
         if(window.JarvisTTS)window.JarvisTTS.calar();
         await _comandoPorWhisper(true,null,'ptt');continue;
       }
-      _capturaFimEm=Date.now();
-      cmdText.value=cmd;cmdInput.classList.add('show');
-      addEvent('voice',`OUVI: ${cmd.substring(0,60)} (${Math.round(j.confidence*100)}%)`);
-      window._origemVoz=true;runCmd(cmd);
-      setTimeout(()=>cmdInput.classList.remove('show'),1600);
+      _capturaFimEm=Date.now();_convFecharAqui();
+      _executarFalado(cmd,`OUVI: ${cmd.substring(0,60)} (${Math.round(j.confidence*100)}%)`);
     }catch(e){await espera(1000);}
   }
 }
