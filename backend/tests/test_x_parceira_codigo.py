@@ -274,7 +274,8 @@ def test_acha_os_testes_de_cada_parte(raiz, monkeypatch):
 
 
 @pytest.mark.skipif(not (shutil.which("npm") and shutil.which("node")), reason="sem node")
-def test_npm_test_de_verdade(raiz):
+def test_npm_test_de_verdade(raiz, monkeypatch):
+    monkeypatch.setattr(pc, "ESPERA_S", 60)      # o Windows do GitHub leva mais de 10 s para abrir o Node
     p = raiz / "painel"
     escreve(p, a_test_js="", **{"package.json": json.dumps({"type": "module", "scripts": {"test": "node --test"}})})
     (p / "a_test.js").unlink()
