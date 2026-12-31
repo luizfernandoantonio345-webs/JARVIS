@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
+import tempfile
 from datetime import date, datetime
 from pathlib import Path
 from unittest import mock
@@ -58,7 +60,9 @@ def entendeu(frase: str, sessao: str = "frases") -> dict:
 
     ca._PENDENTE.pop(sessao, None)
     msg = cs._entrada(frase)
-    with mock.patch.object(lembretes, "datetime", _Relogio), mock.patch.object(ca, "datetime", _Relogio), \
+    vazio = Path(tempfile.mkdtemp(prefix="frases-")) / "lembretes.db"      # lembrete de outro teste muda a resposta
+    with mock.patch.object(lembretes, "DB", vazio), mock.patch.dict(lembretes._disparado, clear=True), \
+            mock.patch.object(lembretes, "datetime", _Relogio), mock.patch.object(ca, "datetime", _Relogio), \
             mock.patch.object(info_tempo_real, "datetime", _Relogio), \
             mock.patch.object(ca, "executar", regra), mock.patch.object(agir, "uma", ferramenta):
         try:
@@ -91,6 +95,7 @@ def entendeu(frase: str, sessao: str = "frases") -> dict:
             return {"acao": a.acao, **_limpo(a.dados)}
         finally:
             ca._PENDENTE.pop(sessao, None)
+            shutil.rmtree(vazio.parent, ignore_errors=True)
 
 
 def _memoria(msg: str, sessao: str) -> bool:

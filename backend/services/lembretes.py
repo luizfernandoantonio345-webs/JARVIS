@@ -764,6 +764,8 @@ def resposta_ao_disparo(t: str) -> dict | None:
     m = _ADIAR.fullmatch(t)
     if m:
         resto = m.group(1)
+        if re.search(r"\bamanha\b|\bas \d", resto):     # "depois de amanha as 16h me lembra de...": e outro lembrete
+            return None
         n = re.search(rf"{_N}\s*(horas?|h|minutos?|min)\b", resto)
         if re.search(r"\bmeia hora\b", resto):
             seg = 1800

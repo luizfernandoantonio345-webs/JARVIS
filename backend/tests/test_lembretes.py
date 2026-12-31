@@ -333,3 +333,12 @@ def test_banco_antigo_ganha_a_coluna_dias(tmp_path, monkeypatch):
                                        ("13", "toda terça e quinta"), ("024", "toda segunda, quarta e sexta")])
 def test_fala_dos_dias(dias, fala):
     assert lb._falar_dias(dias) == fala
+
+
+def test_depois_de_amanha_com_lembrete_tocando_nao_e_adiar():
+    lb.marcar_disparo("beber água")
+    try:
+        assert lb.resposta_ao_disparo("depois de amanha as 16h me lembra de renovar o dominio") is None
+        assert lb.resposta_ao_disparo("depois")["intent"] == "lembrete_adiar"
+    finally:
+        lb._disparado.clear()
