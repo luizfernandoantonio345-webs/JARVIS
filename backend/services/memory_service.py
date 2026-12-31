@@ -155,8 +155,8 @@ def _effective_score(base_score: float, ts_str: str) -> float:
 
 @contextmanager
 def _gravando():
-    """Conexao so desta escrita. A `_conn` de leitura e dividida entre threads: com uma
-    leitura aberta nela, gravar por ela dava "database is locked" na hora, sem esperar."""
+    """Conexao so desta escrita. Com uma so para todas as threads, uma leitura aberta em
+    outra dava "database is locked" na hora, sem esperar."""
     with _lock:
         c = sqlite3.connect(str(DB_PATH), timeout=10)
         try:
@@ -166,6 +166,16 @@ def _gravando():
                 yield c
         finally:
             c.close()
+
+
+def _ler(sql: str, args: tuple = ()) -> list[tuple]:
+    """Leitura em conexao propria: na `_conn`, com outra thread lendo ao mesmo tempo, vinha
+    a foto antiga do banco, sem o que acabou de ser gravado."""
+    c = sqlite3.connect(str(DB_PATH), timeout=10)
+    try:
+        return c.execute(sql, args).fetchall()
+    finally:
+        c.close()
 
 
 def _boost_score(table: str, row_id: int) -> None:
@@ -188,14 +198,14 @@ def consolidate() -> dict:
                 SELECT MAX(id) FROM memory GROUP BY session_id, message, response)
         """).rowcount
     _vacuum()
-    depois = _conn.execute("SELECT COUNT(*) FROM memory").fetchone()[0]
+    depois = _ler("SELECT COUNT(*) FROM memory")[0][0]
     return {"antes": antes, "duplicatas_removidas": dup,
             "irrelevantes_removidas": antes - dup - depois, "depois": depois}
 
 
 def _vacuum() -> None:
     """Remove episodic entries whose effective score dropped below MIN_EFFECTIVE_SCORE."""
-    rows  = _conn.execute("SELECT id, score, created_at FROM memory").fetchall()
+    rows  = _ler("SELECT id, score, created_at FROM memory")
     stale = [r[0] for r in rows if _effective_score(r[1] or 1.0, r[2] or "2000-01-01") < MIN_EFFECTIVE_SCORE]
     if stale:
         with _gravando() as c:
@@ -203,12 +213,12 @@ def _vacuum() -> None:
         log.info("Vacuumed %d stale memory entries", len(stale))
 
 
-_conn = _get_conn()
+_conn = _get_conn()      # cria as tabelas; ler e gravar usam conexao propria
 
 
 # ── Conversa privada ("não guarda essa conversa") ──────────────────────────────
 
-_privadas: dict[str, float] = dict(_conn.execute("SELECT session_id, desde FROM conversa_privada").fetchall())
+_privadas: dict[str, float] = dict(_ler("SELECT session_id, desde FROM conversa_privada"))
 
 
 def privada(session_id: str) -> bool:
@@ -329,12 +339,11 @@ def get_relevant_memory(
     limit: int = 5,
 ) -> List[Tuple[str, str]]:
     query_vec = _embed(query)
-    cursor    = _conn.execute(
+    rows = _ler(
         "SELECT id, message, response, embedding, score, created_at "
         "FROM memory WHERE session_id = ?",
         (session_id,),
     )
-    rows = cursor.fetchall()
     if not rows:
         return []
 
@@ -358,12 +367,12 @@ def get_relevant_memory(
 
 def get_memory(session_id: str, limit: int = 5) -> List[Tuple[str, str]]:
     """Recency-based retrieval — backward compat."""
-    cursor = _conn.execute(
+    rows = _ler(
         "SELECT message, response FROM memory "
         "WHERE session_id = ? ORDER BY id DESC LIMIT ?",
         (session_id, limit),
     )
-    return list(reversed(cursor.fetchall()))
+    return list(reversed(rows))
 
 
 # ── Tier 2 — User preferences ──────────────────────────────────────────────────
@@ -393,11 +402,11 @@ def set_preference(session_id: str, key: str, value: str, confidence: float = 0.
 
 def get_preferences(session_id: str) -> dict[str, str]:
     """Return all preferences for a session as a plain dict."""
-    cursor = _conn.execute(
+    rows = _ler(
         "SELECT key, value FROM preferences WHERE session_id = ? ORDER BY key",
         (session_id,),
     )
-    return dict(cursor.fetchall())
+    return dict(rows)
 
 
 def get_relevant_preferences(
@@ -407,11 +416,10 @@ def get_relevant_preferences(
 ) -> dict[str, str]:
     """Return preferences most relevant to query, filtered by effective score."""
     query_vec = _embed(query)
-    cursor    = _conn.execute(
+    rows = _ler(
         "SELECT id, key, value, embedding, score, updated_at FROM preferences WHERE session_id = ?",
         (session_id,),
     )
-    rows = cursor.fetchall()
     if not rows:
         return {}
 
@@ -457,11 +465,11 @@ def set_project_context(session_id: str, name: str, content: str) -> None:
 
 def get_project_context(session_id: str) -> dict[str, str]:
     """Return all project context entries for a session."""
-    cursor = _conn.execute(
+    rows = _ler(
         "SELECT name, content FROM project_context WHERE session_id = ? ORDER BY name",
         (session_id,),
     )
-    return dict(cursor.fetchall())
+    return dict(rows)
 
 
 def get_relevant_project_context(
@@ -471,11 +479,10 @@ def get_relevant_project_context(
 ) -> dict[str, str]:
     """Return project context entries most relevant to query, filtered by effective score."""
     query_vec = _embed(query)
-    cursor    = _conn.execute(
+    rows = _ler(
         "SELECT id, name, content, embedding, score, updated_at FROM project_context WHERE session_id = ?",
         (session_id,),
     )
-    rows = cursor.fetchall()
     if not rows:
         return {}
 
@@ -557,11 +564,11 @@ def build_context_for_task(session_id: str, query: str, task_type: str = "chat")
 # ── Admin ──────────────────────────────────────────────────────────────────────
 
 def get_session_list() -> List[dict]:
-    cursor = _conn.execute(
+    rows = _ler(
         """SELECT session_id, COUNT(*) as turns, MAX(created_at) as last_seen
            FROM memory GROUP BY session_id ORDER BY last_seen DESC LIMIT 20"""
     )
-    return [{"session_id": r[0], "turns": r[1], "last_seen": r[2]} for r in cursor.fetchall()]
+    return [{"session_id": r[0], "turns": r[1], "last_seen": r[2]} for r in rows]
 
 
 def clear_memory(session_id: str) -> None:
@@ -622,7 +629,7 @@ def get_known_failures(
     goal_hash = _hashlib.sha1(goal.encode()).hexdigest()[:16]
 
     # Fast path: exact hash match
-    rows = _conn.execute(
+    rows = _ler(
         """
         SELECT id, step_type, goal_snippet, strategy, error_snippet, attempts, created_at
         FROM   failures
@@ -631,13 +638,13 @@ def get_known_failures(
         LIMIT  ?
         """,
         (step_type, goal_hash, limit),
-    ).fetchall()
+    )
 
     if not rows:
         # Semantic fallback: compare embeddings
         try:
             q_emb = _embed(goal)
-            cand = _conn.execute(
+            cand = _ler(
                 """
                 SELECT id, step_type, goal_snippet, strategy, error_snippet,
                        attempts, created_at, embedding
@@ -647,7 +654,7 @@ def get_known_failures(
                 LIMIT  50
                 """,
                 (step_type,),
-            ).fetchall()
+            )
             scored: list[tuple[float, tuple]] = []
             for r in cand:
                 r_emb = _blob_to_vec(r[7])
