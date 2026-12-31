@@ -180,8 +180,9 @@ _tocando: subprocess.Popen | None = None
 
 def parar_wav() -> None:
     """Corta no meio o que tocar_wav esta tocando."""
-    if _tocando and _tocando.poll() is None:
-        _tocando.terminate()
+    p = _tocando
+    if p and p.poll() is None:
+        p.terminate()
 
 
 def tocar_wav(dados: bytes) -> None:
@@ -208,6 +209,7 @@ def tocar_wav(dados: bytes) -> None:
     except Exception as e:
         log.warning("[ESCUTA] nao consegui tocar o audio: %s", e)
     finally:
+        _tocando = None
         if _instancia:
             _instancia.som_ate = time.time() + ECO_S
 
