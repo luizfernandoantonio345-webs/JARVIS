@@ -156,7 +156,7 @@ def test_rotina_deixa_a_pergunta_esperando(monkeypatch):
 
 # ── o "sim" ──────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("q", ["cancela todos os lembretes", "Friday, cancela todos os meus lembretes", "apaga todos os lembretes"])
+@pytest.mark.parametrize("q", ["cancela todos os lembretes", "Sexta-Feira, cancela todos os meus lembretes", "apaga todos os lembretes"])
 def test_cancelar_varios_pela_regra_fixa_pergunta(q):
     lembretes("dentista", "remédio")
     r = diz(q)
@@ -209,7 +209,7 @@ def test_texto_longo_nao_some_calado(monkeypatch):
 
 # ── o ajuste ─────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("q", ["sempre pergunta antes de abrir programas", "Friday, quero que você me pergunte antes de abrir qualquer site",
+@pytest.mark.parametrize("q", ["sempre pergunta antes de abrir programas", "Sexta-Feira, quero que você me pergunte antes de abrir qualquer site",
                                "não abre nada sem me perguntar", "peça minha permissão antes de abrir aplicativos", "nunca abra programas sem pedir permissão"])
 def test_pede_pergunta_para_abrir(pc, q):
     assert "Abrindo" in diz("abre o spotify")

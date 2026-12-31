@@ -1,13 +1,13 @@
-"""Backup da Friday: historico, memoria e configuracoes.
+"""Backup da Sexta-Feira: historico, memoria e configuracoes.
 
     .venv/bin/python scripts/backup.py            faz o backup de hoje
     .venv/bin/python scripts/backup.py --listar   mostra os backups
 
 Destino: ~/.local/share/jarvis/backups/jarvis-AAAA-MM-DD.tar.gz (so voce le).
 Guarda os ultimos 14. Bancos SQLite sao copiados pela API de backup do proprio
-SQLite: copia consistente mesmo com a Friday gravando no arquivo.
+SQLite: copia consistente mesmo com a Sexta-Feira gravando no arquivo.
 Roda todo dia pelo timer jarvis-backup (scripts/instalar_servico.sh).
-Restaurar: tar -xzf <arquivo> -C ~/projetos/JARVIS   (com a Friday parada)
+Restaurar: tar -xzf <arquivo> -C ~/projetos/JARVIS   (com a Sexta-Feira parada)
 """
 import datetime
 import os
@@ -21,10 +21,10 @@ RAIZ = Path(__file__).resolve().parents[1]
 DESTINO = Path.home() / ".local/share/jarvis/backups"
 MANTER = 14
 
-BANCOS = ["memory.db", "data/jarvis_memory.db", "backend/data/security.db", "backend/data/tasks.db",
-          "backend/data/lembretes.db"]
+BANCOS = ["memory.db", "data/jarvis_memory.db",
+          *sorted(p.relative_to(RAIZ).as_posix() for pasta in ("backend/data", "backend/data/extras")
+                  for p in (RAIZ / pasta).glob("*.db"))]      # um banco novo entra sozinho
 ARQUIVOS = [".env", "backend/data/jarvis_memory.json"]
-PASTAS = ["backend/data/chroma"]
 
 
 def fazer() -> Path:
@@ -47,7 +47,7 @@ def fazer() -> Path:
             for rel in BANCOS:
                 if (tmp / rel).exists():
                     tar.add(tmp / rel, arcname=rel)
-            for rel in ARQUIVOS + PASTAS:
+            for rel in ARQUIVOS:
                 if (RAIZ / rel).exists():
                     tar.add(RAIZ / rel, arcname=rel)
         os.chmod(parcial, 0o600)

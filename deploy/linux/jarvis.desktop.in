@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Friday
+Name=Sexta-Feira
 GenericName=Assistente pessoal
-Comment=Abre a interface da Friday (inicia o servico se preciso)
+Comment=Abre a interface da Sexta-Feira (inicia o servico se preciso)
 Exec=@RAIZ@/scripts/jarvis-abrir.sh
 Icon=@RAIZ@/deploy/linux/jarvis.svg
 Terminal=false

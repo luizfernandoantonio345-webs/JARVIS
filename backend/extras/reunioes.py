@@ -1,7 +1,7 @@
 """Aulas e reunioes: grava (ou recebe um arquivo), transcreve, resume e tira as tarefas.
 
     "grava essa aula de cálculo"      microfone do PC; "grava o som do computador" = o que esta tocando
-    "para a gravação"                 transcreve e resume em segundo plano; a nota vai para Notas da Friday
+    "para a gravação"                 transcreve e resume em segundo plano; a nota vai para Notas da Sexta-Feira
     "transcreve o áudio entrevista"   arquivo que ja esta nas pastas do Senhor
     "apaga a gravação"                depois do "sim"
 
@@ -158,7 +158,7 @@ def comecar(tipo: str, titulo: str, fonte: str, sessao: str) -> tuple[str, str]:
         _so_ouvir_o_fim()
     de = "o som do computador" if fonte == "computador" else "pelo microfone do computador"
     log.info("[REUNIAO] gravando (%s)", fonte)
-    return (f"{AVISO}\n\nEstou gravando {de}, por até {relogio(limite)}. Para terminar, diga “Friday, para a gravação” ou toque em Parar na tela.", AVISO)
+    return (f"{AVISO}\n\nEstou gravando {de}, por até {relogio(limite)}. Para terminar, diga “Sexta-Feira, para a gravação” ou toque em Parar na tela.", AVISO)
 
 
 def _encerrar(motivo: str = "") -> tuple[int, float] | None:
@@ -207,7 +207,7 @@ def _acabou_sozinha(motivo: str) -> None:
         extras.avisar(_MOTIVOS[motivo][0] + (" Vou transcrever o que gravei." if r[1] else ""))
 
 
-# ── A escuta do "Friday" durante a gravacao ──────────────────────────────────
+# ── A escuta do "Sexta-Feira" durante a gravacao ──────────────────────────────────
 
 def _liberado(cmd: str) -> bool:
     """O que vale por voz no meio da aula: parar, apagar, e o sim ou nao de apagar."""

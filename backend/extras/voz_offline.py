@@ -1,4 +1,4 @@
-"""Voz sem internet: sempre a mesma Friday, nunca a voz masculina do Piper.
+"""Voz sem internet: sempre a mesma Sexta-Feira, nunca a voz masculina do Piper.
 
 Quem fala e routes/jarvis_tts: Francisca pela internet; sem ela, a frase pronta em
 disco (_voz_offline/frases.py) e, por fim, a voz de reserva (_voz_offline/reserva.py).

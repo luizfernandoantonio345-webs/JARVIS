@@ -1,5 +1,5 @@
 """
-System Architect Route — Friday v7.0
+System Architect Route — Sexta-Feira v7.0
 Gera planos arquiteturais completos: tech stack, telas, módulos, banco, monetização
 """
 from __future__ import annotations
@@ -183,7 +183,7 @@ Regras:
     if not plan or "title" not in plan:
         plan = {
             "title": req.description.title()[:60],
-            "tagline": "Sistema desenvolvido com Friday",
+            "tagline": "Sistema desenvolvido com Sexta-Feira",
             "niche": "geral",
             "description": f"Sistema completo para {req.description}.",
             "complexity": "medium",
@@ -357,52 +357,3 @@ def _generate_mermaid_flow(plan: dict) -> str:
     lines.append("  style AUTH fill:#e94560,stroke:#fff,color:#fff")
 
     return "\n".join(lines)
-
-
-# ── /architect/review — Revisar arquitetura existente ─────────────────────────
-class ArchitectReviewReq(BaseModel):
-    current_stack: str
-    pain_points: list[str] = []
-    goals: list[str] = []
-    team_size: str = "1 dev solo"
-    budget: str = "startup"
-
-
-@router.post("/review")
-async def review_architecture(req: ArchitectReviewReq):
-    from ai.client import get_ai_client
-    from core.jarvis_persona import _build_identity
-
-    pain_hint = "\n".join(f"- {p}" for p in req.pain_points) if req.pain_points else ""
-    goals_hint = "\n".join(f"- {g}" for g in req.goals) if req.goals else ""
-    pain_section = f"Problemas atuais:\n{pain_hint}" if pain_hint else ""
-    goals_section = f"Objetivos:\n{goals_hint}" if goals_hint else ""
-
-    system = f"""{_build_identity()}
-MODO: ARQUITETO DE SISTEMAS SÊNIOR fazendo revisão de arquitetura existente.
-Stack atual do Senhor: {req.current_stack}
-Time: {req.team_size} | Budget: {req.budget}
-{pain_section}
-{goals_section}
-
-Retorne JSON: {{"health_score": <0-100>, "critical_issues": [{{"issue": "<problema>", "impact": "high|medium|low", "fix": "<solução>"}}], "strengths": ["<ponto positivo>"], "migration_path": [{{"phase": 1, "action": "<ação>", "effort": "<estimativa horas>", "benefit": "<benefício>"}}], "recommended_changes": [{{"area": "<área>", "current": "<atual>", "recommended": "<recomendado>", "reason": "<por quê>"}}], "quick_wins": ["<melhoria rápida que pode fazer hoje>"], "verdict": "<parágrafo de avaliação geral>"}}
-Sem markdown, JSON válido."""
-
-    try:
-        raw = get_ai_client().call([
-            {"role": "system", "content": system},
-            {"role": "user", "content": f"Revise esta arquitetura: {req.current_stack}"},
-        ])
-        data = _parse_llm_json(raw)
-        if not data:
-            data = {"health_score": 50, "critical_issues": [], "strengths": [], "migration_path": [], "quick_wins": [raw[:200]]}
-    except Exception as e:
-        data = {"health_score": 0, "verdict": f"Erro na revisão: {e}"}
-
-    score = data.get("health_score", 0)
-    issues = len(data.get("critical_issues", []))
-    return {
-        "voice_response": f"Revisão arquitetural concluída, Senhor. Score de saúde: {score}/100. {issues} problema{'s' if issues != 1 else ''} crítico{'s' if issues != 1 else ''} identificado{'s' if issues != 1 else ''}.",
-        "display_type": "architect_review",
-        "data": data,
-    }

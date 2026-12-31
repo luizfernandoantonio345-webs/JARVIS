@@ -15,7 +15,7 @@ Para outro extra usar:
     ident = segundo_plano.rodar("a organização das fotos", trabalho, sessao)
 
 O executor esta em _segundo_plano/servico.py (e por que ele usa a fila de
-routes/tasks.py); a pesquisa e o resumo, em _segundo_plano/trabalhos.py.
+services/fila_tarefas.py); a pesquisa e o resumo, em _segundo_plano/trabalhos.py.
 """
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ import time
 
 from fastapi import APIRouter, HTTPException
 
+from core.identidade import chamado
 from extras._segundo_plano import servico, trabalhos
 from extras._segundo_plano.servico import Cancelada, Falha, FilaCheia, Tarefa, cancelar, rodar
 from services.ferramentas import Resultado, _norm, ferramenta
@@ -91,6 +92,7 @@ def ler(pergunta: str) -> tuple[str, str] | None:
     longa ("a fundo", "em segundo plano", "me avisa"): "pesquisa X" segue na conversa."""
     if not pergunta or len(pergunta) > 500 or "```" in pergunta:
         return None
+    pergunta = chamado(pergunta)
     corpo, longa = _AVISO.subn("", pergunta)
     if (m := _PESQUISA.match(corpo)):
         tema = m["resto"]

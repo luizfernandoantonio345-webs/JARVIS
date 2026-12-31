@@ -1,4 +1,4 @@
-"""Conversa contínua: a frase logo depois da resposta vale sem "Friday", e só ela."""
+"""Conversa contínua: a frase logo depois da resposta vale sem "Sexta-Feira", e só ela."""
 from __future__ import annotations
 
 import asyncio
@@ -141,7 +141,7 @@ def test_resposta_curta_vale_quando_ela_perguntou():
 
 @pytest.mark.parametrize("texto,fim", [
     ("Obrigado.", True), ("É só isso, obrigado!", True), ("Tchau", True), ("Para", True), ("Não, obrigado", True),
-    ("Valeu, Friday", True), ("Só isso mesmo", True), ("Para de tocar", False), ("Para amanhã", False),
+    ("Valeu, Sexta-Feira", True), ("Só isso mesmo", True), ("Para de tocar", False), ("Para amanhã", False),
     ("Obrigado a todos", False), ("Só isso não resolve", False), ("Boa noite", False),
 ])
 def test_encerra(texto, fim):
@@ -184,28 +184,28 @@ def _escutar(monkeypatch, falas, sem_janela=False, antes=None, atraso=0.6):
 
 
 def test_segunda_frase_sem_o_nome(monkeypatch):
-    feitos, _ = _escutar(monkeypatch, [("Friday, como está o tempo?", .9), ("E amanhã?", .9), ("Me explica melhor", .9)], True)
+    feitos, _ = _escutar(monkeypatch, [("Sexta-Feira, como está o tempo?", .9), ("E amanhã?", .9), ("Me explica melhor", .9)], True)
     assert feitos == ["como está o tempo", "E amanhã", "Me explica melhor"]
 
 
 def test_sem_aviso_de_fim_da_janela_nao_vale(monkeypatch):
-    feitos, _ = _escutar(monkeypatch, [("Friday, como está o tempo?", .9), ("E amanhã?", .9)])
+    feitos, _ = _escutar(monkeypatch, [("Sexta-Feira, como está o tempo?", .9), ("E amanhã?", .9)])
     assert feitos == ["como está o tempo"]
 
 
 def test_tv_e_confianca_baixa_nao_fecham_a_janela(monkeypatch):
-    feitos, _ = _escutar(monkeypatch, [("Friday, como está o tempo?", .9), ("E o gol do Cruzeiro", .9),
+    feitos, _ = _escutar(monkeypatch, [("Sexta-Feira, como está o tempo?", .9), ("E o gol do Cruzeiro", .9),
                                        ("E amanhã?", .55), ("E amanhã?", .9)], True)
     assert feitos == ["como está o tempo", "E amanhã"]
 
 
 def test_obrigado_encerra_calado(monkeypatch):
-    feitos, e = _escutar(monkeypatch, [("Friday, como está o tempo?", .9), ("Obrigado.", .9), ("E amanhã?", .9)], True)
+    feitos, e = _escutar(monkeypatch, [("Sexta-Feira, como está o tempo?", .9), ("Obrigado.", .9), ("E amanhã?", .9)], True)
     assert feitos == ["como está o tempo"] and e.conversa.encerrada
 
 
 def test_friday_obrigado_responde_e_nao_reabre(monkeypatch):
-    feitos, _ = _escutar(monkeypatch, [("Friday, obrigado", .9), ("E amanhã?", .9)], True)
+    feitos, _ = _escutar(monkeypatch, [("Sexta-Feira, obrigado", .9), ("E amanhã?", .9)], True)
     assert feitos == ["obrigado"]
 
 

@@ -1,5 +1,5 @@
 """
-BaseAgent — shared interface for all Friday specialized agents.
+BaseAgent — shared interface for all Sexta-Feira specialized agents.
 
 Every agent:
   - has a unique ROLE name and SYSTEM_PROMPT

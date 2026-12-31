@@ -1,5 +1,5 @@
 /*
- * O que a Friday sabe do Senhor: ver, buscar, corrigir e apagar
+ * O que a Sexta-Feira sabe do Senhor: ver, buscar, corrigir e apagar
  * (backend/extras/memoria_editavel.py). Abre por "abre a memória", pelo botão da
  * barra de cima e pelas configurações. Só no PC. Tudo que vem do servidor entra
  * com textContent.
@@ -32,7 +32,7 @@
     if (r.ok) return r;
     const d = await r.json().catch(() => ({}));
     throw new Error(r.status === 403 ? 'A memória só abre no computador.' :
-      typeof d.detail === 'string' ? d.detail : 'Não consegui agora. Confira se a Friday está ligada.');
+      typeof d.detail === 'string' ? d.detail : 'Não consegui agora. Confira se a Sexta-Feira está ligada.');
   }
   const dados = async (caminho, corpo) => (await api(caminho, corpo)).json();
 
@@ -233,7 +233,7 @@
     const topo = document.getElementById('nv-acoes');
     if (topo) {
       const b = botao('MEMÓRIA', abrir, 'me-abrir');
-      b.title = 'O que a Friday sabe do senhor';
+      b.title = 'O que a Sexta-Feira sabe do senhor';
       topo.append(b);
     }
     const conf = document.getElementById('settingsPanel');

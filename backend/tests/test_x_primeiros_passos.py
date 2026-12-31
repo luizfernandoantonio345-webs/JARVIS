@@ -24,7 +24,7 @@ def nova(monkeypatch, tmp_path):
     monkeypatch.setattr(pp, "_modelos", lambda: ["smollm2:135m"])
     monkeypatch.setattr(pp, "_tem_microfone", lambda: False)
     monkeypatch.setattr(pp, "find_spec", lambda n: object())
-    monkeypatch.setattr("extras._ver_tela.leitura.modelo_visao", lambda: "")
+    monkeypatch.setattr("ai.modelos.visao_local", lambda: "")
     monkeypatch.setenv("JARVIS_VOICE_ENABLED", "true")
     monkeypatch.setattr(pp.shutil, "which", lambda c: None)
 
@@ -73,7 +73,7 @@ def test_um_que_quebra_nao_derruba_os_outros(monkeypatch):
 
 
 @pytest.mark.parametrize("frase, alvo", [
-    ("o que falta configurar?", ""), ("Friday, o que ainda falta configurar em você?", ""), ("falta configurar alguma coisa?", ""),
+    ("o que falta configurar?", ""), ("Sexta-Feira, o que ainda falta configurar em você?", ""), ("falta configurar alguma coisa?", ""),
     ("quais recursos estão ligados?", ""), ("mostra os primeiros passos", ""),
     ("como configuro o e-mail?", "email"), ("como eu ativo a agenda?", "agenda"), ("como faço para configurar a casa inteligente?", "casa"),
 ])

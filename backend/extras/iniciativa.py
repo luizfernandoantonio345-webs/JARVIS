@@ -1,4 +1,4 @@
-"""Iniciativa: a Friday avisa antes de o Senhor pedir, com uma oferta pronta.
+"""Iniciativa: a Sexta-Feira avisa antes de o Senhor pedir, com uma oferta pronta.
 
     "Senhor, entrevista na Acme em 1 hora. Quer revisar JWT?"
     "sim" / "agora não" / "não" / "não me avisa mais disso"

@@ -1,5 +1,5 @@
 /**
- * TTS no navegador — faz o orb reagir à voz REAL da Friday.
+ * TTS no navegador — faz o orb reagir à voz REAL da Sexta-Feira.
  *
  * O áudio toca no navegador e a Web Audio API mede a amplitude, para o orb
  * responder às vogais e pausas em vez de pulsar numa senoide fixa.
@@ -25,7 +25,7 @@
 const ENDPOINT = '/tts-iron/tts';
 const SUAVIZACAO = 0.84;   // mesmo valor do analisador de microfone do app.js
 // Margem após o fim: o reconhecimento de voz ainda entrega o final da
-// própria fala da Friday um instante depois de o áudio parar.
+// própria fala da Sexta-Feira um instante depois de o áudio parar.
 const MARGEM_ECO_MS = 1200;
 
 let ctx = null;

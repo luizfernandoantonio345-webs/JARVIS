@@ -11,6 +11,9 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+from core.identidade import chamado
+from utils.texto import plano
+
 MAX_PEDIDOS = 8
 MAX_FRASE = 500
 
@@ -29,11 +32,6 @@ class HoraInvalida(ValueError):
     pass
 
 
-def plano(o: str) -> str:
-    """Minusculo e sem acento, com as MESMAS posicoes do original."""
-    return "".join((unicodedata.normalize("NFKD", c)[:1] or c).lower()[:1] or c for c in o)
-
-
 _CHAMADO = re.compile(r"^(?:(?:ei|ok|oi|hey|entao)\s+)?(?:friday|jarvis)\b[\s,.:!-]*")
 _EDUCADO = re.compile(r"^(?:por favor[\s,]*)?(?:(?:(?:voce|vc)\s+)?(?:pode|poderia|consegue|conseguiria)|"
                       r"(?:eu\s+)?(?:quero|queria|preciso|gostaria)(?:\s+de)?\s+que(?:\s+(?:voce|vc))?)[\s,]+")
@@ -42,7 +40,7 @@ _FIM = re.compile(r"(?:[\s,.!;]+(?:por favor|pfv|friday|jarvis|senhora|(?:pra|pa
 
 def limpar(texto: str) -> tuple[str, str, bool]:
     """(original, plano, pedido educado?) sem o nome dela, o "por favor" e o ponto final."""
-    o = re.sub(r"\s+", " ", unicodedata.normalize("NFC", texto or "")).strip()
+    o = re.sub(r"\s+", " ", unicodedata.normalize("NFC", chamado(texto or ""))).strip()
     pergunta = o.endswith("?")
     o = o.rstrip("?")
     educado = False

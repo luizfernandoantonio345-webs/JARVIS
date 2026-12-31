@@ -20,7 +20,7 @@ _SEM_SIM = {"lembrete_cancelar", "pentest_voz", "construir", "construtor_editar"
 _VERBO_DE_FORA = re.compile(r"^(?:me )?(?:manda(?! (?:o|as?|os) (?:clima|previsao|noticias?|agenda|resumo))|envia|apaga|cancela|compra|paga|publica|posta|"
                             r"responde|desliga o (?:pc|computador)|reinicia|limpa|liga (?:pro|pra|para))\b")
 _NAO_DEU = re.compile(r"^(?:n[aã]o (?:consegui|consigo|achei|encontrei|entendi|est[aá] dispon|sei|tenho a ferramenta|h[aá] nenhum player)|ainda n[aã]o sei|"
-                      r"o spotify recusou|isso n[aã]o est[aá]|tentei, mas|friday offline|erro no sistema|uma rotina n[aã]o)|n[aã]o executei nada", re.I)
+                      r"o spotify recusou|isso n[aã]o est[aá]|tentei, mas|sexta-feira offline|erro no sistema|uma rotina n[aã]o)|n[aã]o executei nada", re.I)
 _AGENDA = re.compile(r"(?:me )?(?:diz|fala|mostra|le|conta|da|passa|informa|resume) (?:a |minha |a minha |os |meus |os meus )?"
                      r"(agenda|compromissos|programacao|lembretes|tarefas|afazeres)(?: (?:de hoje|do dia|para hoje|pra hoje))?$")
 

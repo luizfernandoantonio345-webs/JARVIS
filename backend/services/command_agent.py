@@ -6,11 +6,11 @@ Duas etapas separadas (a primeira e testavel sem mexer no desktop):
   executar(intencao)    -> str           abre app, toca musica, muda volume...
 
 A voz chega pelo Whisper com erros tipicos ("Ja soltamos o Spotify" para
-"Friday, solta musica no Spotify"; "Espreite-se" para o nome de uma musica).
+"Sexta-Feira, solta musica no Spotify"; "Espreite-se" para o nome de uma musica).
 Por isso:
   - as regras aceitam as variantes faladas (solta, bota, manda, poe, quero ouvir...)
-    e ignoram "Friday"/"Ja" no comeco;
-  - quando falta um dado ("toca uma musica no Spotify"), a Friday PERGUNTA
+    e ignoram "Sexta-Feira"/"Ja" no comeco;
+  - quando falta um dado ("toca uma musica no Spotify"), a Sexta-Feira PERGUNTA
     ("Qual musica, senhor?") e a proxima fala da mesma sessao e a resposta;
   - se as regras nao entenderem mas a frase tiver cara de comando, o modelo
     local extrai a intencao em JSON (tolerante a erro de transcricao);
@@ -32,13 +32,13 @@ import subprocess
 import sys
 import time
 import types
-import unicodedata
 import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from core.identidade import FRIDAY, JARVIS
+from core.identidade import FRIDAY, JARVIS, chamado
 from services import pilha_desfazer as pilha
+from utils.texto import plano
 
 log = logging.getLogger("jarvis.commands")
 
@@ -50,22 +50,18 @@ _MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
 
 # ── Texto ─────────────────────────────────────────────────────────────────────
 
-def _sem_acento(c: str) -> str:
-    return unicodedata.normalize("NFKD", c)[0]
-
-
 class Frase:
     """Frase em duas formas do MESMO tamanho: `a` (minuscula, sem acento, para
     as regras casarem) e `o` (minuscula com acento, para extrair o nome da
     musica sem estragar "Leão")."""
 
     def __init__(self, texto: str):
-        o = texto.lower()
+        o = chamado(texto).lower()
         o = re.sub(r"[!?.,;:\"“”]", " ", o)
         o = re.sub(r"\b(por favor|pfv|pf)\b", lambda m: " " * len(m.group()), o)
         self.o = o
-        self.a = "".join(_sem_acento(c) for c in o)
-        # "Friday," / "Ja" / "Jair" no comeco: o Whisper troca o chamado.
+        self.a = plano(o)
+        # "Sexta-Feira," / "Ja" / "Jair" no comeco: o Whisper troca o chamado.
         m = re.match(r"^\s*(?:(?:ei|hey|ok|oi)\s+)?(?:" + FRIDAY + "|" + JARVIS + r"|jarbas|jair|ja|charles|alexa)\b\s*", self.a)
         if m and len(self.a) > m.end():
             self.o = " " * m.end() + self.o[m.end():]
@@ -503,11 +499,11 @@ Intenções possíveis:
 - {"intent":"volume","nivel":0-100} ou {"intent":"volume","delta":10|-10}
 - {"intent":"abrir","alvo":"<app ou site>"}
 - {"intent":"conversa"}  (pergunta ou papo, não é ordem)
-Regras: "Friday" costuma virar "Já", "Jair", "JavaScript" ou sumir; isso NÃO é nome de música. "solta/bota/manda/põe uma música" = tocar.
+Regras: "Sexta-Feira" costuma virar "Já", "Jair", "JavaScript" ou sumir; isso NÃO é nome de música. "solta/bota/manda/põe uma música" = tocar.
 Não invente nome de música: se a pessoa não disse qual, busca = "".
 Exemplos:
 "Já soltamos o Spotify" -> {"intent":"tocar","busca":"","plataforma":"spotify"}
-"Friday solta mostro de Spotify" -> {"intent":"tocar","busca":"","plataforma":"spotify"}
+"Sexta-Feira solta mostro de Spotify" -> {"intent":"tocar","busca":"","plataforma":"spotify"}
 "música no Spotify Sprinted" -> {"intent":"tocar","busca":"Sprinted","plataforma":"spotify"}
 "coloca aí Ruja o Leão" -> {"intent":"tocar","busca":"Ruja o Leão","plataforma":null}
 "dá uma pausa aí" -> {"intent":"midia","acao":"pausar"}
@@ -572,7 +568,7 @@ def entender(message: str, sessao: str = "default", usar_llm: bool = True) -> di
     if len(message) > 200:
         return None
 
-    # Resposta a uma pergunta da Friday ("Qual musica, senhor?" -> "Sprinter")
+    # Resposta a uma pergunta da Sexta-Feira ("Qual musica, senhor?" -> "Sprinter")
     p = _pendente(sessao)
     if p and re.fullmatch(r"(nada|esquece|deixa|deixa pra la|cancela|cancelar|nenhuma|nao|nao obrigado|agora nao)", t):
         _PENDENTE.pop(sessao, None)
@@ -580,13 +576,13 @@ def entender(message: str, sessao: str = "default", usar_llm: bool = True) -> di
     if p and p["intent"]["intent"] == "lembrete_criar":
         # "Quando devo lembrar?" -> "daqui a 2 horas" / "as 18h"
         from services import lembretes
-        quando = lembretes.quando_de(t)
+        quando = lembretes.quando_de(t, data=p["intent"].get("data", ""))
         if p["intent"].get("amanha") and not re.search(r"\b(amanha|hoje|daqui|em \d)", t):
             # "lembrete para amanha" -> "as 9": amanha as 9, nao hoje
             quando = lembretes.quando_de("amanha " + (t if re.match(r"(as|a)\b", t) else "as " + t)) or quando
         _PENDENTE.pop(sessao, None)  # sem horario na resposta: segue como pedido normal
         if quando:
-            return {k: v for k, v in {**p["intent"], "quando": quando}.items() if k != "amanha"}
+            return {k: v for k, v in {**p["intent"], "quando": quando}.items() if k not in ("amanha", "data")}
     if p and p["intent"]["intent"] == "confirmar_musica":
         _PENDENTE.pop(sessao, None)
         if re.match(r"^(sim|pode|claro|quero|bora|manda|toca|solta|coloca|isso|por favor|ok)\b", t):
@@ -623,10 +619,14 @@ def entender(message: str, sessao: str = "default", usar_llm: bool = True) -> di
                              "ate": time.time() + _PENDENTE_TTL}
     if intent and intent["intent"] == "perguntar_quando":
         dia = " amanhã" if intent.get("amanha") else ""
+        if intent.get("data"):
+            d = datetime.fromisoformat(intent["data"])
+            dia = f" de {_DIAS[d.weekday()]}, dia {d.day},"
         pergunta = (f"A que horas{dia} devo lembrar o senhor?" if intent.get("sem_texto")
                     else f"Quando{dia} devo lembrar o senhor de {intent['texto']}?")
         return _perguntar(sessao, {"intent": "lembrete_criar", "texto": intent["texto"], "timer": False,
-                                   "amanha": intent.get("amanha", False), "dias": intent.get("dias", "")}, pergunta)
+                                   "amanha": intent.get("amanha", False), "dias": intent.get("dias", ""),
+                                   **({"data": intent["data"]} if intent.get("data") else {})}, pergunta)
     if not intent and usar_llm and _CARA_DE_COMANDO.search(t) and not _PERGUNTA.match(t):
         intent = _nlu_llm(message)
         if intent:
@@ -781,7 +781,7 @@ def _x_tocar(i: dict) -> str:
                 return f"Tocando {achado['nome']}{de}, no Spotify."
             if sp.bloqueado_pelo_apparmor() and sp.abrir_uri_no_app(achado["uri"]):
                 return (f"Abri {achado['nome']}{de} no Spotify; aperte o play. Para eu tocar sozinho, "
-                        f"inicie a Friday por um terminal normal, fora do VS Code.")
+                        f"inicie a Sexta-Feira por um terminal normal, fora do VS Code.")
             return "O Spotify não respondeu ao comando de tocar, senhor."
         if sp.instalado() and sp.abrir_busca(busca):
             return (f"Abri {busca} no Spotify. Para eu tocar direto, falta conectar a API do "
@@ -1213,7 +1213,7 @@ def executar(i: dict) -> str | dict | None:
             return {"pausar": "Pausado.", "continuar": "Continuando.", "proxima": "Próxima.",
                     "anterior": "Voltando uma."}[i["acao"]]
         if _mpris_bloqueado:
-            return ("O Spotify recusou o comando, senhor: a Friday foi iniciada de dentro do VS Code. "
+            return ("O Spotify recusou o comando, senhor: a Sexta-Feira foi iniciada de dentro do VS Code. "
                     "Inicie por um terminal normal.")
         return "Não há nenhum player de mídia aberto, senhor."
     if it == "volume":

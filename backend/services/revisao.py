@@ -1,7 +1,7 @@
 """
 Revisao falada com perguntas (docs/v6/ROADMAP.md, item 8).
 
-"Friday, comecar a revisao" -> tres perguntas do tema estudado hoje (lido dos
+"Sexta-Feira, comecar a revisao" -> tres perguntas do tema estudado hoje (lido dos
 lembretes "estudar ...: tema"); as que o Senhor errou antes vem primeiro.
 Cada resposta e corrigida por palavras-chave (sem modelo: rapido e previsivel)
 e a pergunta entra na repeticao espacada (caixas de Leitner): errou -> volta
@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 from services import lembretes
+from utils.texto import normal
 
 BANCO = Path(__file__).with_name("revisao_banco.json")
 POR_RODADA = 3
@@ -58,7 +59,7 @@ def _conn():
 
 
 def tema_de(texto: str) -> str | None:
-    t = lembretes._norm_txt(texto)
+    t = normal(texto)
     for chave, info in banco()["temas"].items():
         if any(re.search(rf"\b{re.escape(p)}", t) for p in info["palavras"]):
             return chave
@@ -73,7 +74,7 @@ def tema_de_hoje(agora: datetime | None = None) -> str | None:
     except Exception:
         return None
     for _, texto in itens:
-        if "estud" in lembretes._norm_txt(texto):
+        if "estud" in normal(texto):
             tema = tema_de(texto.split(":", 1)[-1])
             if tema:
                 return tema
@@ -81,7 +82,7 @@ def tema_de_hoje(agora: datetime | None = None) -> str | None:
 
 
 def nota(pergunta: dict, resposta: str) -> float:
-    t = lembretes._norm_txt(resposta)
+    t = normal(resposta)
     chaves = pergunta["chaves"]
     return sum(1 for rx in chaves if re.search(rx, t)) / len(chaves)
 

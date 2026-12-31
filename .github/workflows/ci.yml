@@ -1,4 +1,4 @@
-name: Friday CI
+name: Sexta-Feira CI
 
 on:
   push:

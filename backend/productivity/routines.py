@@ -7,7 +7,7 @@ Passos aceitos (campo "type"):
     open_app  {app}            reaproveita actions/open_app.py da v5
     timer     {minutes, label} inicia um timer
     notify    {text}           notificacao do SO + interface
-    say       {text}           a Friday fala o texto
+    say       {text}           a Sexta-Feira fala o texto
     wait      {seconds}        pausa (ate 300 s)
     command   {text}           roda um comando de voz da v6 ("iniciar pomodoro")
     routine   {name}           roda outra rotina (profundidade maxima 3)

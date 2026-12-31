@@ -25,6 +25,8 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from utils.texto import normal
+
 log = logging.getLogger("jarvis.lembretes")
 
 DB = Path(os.getenv("JARVIS_LEMBRETES_DB") or Path(__file__).resolve().parents[1] / "data" / "lembretes.db")
@@ -127,6 +129,44 @@ _D = r"(segunda|terca|quarta|quinta|sexta|sabado|domingo)s?(?:[- ]feiras?)?"
 _NOMES = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 
 
+_MESES = ("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
+# "segunda parcela", "quarta dose": sem "-feira", so e dia antes do horario, de "que vem", de uma ligacao ou no fim.
+_ANTES_DO_DIA = r"(?:(?:n[ao]|n?est[ae]|para|pra|pro|a|o|proxim[ao]) )*"
+_DIA_SO = (r"(?:(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)[- ]feira|(?:sabado|domingo)|"
+           r"(?:segunda|terca|quarta|quinta|sexta)(?=\s*(?:$|[,;]|(?:as?|ao|de|do|pra|para|que|eu|no|na|proxim[ao]|ate)\b|da (?:manha|tarde|noite))))")
+_DATA = re.compile(rf"\b{_ANTES_DO_DIA}(?:(?P<sem>{_DIA_SO})(?: que vem| proxim[ao])?|"
+                   rf"dia (?P<d>\d{{1,2}})(?:/(?P<m>\d{{1,2}})(?:/\d{{2,4}})?| de (?P<mes>{'|'.join(_MESES)}))?|"
+                   rf"(?P<dd>\d{{1,2}})/(?P<mm>\d{{1,2}})(?:/\d{{2,4}})?|(?P<depois>depois de amanha))(?![\w/])")
+
+
+def _data(t: str, agora: datetime) -> tuple[datetime, bool, int, int] | None:
+    """O dia dito sozinho: "na sexta-feira", "dia 5", "10/01", "depois de amanha" ->
+    (meia-noite desse dia, pode ser na semana que vem, ini, fim). Dois dias na frase, ou
+    "hoje"/"amanha" junto ("amanha, da prova de sexta"): o assunto e outro."""
+    achadas = [m for m in _DATA.finditer(t)]
+    if len(achadas) != 1 or re.search(r"\bhoje\b|(?<!depois de )\bamanha\b", t):
+        return None
+    m, base = achadas[0], agora.replace(hour=0, minute=0, second=0, microsecond=0)
+    if m["depois"]:
+        return base + timedelta(days=2), False, m.start(), m.end()
+    if m["sem"]:
+        dias = (_DIA[re.match(r"[a-z]+", m["sem"]).group()] - agora.weekday()) % 7
+        return base + timedelta(days=dias), True, m.start(), m.end()
+    d = int(m["d"] or m["dd"])
+    mes = int(m["m"] or m["mm"] or 0) or (_MESES.index(m["mes"]) + 1 if m["mes"] else 0)
+    for i in range(13):                          # o proximo que ainda vem
+        ano, me = divmod(agora.year * 12 + agora.month - 1 + i, 12)
+        if mes and me + 1 != mes:
+            continue
+        try:
+            dt = datetime(ano, me + 1, d)
+        except ValueError:
+            continue
+        if dt >= base:
+            return dt, False, m.start(), m.end()
+    return None
+
+
 def _repeticao(t: str) -> tuple[str, int, int] | None:
     """'todo dia', 'de segunda a sexta', 'toda terca e quinta', 'fim de semana'
     -> (dias da semana '0123456', ini, fim)."""
@@ -206,11 +246,28 @@ def _texto(t: str, ini: int, fim: int) -> str:
 
 # ── Entender ──────────────────────────────────────────────────────────────────
 
-def quando_de(t: str, agora: datetime | None = None) -> float | None:
+def _no_dia(dia: datetime, semana: bool, hora: datetime, agora: datetime) -> datetime | None:
+    """Junta o dia dito com a hora dita. None = esse horario ja passou."""
+    alvo = dia.replace(hour=hora.hour, minute=hora.minute)
+    if alvo <= agora and semana:
+        alvo += timedelta(days=7)
+    return alvo if alvo > agora else None
+
+
+def quando_de(t: str, agora: datetime | None = None, data: str = "") -> float | None:
     """So o horario/duracao de uma resposta a "quando?". Sem "em/daqui a", um
     numero de horas e horario: "18 horas" = as 18h, nao daqui a 18 horas."""
     agora = agora or datetime.now()
     t = t.strip()
+    achado = _data(t, agora)                      # "sexta as 9h", "dia 5 as 10h"
+    if not achado and data and not re.search(r"\b(?:amanha|hoje|daqui|em \d)", t):
+        achado = (datetime.fromisoformat(data), False, 0, 0)       # o dia ja tinha sido dito no pedido
+    if achado:
+        dia, semana, a, b = achado
+        resto = re.sub(r"\s+", " ", t[:a] + " " + t[b:]).strip(" ,.")
+        h = _horario(" " + resto if re.match(r"(as|a|ao)\b", resto) else " as " + resto, agora, literal=True)
+        alvo = _no_dia(dia, semana, h[0], agora) if h else None
+        return alvo.timestamp() if alvo else None
     so_minutos = re.search(r"\b(minutos?|min|segundos?|seg)\b", t) and not re.search(r"\b(horas?|h)\b", t)
     if re.match(r"(em|daqui|dentro|por)\b", t) or re.match(r"(meia hora|uma hora e meia)$", t) or so_minutos:
         d = _duracao(" " + t if t.startswith(("em", "daqui", "dentro", "por")) else " em " + t)
@@ -260,17 +317,27 @@ def entender(t: str, agora: datetime | None = None, original: str | None = None)
         dias, r0, r1 = rep
         t = t[:r0] + " " * (r1 - r0) + t[r1:]
     d = None if dias else _duracao(t)
+    data = None if dias or d else _data(t, agora)
+    if data:
+        dia, semana, d0, d1 = data
+        if not re.search(r"\b(?:de|da|do) $", t[:d0]):   # "da prova de sexta": o dia tambem e assunto
+            t = t[:d0] + " " * (d1 - d0) + t[d1:]
     if d:
         seg, ini, fim = d
         quando = agora + timedelta(seconds=seg)
     else:
-        h = _horario(t, agora, literal=bool(dias))
+        h = _horario(t, agora, literal=bool(dias or data))
         if not h:
             # "me lembra de comprar pao": falta QUANDO -> pergunta e guarda o texto
             texto = _com_acento(_texto(t, 0, 0), t, original)
             return {"intent": "perguntar_quando", "texto": texto or "o lembrete que o senhor pediu",
-                    "sem_texto": not texto, "amanha": bool(re.search(r"\bamanha\b", t)), "dias": dias}
+                    "sem_texto": not texto, "amanha": bool(re.search(r"\bamanha\b", t)), "dias": dias,
+                    **({"data": dia.strftime("%Y-%m-%d")} if data else {})}
         quando, ini, fim = h
+        if data and not (quando := _no_dia(dia, semana, quando, agora)):      # "hoje, dia 31, as 9h" as 14h
+            texto = _com_acento(_texto(t, ini, fim), t, original)
+            return {"intent": "perguntar_quando", "texto": texto or "o lembrete que o senhor pediu",
+                    "sem_texto": not texto, "amanha": False, "dias": ""}
     texto = _com_acento(_texto(t, ini, fim), t, original)
     eh_timer = bool(re.search(r"\b(timer|cronometro|temporizador)\b", t)) and not texto
     return {"intent": "lembrete_criar", "quando": quando.timestamp(),
@@ -303,7 +370,9 @@ def _falar_quando(ts: float, agora: float | None = None, dias: str = "") -> str:
         return f"hoje às {hora}"
     if dt.date() == (hoje + timedelta(days=1)).date():
         return f"amanhã às {hora}"
-    return f"dia {dt.day} às {hora}"
+    if dt - hoje < timedelta(days=7):
+        return f"{_NOMES[dt.weekday()]}, dia {dt.day}, às {hora}"
+    return f"dia {dt.day} às {hora}" if dt.month == hoje.month and dt.year == hoje.year else f"dia {dt:%d/%m} às {hora}"
 
 
 ultimo_id: int | None = None  # para o "desfazer"
@@ -351,25 +420,20 @@ def listar() -> str:
     return f"O senhor tem {len(rows)} lembrete{'s' if len(rows) > 1 else ''}: " + "; ".join(partes) + "." + mais
 
 
-def _sem_acento(x: str) -> str:
-    import unicodedata
-    return "".join(c for c in unicodedata.normalize("NFKD", x.lower()) if not unicodedata.combining(c))
-
-
 def cancelar(sobre: str | None, todos: bool = False) -> str:
     with _conn() as c:
         rows = c.execute("SELECT id, texto, quando FROM lembretes WHERE feito=0 ORDER BY quando").fetchall()
         if not rows:
             return "Não há lembretes para cancelar, senhor."
         hoje_ = datetime.now().date()
-        dia = {"amanha": hoje_ + timedelta(days=1), "hoje": hoje_}.get(_sem_acento(sobre or "").strip())
+        dia = {"amanha": hoje_ + timedelta(days=1), "hoje": hoje_}.get(normal(sobre or "").strip())
         if todos:
             alvo = rows
         elif dia:
             # "cancela o lembrete de amanha": pela data, nao pelo texto
             alvo = [r for r in rows if datetime.fromtimestamp(r[2]).date() == dia]
         elif sobre:
-            alvo = [r for r in rows if _sem_acento(sobre) in _sem_acento(r[1])]
+            alvo = [r for r in rows if normal(sobre) in normal(r[1])]
         else:
             alvo = rows[:1] if len(rows) == 1 else []
         if not alvo:
@@ -546,7 +610,7 @@ def mensagem_de_disparo(texto: str, quando: float, agora: float | None = None) -
         return "Senhor, o tempo do timer acabou."
     if atraso > 300:
         return f"Senhor, lembrete atrasado (era {_falar_quando(quando, quando - 1).split('às ')[-1]}): {texto}."
-    if "revis" in _norm_txt(texto):
+    if "revis" in normal(texto):
         return f"Senhor, lembrete: {texto}. Quando quiser, diga: começar revisão."
     return f"Senhor, lembrete: {texto}."
 
@@ -615,7 +679,7 @@ def responder_disparo(intent: dict, agora: float | None = None) -> str:
     if intent["intent"] == "lembrete_feito":
         _registrar(texto, "feito", agora)
         _disparado.clear()
-        n = _contar_semana("feito", "estud", agora) if "estud" in _norm_txt(texto) else 0
+        n = _contar_semana("feito", "estud", agora) if "estud" in normal(texto) else 0
         extra = f" É o {n}º estudo da semana." if n else ""
         return f"Registrado, senhor: {texto}, feito.{extra}"
     if intent["intent"] == "lembrete_pulado":
@@ -630,16 +694,10 @@ def responder_disparo(intent: dict, agora: float | None = None) -> str:
     return f"Adiado, senhor. Lembro de novo em {minutos} minuto{'s' if minutos != 1 else ''}: {texto}."
 
 
-def _norm_txt(t: str) -> str:
-    import unicodedata
-    t = unicodedata.normalize("NFKD", (t or "").lower())
-    return "".join(ch for ch in t if not unicodedata.combining(ch))
-
-
 def _contar_semana(estado: str, contem: str, agora: float) -> int:
     with _conn() as c:
         rows = c.execute("SELECT texto FROM historico WHERE estado = ? AND ts >= ?", (estado, agora - 7 * 86400)).fetchall()
-    return sum(1 for (t,) in rows if contem in _norm_txt(t))
+    return sum(1 for (t,) in rows if contem in normal(t))
 
 
 _HISTORICO = re.compile(r"\b(?:o que (?:eu )?(?:estudei|fiz|cumpri)|quanto (?:eu )?estudei|quantas vezes (?:eu )?"
@@ -664,14 +722,14 @@ def historico_da_semana(agora: float | None = None) -> str:
     for texto, estado in rows:
         if estado == "feito":
             feitos[texto] = feitos.get(texto, 0) + 1
-            if "estud" in _norm_txt(texto) and ":" in texto:
+            if "estud" in normal(texto) and ":" in texto:
                 estudos.append(texto.split(":", 1)[1].strip())
         elif estado == "pulado":
             pulados.append(texto)
     partes = []
     if estudos:
         partes.append(f"Estudou {len(estudos)} vez{'es' if len(estudos) != 1 else ''}: " + "; ".join(estudos) + ".")
-    outros = [f"{t} {n} vez{'es' if n != 1 else ''}" for t, n in feitos.items() if "estud" not in _norm_txt(t)]
+    outros = [f"{t} {n} vez{'es' if n != 1 else ''}" for t, n in feitos.items() if "estud" not in normal(t)]
     if outros:
         partes.append("Cumpriu: " + "; ".join(outros) + ".")
     if pulados:
@@ -687,7 +745,7 @@ async def laco(falar) -> None:
                 marcar_disparo(texto)
                 msg = mensagem_de_disparo(texto, quando)
                 log.info("[LEMBRETE] %s", msg)
-                _notificar("Friday — lembrete", msg)
+                _notificar("Sexta-Feira — lembrete", msg)
                 await falar(msg)
         except Exception as e:
             log.warning("[LEMBRETE] falha no disparo: %s", e)

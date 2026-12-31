@@ -1,5 +1,5 @@
 """
-FSController — safe filesystem operations for Friday.
+FSController — safe filesystem operations for Sexta-Feira.
 
 Security model:
   - All operations restricted to WORKSPACE_DIR
@@ -235,19 +235,6 @@ class FSController:
             return FSResult(success=False, error=str(exc))
 
     # ── Make dir ───────────────────────────────────────────────────────────────
-
-    def make_dir(self, path: str) -> FSResult:
-        """Create a directory (and parents) inside workspace."""
-        resolved = _safe_path(path)
-        if isinstance(resolved, FSResult):
-            return resolved
-
-        try:
-            resolved.mkdir(parents=True, exist_ok=True)
-            return FSResult(success=True, data=f"Created dir: {resolved}")
-        except OSError as exc:
-            return FSResult(success=False, error=str(exc))
-
 
 # ── Singleton ──────────────────────────────────────────────────────────────────
 

@@ -2,13 +2,13 @@
 
 **Status**: Accepted  
 **Date**: May 25, 2026  
-**Participants**: Friday Team  
+**Participants**: Sexta-Feira Team  
 
 ---
 
 ## Context
 
-Friday v6.0 is designed to run with **local Ollama models** as primary LLM, but requires handling scenarios where:
+Sexta-Feira v6.0 is designed to run with **local Ollama models** as primary LLM, but requires handling scenarios where:
 - Ollama service is not available / not running
 - Model is not downloaded locally
 - Ollama connection times out
@@ -362,5 +362,5 @@ async def test_claude_fallback_to_openai():
 
 ---
 
-**Approved by**: Friday Development Team  
+**Approved by**: Sexta-Feira Development Team  
 **Last Updated**: May 25, 2026

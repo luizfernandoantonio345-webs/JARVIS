@@ -440,8 +440,9 @@ def _calar_acoes(ini: float, fim: float) -> None:
 
 def apagar_pergunta(sessao: str, pergunta: str) -> None:
     """O proprio "esquece que ..." cita o que foi apagado e nao pode ficar no caderno."""
-    t = TABELAS["experiencias"]
-    rs = [r for r in b.linhas(t, "sessao=?", (sessao,), 5) if r["pergunta"].endswith(pergunta.strip())]
+    from core.identidade import mostrar
+    t, fim = TABELAS["experiencias"], mostrar(pergunta.strip())
+    rs = [r for r in b.linhas(t, "sessao=?", (sessao,), 5) if mostrar(r["pergunta"]).endswith(fim)]
     if rs:
         b.apagar(t, rs)
         b.compactar(t.banco(), False)

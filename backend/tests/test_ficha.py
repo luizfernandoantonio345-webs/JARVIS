@@ -1,4 +1,4 @@
-"""Ficha real da Friday e perguntas sobre a vida do usuario."""
+"""Ficha real da Sexta-Feira e perguntas sobre a vida do usuario."""
 from __future__ import annotations
 
 import pytest

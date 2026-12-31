@@ -1,7 +1,7 @@
 """
 Ferramentas de web e de consulta a outros modelos.
 
-Motivação: quando a Friday não sabe algo, ela deve ir buscar em vez de
+Motivação: quando a Sexta-Feira não sabe algo, ela deve ir buscar em vez de
 inventar. Dois caminhos:
 
     web_search / fetch_url  →  informação pública atual
@@ -48,7 +48,7 @@ HTTP_TIMEOUT = 20
     read_only=True,
 )
 def web_search(query: str, max_results: int = 5) -> str:
-    # Busca unica da Friday (services/internet): ddgs (Bing/Yahoo) com reserva
+    # Busca unica da Sexta-Feira (services/internet): ddgs (Bing/Yahoo) com reserva
     # no HTML do DuckDuckGo; devolve titulo, link e trecho de cada resultado.
     from services.internet import buscar
     res = buscar(query, n=max(1, min(10, int(max_results or 5))))

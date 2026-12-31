@@ -254,7 +254,7 @@ def test_api(client):
 # ── voz e ferramentas ────────────────────────────────────────────────────────
 
 def test_voz_terremotos(globe):
-    r = commands.interceptar("Friday, mostra terremotos acima de 5")
+    r = commands.interceptar("Sexta-Feira, mostra terremotos acima de 5")
     assert r.comando == "globo_terremotos"
     assert r.texto.startswith("1 terremoto de magnitude 5 ou mais nas últimas 24 horas. O maior foi de 6,1")
     assert r.ui["page"] == "globe" and r.ui["layers"] == {"earthquakes": {"min_mag": "5.0", "period": "day"}}

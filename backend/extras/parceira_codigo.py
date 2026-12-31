@@ -8,7 +8,7 @@
 
 Só lê o git: nada aqui faz commit, push, reset ou checkout. Os projetos são os de
 services/base_pessoal.projetos(): o nome dito escolhe um da lista, nunca vira caminho.
-Os projetos que a própria Friday criou (services/programador.py) têm os testes rodados e corrigidos por lá.
+Os projetos que a própria Sexta-Feira criou (services/programador.py) têm os testes rodados e corrigidos por lá.
 """
 from __future__ import annotations
 

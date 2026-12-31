@@ -1,4 +1,4 @@
-# Friday v6 — CHANGELOG
+# Sexta-Feira v6 — CHANGELOG
 
 Branch `features-v6`, a partir da tag `v5-estavel`. Tudo da v6 fica atrás de uma feature flag **desligada por padrão**: com todas desligadas o app é a v5 (conferido no navegador: sem menu novo, sem CSS novo, `Ctrl+K` continua no campo da v5).
 
@@ -44,7 +44,7 @@ Análise inicial: [ANALISE.md](ANALISE.md) · Checklist de regressão: [REGRESSA
 
 - **Ações no sistema** (apagar temporários, encerrar processo, desativar inicialização): sempre simulação primeiro mostrando exatamente o que será feito; o botão só libera com a caixa "entendi" marcada; token de uso único com validade; cabeçalho `X-Jarvis-Confirm` (força preflight de CORS, então outro site aberto no navegador não dispara nada); sem autenticação configurada, só a partir deste PC; tudo registrado no log.
   - Limpeza: só arquivos comuns, do seu usuário, sem uso há 24 h, dentro de pastas temporárias conhecidas; revalida tudo na hora de apagar; protege as pastas do banco e das gravações.
-  - Processos essenciais do sistema e a própria Friday aparecem como "protegido" e não podem ser encerrados.
+  - Processos essenciais do sistema e a própria Sexta-Feira aparecem como "protegido" e não podem ser encerrados.
   - Inicialização: HKLM (todos os usuários) é só leitura; no Linux, desativar = `Hidden=true` no autostart do usuário.
   - Por voz, "limpar o PC" só simula.
 - **Conexões:** segredos cifrados com o Fernet de `core/encryption.py`; a chave vem de `JARVIS_ENCRYPTION_KEY` ou de `data/v6-secret.key` (modo 600, fora do git). Segredo nunca volta pela API, log ou ferramenta; mensagens de erro passam por limpeza. **Enviar** (WhatsApp, e-mail, ferramenta MCP) só depois de preview + confirmação; o agente só cria **rascunho**. A pasta conectada é só leitura e presa à raiz (sem `../` nem link para fora). Ler e-mail/arquivos sem autenticação configurada: só deste PC.
@@ -140,9 +140,9 @@ Nada de 3D no carregamento inicial. Com **todas as flags desligadas**, o navegad
 | Commit | O quê |
 |---|---|
 | `3736632` | **Segurança:** nas rotas de conversa (`/chat`, `/chat/stream`, `/chat/process`), com token válido, o corpo não passa pela busca de padrões de ataque. Antes, qualquer trecho de código (crase, `SELECT ... FROM`, `rm -rf`, `../`, `<script>`) virava injeção CRITICAL e banía o aparelho do próprio dono. Sem token continua 401; limite, armadilhas, scanner e path traversal na URL valem igual; as demais rotas seguem com a busca. |
-| `9b4c739` | **Extensão do VSCode** (`vscode-extension/`): chat na barra lateral pelo `/chat/stream`, `Ctrl+Alt+J` pergunta sobre a seleção, barra de status com o estado e o modelo. `empacotar.py` gera o `.vsix` sem npm; teste de integração roda dentro de um VSCode real contra a Friday. |
+| `9b4c739` | **Extensão do VSCode** (`vscode-extension/`): chat na barra lateral pelo `/chat/stream`, `Ctrl+Alt+J` pergunta sobre a seleção, barra de status com o estado e o modelo. `empacotar.py` gera o `.vsix` sem npm; teste de integração roda dentro de um VSCode real contra a Sexta-Feira. |
 | `612040b` | **Privacidade:** texto com bloco de código nunca vai para o buscador (travado em `precisa_internet`, `pesquisar`, `buscar` e no passo da tela). `seguranca.py --help` mostra a ajuda em vez de criar um token chamado `--help`. |
-| `8097726` | Extensão 0.3.0: **Friday: Conectar com o link de acesso** aceita o link do `seguranca.py`; endereço nas configurações, token no cofre de senhas do sistema (Keychain no Mac). |
+| `8097726` | Extensão 0.3.0: **Sexta-Feira: Conectar com o link de acesso** aceita o link do `seguranca.py`; endereço nas configurações, token no cofre de senhas do sistema (Keychain no Mac). |
 
 Testes: `backend/tests` inteiro passando (~1800), 302 de segurança (5 novos), 36 de internet (2 novos), 6 da extensão em Node e o teste de integração no VSCode (local e pelo Tailscale com token).
 

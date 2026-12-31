@@ -1,6 +1,6 @@
 # Guia de instalação e operação
 
-A Friday é para uma pessoa e roda no computador dela. Este guia cobre o Linux (Ubuntu e Debian), que é a plataforma mantida.
+A Sexta-Feira é para uma pessoa e roda no computador dela. Este guia cobre o Linux (Ubuntu e Debian), que é a plataforma mantida.
 
 ## O que é preciso
 
@@ -101,13 +101,13 @@ Para os programas que ela escreve rodarem sem internet no Ubuntu 24.04 ou mais n
 JARVIS_MODEL=qwen2.5:3b docker compose --profile setup up -d
 ```
 
-Sobe o Ollama, baixa o modelo e inicia a Friday em `http://localhost:8000`. O contêiner não vê a sua área de trabalho: conversa, memória e
+Sobe o Ollama, baixa o modelo e inicia a Sexta-Feira em `http://localhost:8000`. O contêiner não vê a sua área de trabalho: conversa, memória e
 pesquisa funcionam; abrir programas, volume, escuta no PC e leitura da tela não. O arquivo não passa a GPU ao Ollama e publica as portas
 8000 e 11434 na rede: use só em rede de confiança e defina `JARVIS_SECRET_KEY`.
 
 ## Windows
 
-`start.bat` inicia a Friday se houver um ambiente em `venv311`:
+`start.bat` inicia a Sexta-Feira se houver um ambiente em `venv311`:
 
 ```powershell
 python -m venv venv311

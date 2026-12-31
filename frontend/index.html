@@ -6,10 +6,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="FRIDAY">
+<meta name="apple-mobile-web-app-title" content="SEXTA-FEIRA">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="F.R.I.D.A.Y. — Personal AI Assistant">
-<title>F.R.I.D.A.Y.</title>
+<meta name="description" content="SEXTA-FEIRA — Personal AI Assistant">
+<title>SEXTA-FEIRA</title>
 <link rel="manifest" href="/static/manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' fill='%23000'/%3E%3Ccircle cx='96' cy='96' r='70' fill='none' stroke='%2300e5ff' stroke-width='3'/%3E%3Ccircle cx='96' cy='96' r='18' fill='%2300e5ff'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' fill='%23000'/%3E%3Ccircle cx='96' cy='96' r='70' fill='none' stroke='%2300e5ff' stroke-width='3'/%3E%3Ccircle cx='96' cy='96' r='18' fill='%2300e5ff'/%3E%3C/svg%3E">
@@ -38,7 +38,7 @@
 <div class="dstream" id="ds-r"></div>
 <div id="lring"></div>
 <div id="lbl">
-  <div id="jt">FRIDAY</div>
+  <div id="jt">SEXTA-FEIRA</div>
   <div id="sbar">
     <div class="sb"></div><div class="sb"></div><div class="sb"></div>
     <div class="sb"></div><div class="sb"></div><div class="sb"></div>
@@ -98,7 +98,7 @@
 <!-- RESPONSE PANEL -->
 <div id="respanel">
   <div id="resheader">
-    <div id="reswho">FRIDAY ›</div>
+    <div id="reswho">SEXTA-FEIRA ›</div>
     <div class="res-actions">
       <span id="elapsed" class="res-meta"></span>
       <span id="latencyBadge" style="display:none"></span>
@@ -117,7 +117,7 @@
 </div>
 <canvas id="waveCanvas"></canvas>
 <div id="cmdinput" style="position:relative">
-  <span id="cmdprompt">FRIDAY ›</span>
+  <span id="cmdprompt">SEXTA-FEIRA ›</span>
   <input id="cmdtext" type="text" autocomplete="off" spellcheck="false" placeholder="Fale ou digite um comando…  (↑↓ histórico)">
   <span id="charCounter">0</span>
   <button id="inputHistBtn" title="Histórico de comandos">⟳</button>
@@ -196,38 +196,14 @@
     <button class="sbtn" onclick="exportConversation()">EXPORTAR CHAT</button>
     <button class="sbtn" onclick="toggleSettings()">FECHAR</button>
     <button class="sbtn" onclick="openKbModal()">ATALHOS (F9)</button>
-    <button class="sbtn" onclick="openMemModal()">VER MEMÓRIAS</button>
     <button class="sbtn" onclick="mostrarHardware()">HARDWARE</button>
     <button class="sbtn" onclick="escanearRede()">ESCANEAR REDE</button>
-    <button class="sbtn" onclick="indexCurrentProject()">INDEXAR PROJETO (RAG)</button>
+    <button class="sbtn" onclick="atualizarBase()">RELER MEUS ARQUIVOS</button>
     <button class="sbtn danger" onclick="clearConversation()">LIMPAR CHAT</button>
   </div>
 </div>
 
-<!-- MEMORY MANAGEMENT MODAL -->
-<div id="memModal" onclick="if(event.target===this)closeMemModal()">
-  <div id="memBox">
-    <div class="mem-title">
-      <span>MEMÓRIAS DA FRIDAY</span>
-      <button class="sbtn" onclick="closeMemModal()">✕ FECHAR</button>
-    </div>
-    <div style="display:flex;gap:5px;flex-wrap:wrap">
-      <button class="sbtn" onclick="loadMemories()">↻ ATUALIZAR</button>
-      <button class="sbtn danger" onclick="clearAllMemories()">⚠ LIMPAR TODAS</button>
-      <button class="sbtn mem" onclick="openRagStats()" style="color:rgba(255,209,102,0.6);border-color:rgba(255,209,102,0.12)">BASE RAG</button>
-    </div>
-    <div id="memList" class="mem-list">
-      <div class="mem-empty">Carregando memórias...</div>
-    </div>
-    <div id="memStats" class="mem-stats">
-      <span id="memTotalCount">— entradas</span>
-      <span id="ragCount">RAG: — docs</span>
-    </div>
-  </div>
-</div>
 <div id="hint">[ ESPAÇO: VOZ &nbsp;|&nbsp; ENTER: TEXTO &nbsp;|&nbsp; ↑↓: HISTÓRICO &nbsp;|&nbsp; SHIFT+ENTER: NOVA LINHA &nbsp;|&nbsp; F1: STATUS &nbsp;|&nbsp; F2: OSINT &nbsp;|&nbsp; F3: ANALISAR &nbsp;|&nbsp; F4: ARQUITETAR &nbsp;|&nbsp; F5: GERAR CÓDIGO &nbsp;|&nbsp; F6: RESUMIR &nbsp;|&nbsp; F9: ATALHOS ]</div>
-<!-- TASK PROGRESS BAR -->
-<div id="taskProgress"><div id="taskProgressBar"></div></div>
 
 <!-- QUICK ACTIONS BAR -->
 <div id="quickBar">
@@ -290,7 +266,7 @@
 <!-- SCROLL TO TOP -->
 <button id="scrollTopBtn" onclick="document.getElementById('w0')?.scrollTo({top:0,behavior:'smooth'})" title="Topo">▲</button>
 
-<!-- RICH PANEL — FRIDAY v7.0 -->
+<!-- RICH PANEL — SEXTA-FEIRA v7.0 -->
 <div id="richPanelBackdrop" onclick="closeRichPanel()"></div>
 <div id="richPanel">
   <div id="rpHeader">
@@ -341,7 +317,7 @@
 
 <!-- PERSONA SELECT PANEL -->
 <div id="personaSelect">
-  <div class="pt-title" style="margin-bottom:6px;font-size:10px;color:rgba(212,168,30,0.45)">PERSONALIDADE DA FRIDAY</div>
+  <div class="pt-title" style="margin-bottom:6px;font-size:10px;color:rgba(212,168,30,0.45)">PERSONALIDADE DA SEXTA-FEIRA</div>
   <div class="persona-opt active" onclick="setPersona('tecnico')" data-persona="tecnico">
     <span class="persona-icon">🔬</span>
     <div><div class="persona-name">TÉCNICO</div><div class="persona-desc">Preciso, direto, código-focado</div></div>

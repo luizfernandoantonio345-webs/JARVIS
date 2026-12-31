@@ -1,14 +1,14 @@
 """
 Habilidades aprendidas (camada C da docs/v6/ROADMAP.md, item 10).
 
-Atalhos de fala: "Friday, quando eu disser modo estudo, toca lo-fi no YouTube"
+Atalhos de fala: "Sexta-Feira, quando eu disser modo estudo, toca lo-fi no YouTube"
 faz "modo estudo" virar "toca lo-fi no YouTube" antes de qualquer outra coisa.
 O alvo passa pelo caminho normal (comandos, confirmacoes, modelo): o atalho
 nao ganha poder nenhum que a frase original nao tinha.
 
 O caderno tambem sugere atalhos sozinho: uma frase que falhou seguida, na
 mesma sessao e em ate 2 min, por outra que deu certo num comando. Sugestao
-so vira atalho quando o Senhor aprova ("Friday, aprova o atalho").
+so vira atalho quando o Senhor aprova ("Sexta-Feira, aprova o atalho").
 
 Mesmo banco e mesma flag do conhecimento (JARVIS_CONHECIMENTO).
 """
@@ -18,6 +18,7 @@ import logging
 import re
 import time
 
+from core.identidade import chamado
 from services import caderno, conhecimento
 
 log = logging.getLogger("jarvis.habilidades")
@@ -143,8 +144,9 @@ def comando(texto: str) -> str | None:
     """Ensinar, listar, esquecer e aprovar atalhos por voz. Devolve a fala ou None."""
     if not conhecimento.ligado():
         return None
+    texto = chamado(texto or "")
     t = caderno._norm(texto)
-    m = _ENSINAR.match(texto or "")
+    m = _ENSINAR.match(texto)
     if m:
         gatilho, alvo = _limpa(m.group(1)), _limpa(m.group(2))
         if not ensinar(gatilho, alvo):

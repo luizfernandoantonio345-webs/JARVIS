@@ -1,5 +1,5 @@
 """
-OSINT Investigation Route — Friday v7.0
+OSINT Investigation Route — Sexta-Feira v7.0
 Investigação de informações públicas: telefone, IP, email, domínio
 """
 from __future__ import annotations
@@ -454,16 +454,6 @@ async def bulk_investigate(req: BulkInvestigateRequest):
 # ── /investigate/history — Histórico de investigações ────────────────────────
 _INVESTIGATION_HISTORY: list[dict] = []
 _MAX_HISTORY = 50
-
-
-def _save_to_history(target: str, inv_type: str, result: dict) -> None:
-    import time
-    _INVESTIGATION_HISTORY.insert(0, {
-        "target": target, "type": inv_type,
-        "ts": time.time(), "voice_response": result.get("voice_response", "")[:200],
-    })
-    if len(_INVESTIGATION_HISTORY) > _MAX_HISTORY:
-        _INVESTIGATION_HISTORY.pop()
 
 
 @router.get("/history")

@@ -1,5 +1,5 @@
 """
-Internet para a Friday: buscar, ler páginas e decidir quando pesquisar.
+Internet para a Sexta-Feira: buscar, ler páginas e decidir quando pesquisar.
 
 Antes, a conversa ia direto ao modelo local, que respondia "não tenho acesso
 à internet". Agora:
@@ -214,7 +214,7 @@ def _via_ddgs(consulta: str, n: int, noticias: bool) -> list[Resultado]:
 
 
 def _via_html(consulta: str, n: int) -> list[Resultado]:
-    """Reserva: HTML leve do DuckDuckGo (o mesmo que a Friday ja usava)."""
+    """Reserva: HTML leve do DuckDuckGo (o mesmo que a Sexta-Feira ja usava)."""
     with httpx.Client(timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT}, follow_redirects=True) as c:
         html = c.get("https://html.duckduckgo.com/html/", params={"q": consulta, "kl": "br-pt"}).text
     out: list[Resultado] = []
@@ -268,7 +268,7 @@ def buscar(consulta: str, n: int = 6, noticias: bool = False) -> list[Resultado]
 
 def endereco_publico(url: str) -> bool:
     """Nunca abre rede local/loopback (o modelo nao pode usar a busca para
-    sondar o roteador ou a propria Friday)."""
+    sondar o roteador ou a propria Sexta-Feira)."""
     try:
         p = urllib.parse.urlparse(url)
         if p.scheme not in ("http", "https") or not p.hostname:

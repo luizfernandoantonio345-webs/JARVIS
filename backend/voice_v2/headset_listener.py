@@ -1,5 +1,5 @@
 """
-F.R.I.D.A.Y. Headset Audio Listener
+SEXTA-FEIRA Headset Audio Listener
 Continuously listens to headset/microphone and triggers speech detection.
 """
 import asyncio
@@ -118,7 +118,7 @@ class HeadsetListener:
                 blocksize=self.CHUNK_SIZE,
                 callback=callback,
             ):
-                log.info('[HEADSET] Listening — speak to Friday')
+                log.info('[HEADSET] Listening — speak to Sexta-Feira')
                 while self._running:
                     time.sleep(0.1)
         except Exception as e:

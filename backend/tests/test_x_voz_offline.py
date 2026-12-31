@@ -202,7 +202,7 @@ def test_sem_modelo_diz_o_que_falta(piper, monkeypatch, tmp_path):
 # ── a conversa ───────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("q", [
-    "testa sua voz offline", "Friday, testa a sua voz offline.", "teste a voz de reserva", "quero ouvir sua voz offline",
+    "testa sua voz offline", "Sexta-Feira, testa a sua voz offline.", "teste a voz de reserva", "quero ouvir sua voz offline",
     "me mostra sua voz sem internet", "testa sua voz off-line por favor", "faz um teste da sua voz offline",
     "pode testar sua voz sem internet, senhora?"])
 def test_pedidos_que_casam(q):

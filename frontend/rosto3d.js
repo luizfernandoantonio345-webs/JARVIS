@@ -1,5 +1,5 @@
 /*
- * Rosto 3D holografico da Friday (visual novo, no lugar do nucleo).
+ * Rosto 3D holografico da Sexta-Feira (visual novo, no lugar do nucleo).
  *
  * Adaptado do componente JarvisFace.tsx (React) para o frontend sem build:
  *   - malha facial com 52 blendshapes ARKit (vendor/rosto/facecap.glb);
@@ -67,11 +67,12 @@ function lerAudio(a) {
     return s / ((i1 - i0 + 1) * 255);
   };
   // gate de ruido + curva de resposta: a boca nao "treme" no silencio.
-  // Calibrado na voz da Friday (com o efeito "voz de IA"): RMS ~0,03-0,12.
+  // Calibrado na voz da Sexta-Feira (com o efeito "voz de IA"): RMS ~0,03-0,12.
   const level = Math.min(1, Math.max(0, (rms - 0.015) * 9));
   return { level, low: banda(80, 500), mid: banda(500, 2000), high: banda(2000, 6000) };
 }
 
+let quedas = 0;                 // a placa de video reiniciou: o rosto volta sozinho, ate 3 vezes
 async function iniciar() {
   if (!document.documentElement.classList.contains('ui-nova')) return;
   const nucleo = window.JarvisNucleo;
@@ -222,10 +223,11 @@ async function iniciar() {
   window.addEventListener('resize', medir);
 
   /* ── olhar segue o ponteiro ── */
-  let mx = 0, my = 0;
+  let mx = 0, my = 0, mexeu = 0;
   const aoMover = (e) => {
     const b = host.getBoundingClientRect();
     mx = THREE.MathUtils.clamp((e.clientX - b.left) / b.width - 0.5, -0.6, 0.6);
+    mexeu = performance.now();
     my = THREE.MathUtils.clamp((e.clientY - b.top) / b.height - 0.5, -0.6, 0.6);
   };
   window.addEventListener('pointermove', aoMover, { passive: true });
@@ -269,11 +271,11 @@ async function iniciar() {
   function aoVisibilidade() {
     visivel = !document.hidden;
     cancelAnimationFrame(raf); // nunca dois lacos ao mesmo tempo
-    if (visivel && !desmontado) { antes = performance.now(); raf = requestAnimationFrame(quadro); }
+    if (visivel && !desmontado) { antes = ultimo = performance.now(); raf = requestAnimationFrame(quadro); }
   }
   document.addEventListener('visibilitychange', aoVisibilidade);
 
-  function aoPerderContexto(e) { e.preventDefault(); desmontar('contexto WebGL perdido'); }
+  function aoPerderContexto(e) { e.preventDefault(); desmontar('contexto WebGL perdido'); if (++quedas <= 3) setTimeout(() => iniciar().catch(() => {}), 5000); }
   renderer.domElement.addEventListener('webglcontextlost', aoPerderContexto);
 
   /* ── laco ── */
@@ -377,24 +379,56 @@ async function iniciar() {
     wireMat.opacity = st === 'thinking' ? 0.12 : 0.07;
   }
 
-  // 30 quadros por segundo: a 60 o rosto (cena + brilho) e as animacoes da
-  // tela deixavam GPU e renderizador em 100% e a janela travava.
-  // localStorage rosto_fps = 60 volta ao antigo.
-  let fpsMax = 30;
-  try { fpsMax = Math.min(60, Math.max(15, Number(localStorage.getItem('rosto_fps')) || 30)); } catch (_) { /* padrao */ }
-  const intervalo = 1000 / fpsMax;
+  // Quieto, 30 quadros por segundo; falando, ouvindo ou com o cursor andando, 60 (a
+  // boca a 30 parece engasgar). Se o PC nao acompanha os 60, volta a 30 por um minuto:
+  // 60 o tempo todo deixava a GPU em 100% e a janela travava.
+  // localStorage rosto_fps = 15 a 60 fixa um valor.
+  let fpsFixo = 0;
+  try { fpsFixo = Number(localStorage.getItem('rosto_fps')) || 0; } catch (_) { /* padrao */ }
+  if (fpsFixo) fpsFixo = Math.min(60, Math.max(15, fpsFixo));
+  let folga = 16, poupar = 0, ritmo = 30;
+  function intervalo(agora) {
+    const st = nucleo.estado();
+    ritmo = fpsFixo || (agora > poupar && (st === 'falando' || st === 'ouvindo' || agora - mexeu < 1500) ? 60 : 30);
+    return 1000 / ritmo;
+  }
+  // para o diagnostico (extras/autodiagnostico.js): quadros e a maior parada desde a ultima leitura
+  const saude = { n: 0, desde: performance.now(), pior: 0 };
+  let ultimo = performance.now(), erros = 0;
 
   function quadro(agora) {
     if (desmontado || !visivel) return;
-    if (agora - antes < intervalo - 4) { raf = requestAnimationFrame(quadro); return; }
+    raf = requestAnimationFrame(quadro);        // primeiro: um erro no desenho nao pode parar o rosto
+    if (agora - antes < intervalo(agora) - 4) return;
     // o carimbo do rAF pode ser anterior ao performance.now() lido antes dele:
     // dt negativo faria a suavizacao divergir (cabeca torta, clarao no bloom)
     const dt = Math.min(0.05, Math.max(0, (agora - antes) / 1000));
+    if (ritmo === 60 && !fpsFixo) {
+      folga += (Math.min(100, agora - antes) - folga) * 0.05;
+      if (folga > 25) { poupar = agora + 60000; folga = 16; }
+    }
     antes = agora;
-    passo(dt);
-    composer.render(dt);
-    raf = requestAnimationFrame(quadro);
+    const real = performance.now();
+    if (real - ultimo < 60000) saude.pior = Math.max(saude.pior, real - ultimo);   // mais que isso: o PC dormiu
+    ultimo = real;
+    saude.n++;
+    try {
+      passo(dt);
+      composer.render(dt);
+      erros = 0;
+    } catch (err) {
+      if (++erros === 1) console.warn('[Rosto3D] erro no desenho', err);
+      if (erros > 30) desmontar('erros seguidos: ' + (err && err.message));
+    }
   }
+
+  // o navegador as vezes nao devolve o quadro pedido (GPU reiniciada, volta da suspensao)
+  const vigia = setInterval(() => {
+    if (desmontado) { clearInterval(vigia); return; }
+    if (!face || !visivel || performance.now() - ultimo < 3000) return;
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(quadro);
+  }, 2000);
 
   new GLTFLoader().load(
     MODELO,
@@ -436,7 +470,7 @@ async function iniciar() {
       }
       nucleo.ceder(true);
       host.classList.add('nv-pronto');
-      antes = performance.now();
+      antes = ultimo = saude.desde = performance.now();
       raf = requestAnimationFrame(quadro);
     },
     undefined,
@@ -451,6 +485,12 @@ async function iniciar() {
       for (let i = 0; i < n; i++) { passo(0.016); composer.render(0.016); }
       renderer.getContext().finish();
       return (performance.now() - t0) / n;
+    },
+    /** {fps, pior} desde a ultima leitura; pior = maior parada, em ms */
+    saude() {
+      const t0 = performance.now(), r = { fps: Math.round(saude.n * 1000 / Math.max(1, t0 - saude.desde)), pior: Math.round(saude.pior) };
+      saude.n = saude.pior = 0; saude.desde = t0;
+      return visivel && face ? r : null;
     },
     desligar: () => desmontar('desligado'),
     musica(a) { musica = a || null; },

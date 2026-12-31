@@ -10,14 +10,11 @@ import unicodedata
 from dataclasses import dataclass
 
 from .correio import ENDERECO
+from utils.texto import plano
 
 
 def nfc(t: str) -> str:
     return re.sub(r"[ \t]+", " ", unicodedata.normalize("NFC", t or "")).strip()
-
-
-def plano(t: str) -> str:
-    return "".join((unicodedata.normalize("NFKD", c)[0].lower() or c)[0] for c in t)
 
 
 @dataclass

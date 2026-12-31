@@ -159,7 +159,7 @@ def _lidas() -> deque:
 
 
 def registrar(res: dict) -> None:
-    """So numeros de uma frase dita a Friday (chamado por stt_precise.registrar)."""
+    """So numeros de uma frase dita a Sexta-Feira (chamado por stt_precise.registrar)."""
     m = {"quando": int(time.time()), "conf": float(res["confidence"]), "ruido": res.get("ruido_db"),
          "fala": res.get("fala_db"), "segunda": bool(res.get("segunda"))}
     with _trava:

@@ -1,5 +1,5 @@
 """
-Encryption module for sensitive data in Friday.
+Encryption module for sensitive data in Sexta-Feira.
 Provides EncryptedString for API keys, tokens, and passwords.
 """
 import os
@@ -102,46 +102,3 @@ class EncryptedString:
             return self.decrypt() == other.decrypt()
         except EncryptionError:
             return False
-
-
-class EncryptedConfig:
-    """Helper for encrypting sensitive config values."""
-
-    def __init__(self, config_dict: dict):
-        self.config = config_dict
-        self._encrypted_fields = {}
-
-    def encrypt_field(self, field_name: str) -> None:
-        """Encrypt a specific field in config."""
-        if field_name in self.config and self.config[field_name]:
-            try:
-                self._encrypted_fields[field_name] = EncryptedString(
-                    str(self.config[field_name])
-                )
-                self.config[field_name] = f"[ENCRYPTED:{field_name}]"
-            except EncryptionError as e:
-                print(f"Failed to encrypt {field_name}: {e}")
-
-    def decrypt_field(self, field_name: str) -> Optional[str]:
-        """Decrypt a specific field."""
-        if field_name in self._encrypted_fields:
-            try:
-                return self._encrypted_fields[field_name].decrypt()
-            except EncryptionError:
-                return None
-        return self.config.get(field_name)
-
-
-# Module initialization
-def setup_encryption() -> None:
-    """Setup encryption with key from environment."""
-    key = os.environ.get("JARVIS_ENCRYPTION_KEY")
-    try:
-        EncryptedString.initialize(key)
-        if key:
-            print("[SECURITY] Encryption initialized with existing key")
-        else:
-            print("[SECURITY] WARNING: No encryption key found. Generate one with:")
-            print(f"  EncryptedString.generate_key()")
-    except EncryptionError as e:
-        print(f"[SECURITY] Encryption setup failed: {e}")

@@ -77,7 +77,7 @@ def test_entrevista_oferece_o_tema_da_nota_e_o_sim_comeca_a_revisao(m):
     m.lembrete("entrevista na Acme", 2)
     assert m.passo() is None                                            # faltam 2 h: cedo
     assert m.passo(1) == "Senhor, entrevista na Acme em 1 hora. Quer revisar JWT?"
-    r = m.diz("Friday, sim!")["response"]
+    r = m.diz("Sexta-Feira, sim!")["response"]
     assert "Revisão de APIs REST e autenticação com JWT" in r
     assert m.falas == ["Senhor, entrevista na Acme em 1 hora. Quer revisar JWT?"]
 
@@ -282,7 +282,7 @@ def test_perguntar_mostra_ate_de_noite_e_o_sim_vale(m):
     assert m.diz("tem algo que eu deveria saber?")["response"] == "Nada que precise da sua atenção agora, senhor."
     m.nota("Velho", "- [ ] publicar", dias_atras=10)
     m.lembrete("consulta no dentista", 16)
-    r = m.diz("Friday, o que você sugere?")
+    r = m.diz("Sexta-Feira, o que você sugere?")
     assert "- Consulta no dentista amanhã às 15h." in r["response"] and "- O projeto Velho está parado há 10 dias" in r["response"]
     assert r["fala"].startswith("2 coisas, senhor.") and r["fala"].endswith("?")
     assert m.diz("não")["response"] == "Tudo bem, senhor."

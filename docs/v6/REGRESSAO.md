@@ -1,4 +1,4 @@
-# Friday v6 — Checklist de regressão
+# Sexta-Feira v6 — Checklist de regressão
 
 Estado em 2026-12-10, branch `features-v6` (`40ccb9c`). Legenda da coluna **Como**:
 **auto** = teste automatizado (`pytest`) · **navegador** = Chrome headless contra o backend real · **você** = depende de microfone, som ou Windows de verdade, que este ambiente não tem.
@@ -54,7 +54,7 @@ Estado em 2026-12-10, branch `features-v6` (`40ccb9c`). Legenda da coluna **Como
 | 35 | Leitura de página nunca abre rede local (127.0.0.1, 192.168.x, 169.254.x) | auto | ✅ |
 | 36 | Resposta longa / fala cortada abre o painel de detalhes; Esc e ✕ fecham | navegador | ver relatório |
 | 37 | Frases da v6 ("abrir o globo") abrem a página em vez de "abrir aplicativo" | navegador + auto | ✅ `test_v6_base.py` |
-| 38 | Lembretes por voz continuam na Friday da setup-linux (push no celular) | auto | ✅ |
+| 38 | Lembretes por voz continuam na Sexta-Feira da setup-linux (push no celular) | auto | ✅ |
 | 39 | Escuta espera a frase terminar (pausa 1,1 s + continuação após conectivo) | auto + **você** | ✅ simulado; ⬜ microfone real |
 | 40 | qwen3:8b sem modo "pensando", contexto único de 4096 (sem recarregar) | auto | ✅ |
 

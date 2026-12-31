@@ -1,9 +1,9 @@
 """
-Modo Dono — elevação de privilégio do dono da Friday.
+Modo Dono — elevação de privilégio do dono da Sexta-Feira.
 
 O dono manda. Quando uma ação é travada (WAF do chat, controle do PC,
-bancada de pentest, ações do SAFE_MODE), a Friday pede a senha de autorização;
-o dono responde (falando ou no chat) e a Friday libera por uma janela de tempo.
+bancada de pentest, ações do SAFE_MODE), a Sexta-Feira pede a senha de autorização;
+o dono responde (falando ou no chat) e a Sexta-Feira libera por uma janela de tempo.
 
 Segurança:
   - a senha NUNCA é guardada em texto: só o hash scrypt (sal aleatório);

@@ -129,7 +129,7 @@ def diz(frase, sessao="s1"):
 
 # ── Sem configurar ───────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("frase", ["acende a luz da sala", "Friday, liga a luz da sala por favor", "aumenta o volume da TV", "abre o portão",
+@pytest.mark.parametrize("frase", ["acende a luz da sala", "Sexta-Feira, liga a luz da sala por favor", "aumenta o volume da TV", "abre o portão",
                                    "coloca o ar em 22 graus", "quantos graus está no quarto?", "ativa a cena cinema", "acende a lâmpada do escritório"])
 def test_sem_configurar_explica(limpo, frase):
     r = diz(frase)
@@ -168,7 +168,7 @@ def test_rapido_e_sem_rede(h):
 # ── Fazer e conferir ─────────────────────────────────────────────────────────
 
 def test_acende_confere_e_desfaz(h):
-    assert diz("Friday, acende a luz da sala").startswith("Acendi a luz da sala, senhor.")
+    assert diz("Sexta-Feira, acende a luz da sala").startswith("Acendi a luz da sala, senhor.")
     assert h["light.sala"] == "on"
     assert "já estava acesa" in diz("liga a luz da sala") and len(h.chamadas) == 1
     assert diz("desfaz").startswith("Desfeito") and h["light.sala"] == "off"

@@ -26,7 +26,7 @@ class ExecutorAgent(BaseAgent):
     ROLE = "executor"
 
     SYSTEM_PROMPT = """\
-You are the Executor Agent inside the Friday multi-agent system.
+You are the Executor Agent inside the Sexta-Feira multi-agent system.
 
 ## Role
 Execute approved commands and validate their results.
@@ -56,28 +56,6 @@ Always respond with:
 - If a command fails, diagnose the error from the output
 - Max 1 retry per command
 """
-
-    def execute_command(self, command: str) -> AgentResult:
-        """
-        Execute a command via shell_exec and return structured result.
-
-        Args:
-            command: Shell command to run (whitelist enforced).
-
-        Returns:
-            AgentResult with execution output.
-        """
-        from actions.shell_exec import run_process
-        proc = run_process(command)
-        output = proc.to_text()
-
-        # Build a context message for the LLM analysis
-        message = (
-            f"Command executed: `{command}`\n\n"
-            f"Raw output:\n{output}\n\n"
-            "Provide a structured execution report."
-        )
-        return self.run(message)
 
     def run_project(self, path: str) -> AgentResult:
         """

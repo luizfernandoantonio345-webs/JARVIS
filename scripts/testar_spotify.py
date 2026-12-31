@@ -1,4 +1,4 @@
-"""Diagnostico do Spotify da Friday. Rode num terminal NORMAL (Ctrl+Alt+T):
+"""Diagnostico do Spotify da Sexta-Feira. Rode num terminal NORMAL (Ctrl+Alt+T):
 
     cd ~/projetos/JARVIS && .venv/bin/python scripts/testar_spotify.py
 
@@ -47,4 +47,4 @@ r = sp._gdbus("--dest", sp._MPRIS, "--object-path", "/org/mpris/MediaPlayer2", "
 ok("tocando")
 sp._gdbus("--dest", sp._MPRIS, "--object-path", "/org/mpris/MediaPlayer2", "--method",
           "org.mpris.MediaPlayer2.Player.Pause")
-ok("pausado. Tudo certo: a Friday consegue tocar no Spotify.")
+ok("pausado. Tudo certo: a Sexta-Feira consegue tocar no Spotify.")

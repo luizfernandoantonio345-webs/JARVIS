@@ -72,7 +72,7 @@ def diz(q, s="s1"):
 # ── Entender ─────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("frase,acao,x", [
-    ("Friday, como está o projeto açaí?", "estado", "acai"), ("status do git", "estado", ""), ("git status", "estado", ""),
+    ("Sexta-Feira, como está o projeto açaí?", "estado", "acai"), ("status do git", "estado", ""), ("git status", "estado", ""),
     ("o que falta commitar no açaí?", "estado", "acai"), ("tem commits não enviados?", "estado", ""),
     ("o que eu mudei hoje?", "resumo", ""), ("resume meus commits da semana", "resumo", ""), ("lista meus commits de ontem do açaí", "resumo", "acai"),
     ("roda os testes do açaí", "testar", "acai"), ("pode rodar os testes do projeto da clínica?", "testar", "clinica"),
@@ -274,7 +274,8 @@ def test_acha_os_testes_de_cada_parte(raiz, monkeypatch):
 
 
 @pytest.mark.skipif(not (shutil.which("npm") and shutil.which("node")), reason="sem node")
-def test_npm_test_de_verdade(raiz):
+def test_npm_test_de_verdade(raiz, monkeypatch):
+    monkeypatch.setattr(pc, "ESPERA_S", 60)      # o Windows do GitHub leva mais de 10 s para abrir o Node
     p = raiz / "painel"
     escreve(p, a_test_js="", **{"package.json": json.dumps({"type": "module", "scripts": {"test": "node --test"}})})
     (p / "a_test.js").unlink()

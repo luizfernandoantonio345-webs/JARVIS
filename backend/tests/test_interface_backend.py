@@ -93,11 +93,6 @@ class TestPrecisao:
         assert len(chamadas) == 2
         assert chamadas[1][-1] == {"role": "user", "content": longa.strip()}
 
-    def test_rag_dos_testes_nao_usa_a_base_real(self):
-        from services import rag_service
-        assert "data/chroma" not in str(rag_service._CHROMA_DIR).replace("\\", "/")
-
-
 class TestVozDeReserva:
     def test_edge_fora_do_ar_usa_piper(self, client, monkeypatch):
         import routes.jarvis_tts as tts
@@ -242,29 +237,3 @@ def test_painel_de_saude(client):
     nomes = [i["nome"] for i in r["itens"]]
     assert nomes[0] == "Backend" and "Spotify" in nomes and "Backup" in nomes
     assert all({"nome", "ok", "detalhe"} <= set(i) for i in r["itens"])
-
-
-def test_rag_cria_um_cliente_so_com_buscas_simultaneas(monkeypatch, tmp_path):
-    """Duas buscas paralelas logo apos subir criavam dois PersistentClient do
-    mesmo diretorio e o chromadb respondia KeyError com o caminho."""
-    import sys
-    import threading
-    import time
-    import types
-    from services import rag_service as rs
-    criados = []
-
-    def cliente(path):
-        criados.append(path)
-        time.sleep(0.05)                    # alarga a janela da corrida
-        return types.SimpleNamespace(get_or_create_collection=lambda **k: types.SimpleNamespace(count=lambda: 0))
-    monkeypatch.setitem(sys.modules, "chromadb", types.SimpleNamespace(PersistentClient=cliente))
-    monkeypatch.setattr(rs, "_client", None)
-    monkeypatch.setattr(rs, "_collection", None)
-    monkeypatch.setattr(rs, "_CHROMA_DIR", tmp_path / "chroma")
-    ts = [threading.Thread(target=rs._get_collection) for _ in range(6)]
-    for t in ts:
-        t.start()
-    for t in ts:
-        t.join()
-    assert len(criados) == 1

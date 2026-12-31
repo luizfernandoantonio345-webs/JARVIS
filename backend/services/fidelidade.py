@@ -77,6 +77,14 @@ class Trecho:
     repete: bool            # ha repeticao neste trecho ou antes dele
     repeticao: str = ""     # a repeticao dita neste trecho: "terca e quinta"
 
+    @property
+    def assunto(self) -> set[str]:
+        """Sem o cabecalho: em "semana de estudo de teste: segunda SQL", o que ha antes
+        dos dois-pontos vale para todos, e "teste" puxava a quarta para a segunda."""
+        cab, sep, resto = self.texto.partition(":")
+        corpo = resto if sep and not _HORA_DITA.search(cab) and not cab[-1:].isdigit() else self.texto
+        return _assunto(corpo)
+
 
 _ABREVIADO = {"seg": "segunda", "ter": "terca", "qua": "quarta", "qui": "quinta", "sex": "sexta", "sab": "sabado", "dom": "domingo"}
 
@@ -147,7 +155,7 @@ def _pelo_trecho(item: Any, n: int, total: int, partes: list[Trecho]) -> Any:
         return item
     item = dict(item)
     quem = _assunto(str(item.get("texto") or ""))
-    notas = [len(quem & _assunto(p.texto)) for p in partes]
+    notas = [len(quem & p.assunto) for p in partes]
     melhor = max(notas)
     empate = notas.count(melhor) > 1
     if melhor and not empate:

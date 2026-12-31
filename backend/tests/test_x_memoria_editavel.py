@@ -118,7 +118,7 @@ def test_esquece_um_fato_some_de_tudo_e_o_desfaz_devolve(tmp_path):
     fx.executar("guardar_fato", {"fato": "meu tênis é 42"})
     conversar("guarda que meu tênis é 42", "Guardado: meu tênis é 42")
     conversar("meu primo faz 42 anos", "Que bom.")
-    r = fala("Friday, esquece que meu tênis é 42")
+    r = fala("Sexta-Feira, esquece que meu tênis é 42")
     assert "Esquecido" in r and not sm.fatos()
     assert onde_esta(tmp_path, "tênis é 42") == [] and ms.get_memory(S) == [("meu primo faz 42 anos", "Que bom.")]
     assert "Desfeito" in fala("desfaz")

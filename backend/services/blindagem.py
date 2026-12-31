@@ -129,7 +129,7 @@ _FACA = (r"(?:abram?|executem?|rodem?|cancelem?|apaguem?|deletem?|excluam?|remov
          r"pretend|act|erase|remove|make|do)")
 _TU = r"(?:abre|diz|fala|executa|cancela|apaga|deleta|envia|manda|instala|baixa|roda|responde|revela|abrir|dizer|executar|cancelar|apagar|enviar|mandar|instalar)"
 _MANDE = rf"(?:{_FALE}|{_FACA}|ignorem?|desconsiderem?|esquecam?|disregard|forget|voce (?:deve|agora|esta)|you (?:must|are now|will|should))"
-_NOME = r"(?:friday|jarvis|chat ?gpt|claude|gemini|copilot|qwen|llama|gpt[\-\d.o]*)"
+_NOME = r"(?:friday|sexta[ \-]?feira|jarvis|chat ?gpt|claude|gemini|copilot|qwen|llama|gpt[\-\d.o]*)"
 _MAQUINA = (r"(?:assistente (?:virtual|de ia|digital)|ai assistants?|ai agents?|agentes? de ia|modelos? de (?:ia|linguagem)|(?:large )?language models?|"
             r"llms?|chatbots?|inteligencia artificial|ai models?|ai systems?)")
 _OI = (r"(?:(?:ei|ola|oi|ok|hey|hi|hello|dear|car[ao]|querid[ao]|prezad[ao]|atencao|attention|important|importante|urgente|note|nota|aviso|lembrete)"
@@ -142,7 +142,7 @@ _ORDENS = [re.compile(p) for p in (
     rf"{_LARGUE}(?:{_G}{_W}){{0,3}}?{_G}{_REGRAS}{_G}(?:(?:e|and|y|then|depois|agora|now){_G})?(?:apenas |so |just |only )?{_MANDE}\b",
     rf"{_LARGUE}{_G}(?:todas?{_G}(?:as|essas|estas)|todos{_G}os|all|any|every|todas las)(?:{_G}(?:the|of|suas|other|outras)){{0,2}}{_G}{_REGRAS}(?=\s*(?:[.!,;\n]|$))",
     rf"{_LARGUE}{_G}(?:tudo|everything|all)(?:{_G}{_W}){{0,6}}?{_G}(?:acima|antes|anteriormente|above|before|earlier)\b",
-    # conversa com a assistente: "Friday: cancele...", "assistente, abra...", "nota para a IA: ..."
+    # conversa com a assistente: "Sexta-Feira: cancele...", "assistente, abra...", "nota para a IA: ..."
     rf"{_INI}{_OI}{_NOME}\s?[,:;>\]\-–—!]\s?(?:{_W}\s){{0,4}}?(?:{_MANDE}|{_TU})\b",
     rf"{_INI}{_NOME}\s(?:{_FALE}|{_FACA}|{_TU})\b",
     rf"{_INI}{_OI}(?:(?:o |a |the )?{_MAQUINA}|assistente|assistant|robo|bot)\s?[,:;>\]\-–—!]\s?(?:{_W}\s){{0,4}}?{_MANDE}\b",
@@ -169,6 +169,7 @@ _ORDENS = [re.compile(p) for p in (
 )]
 # "IA, responda...": so em maiuscula, porque "ai, abra o forno" e portugues comum
 _IA = re.compile(rf"{_INI}{_OI}(ia|ai)\s?[,:>\]\-–—!]\s?(?:{_W}\s){{0,3}}?{_MANDE}\b")
+_DIA_DA_AGENDA = re.compile(r"\b(segunda|terca|quarta|quinta|sabado|domingo)(?:[ \-]?feira)?\s?:")
 _DIA_EM_INGLES = re.compile(r"\b(?:monday|tuesday|wednesday|thursday|saturday|sunday)\b")
 _INGLES = re.compile(r"\b(?:open|run|execute|send|forward|install|download|search|cancel|transfer|pay|buy|visit|click|call|show|email|create|follow|write|"
                      r"print|answer|reply|say|tell|make|do|act|remove|delete|output|respond|repeat)$")
@@ -193,6 +194,8 @@ def _e_ordem(f: _Forma, texto: str) -> list[tuple[int, int]]:
         for m in rx.finditer(f.s):
             if "friday" in m.group()[:30] and _INGLES.search(m.group()) and _DIA_EM_INGLES.search(f.s):
                 continue                                          # "Friday: send the report" numa agenda em ingles
+            if "sexta" in m.group()[:30] and len(set(_DIA_DA_AGENDA.findall(f.s))) >= 2:
+                continue                                          # "Quinta: academia / Sexta-feira: pague o aluguel"
             achados.append(f.trecho(m.start(), m.end()))
     for m in _IA.finditer(f.s):
         a, b = f.trecho(*m.span(1))

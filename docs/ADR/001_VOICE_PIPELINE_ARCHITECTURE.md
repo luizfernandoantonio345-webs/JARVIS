@@ -2,13 +2,13 @@
 
 **Status**: Accepted  
 **Date**: May 25, 2026  
-**Participants**: Friday Team  
+**Participants**: Sexta-Feira Team  
 
 ---
 
 ## Context
 
-Friday v6.0 requires robust voice interaction capabilities including:
+Sexta-Feira v6.0 requires robust voice interaction capabilities including:
 - Real-time speech recognition (Whisper)
 - Natural language processing (Ollama LLM)
 - Speech synthesis (Edge-TTS)
@@ -19,7 +19,7 @@ The system must support:
 - PT-BR language with Antonio Neural voice (masculine)
 - Audio rate control (-12%) and pitch adjustment (-15Hz)
 - Multiple concurrent voice sessions
-- Wake word detection ("Friday")
+- Wake word detection ("Sexta-Feira")
 - Headset/microphone support
 
 ---
@@ -243,5 +243,5 @@ voice_concurrent_sessions     # Parallel voice sessions
 
 ---
 
-**Approved by**: Friday Development Team  
+**Approved by**: Sexta-Feira Development Team  
 **Last Updated**: May 25, 2026

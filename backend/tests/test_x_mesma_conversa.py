@@ -30,7 +30,6 @@ def banco(tmp_path, monkeypatch):
     monkeypatch.setattr(cs, "call_llm_stream", lambda msgs: iter(["ok: ", msgs[-1]["content"]]))
     monkeypatch.setattr(cs, "save_memory", lambda *a, **k: None)
     monkeypatch.setattr(cs, "get_memory", lambda *a, **k: [("lembranca antiga", "x")])
-    monkeypatch.setattr(cs, "_documentos", lambda p: "")
     # "depois" na hora, sem thread
     monkeypatch.setattr(extras, "depois", mc.depois)
     return tmp_path / "memory.db"
@@ -198,14 +197,14 @@ def test_botao_nova_conversa(client):
     assert client.post("/x/mesma_conversa/nova", json={"sessao": "prova-x"}).json() == {"fora": True}
 
 
-@pytest.mark.parametrize("f", ["nova conversa", "Friday, começa uma nova conversa", "vamos começar uma conversa nova, por favor"])
+@pytest.mark.parametrize("f", ["nova conversa", "Sexta-Feira, começa uma nova conversa", "vamos começar uma conversa nova, por favor"])
 def test_frases_de_nova(f):
     assert mc._NOVA.fullmatch(mc._norm(f).strip(" .,!?"))
 
 
 # ── Celular ──────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("f", ["continua no celular", "Friday, continua no iPhone", "manda essa conversa pro celular",
+@pytest.mark.parametrize("f", ["continua no celular", "Sexta-Feira, continua no iPhone", "manda essa conversa pro celular",
                                "vou continuar no celular", "quero continuar essa conversa no meu celular", "continua isso pelo telefone"])
 def test_continua_no_celular_manda_o_link(dois, monkeypatch, f):
     foi = threading.Event()

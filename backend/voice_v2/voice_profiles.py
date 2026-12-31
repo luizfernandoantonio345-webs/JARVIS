@@ -1,5 +1,5 @@
 """
-Perfis de voz da Friday.
+Perfis de voz da Sexta-Feira.
 
 O que faz uma voz soar como o JARVIS do Stark não é a identidade de quem fala
 — é o CARÁTER dela: grave, pausada, articulada, sem entusiasmo. Uma voz que

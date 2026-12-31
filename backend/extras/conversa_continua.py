@@ -1,4 +1,4 @@
-"""Conversa contínua: depois de uma resposta falada, a próxima frase vale sem "Friday".
+"""Conversa contínua: depois de uma resposta falada, a próxima frase vale sem "Sexta-Feira".
 
 Conversa guarda QUANDO a frase sem o nome vale (a janela); dirigida() decide SE a
 frase é com ela. Quem ouve é a escuta do PC (voice_v2/escuta_local); a janela
@@ -25,7 +25,7 @@ from extras import so_deste_pc
 log = logging.getLogger("jarvis.extras.conversa_continua")
 router = APIRouter()
 
-TETO_S = 120.0          # sem dizer "Friday" de novo
+TETO_S = 120.0          # sem dizer "Sexta-Feira" de novo
 MODO_S = 300.0          # "modo conversa": calado por tanto tempo, ela sai
 FOLGA_S = 0.2           # depois do aviso de fim da voz
 GRAVANDO_S = 30.0       # a tela gravava e nunca avisou que parou (janela fechada)
@@ -55,7 +55,7 @@ class Conversa:
     def __init__(self):
         self._trava = threading.RLock()
         self.desde = self.ate = 0.0      # a fala precisa COMEÇAR aqui dentro
-        self.nome_em = 0.0               # último "Friday" (ou botão do microfone)
+        self.nome_em = 0.0               # último "Sexta-Feira" (ou botão do microfone)
         self.modo = False
         self.encerrada = False           # disse "obrigado": a resposta a isso não reabre
         self.gravando_ate = 0.0          # a tela está com o microfone
@@ -248,7 +248,7 @@ def direto(pergunta: str, sessao: str) -> tuple[str, str] | None:
     if not janela_s():
         return ("A conversa contínua está desligada (JARVIS_CONVERSA_S=0 no .env), senhor.",) * 2
     c.mudar_modo(True)
-    return ("**Modo conversa ligado.** Pode falar sem dizer “Friday”. Para encerrar: “sai do modo conversa”, "
+    return ("**Modo conversa ligado.** Pode falar sem dizer “Sexta-Feira”. Para encerrar: “sai do modo conversa”, "
             "“obrigado” ou 5 minutos em silêncio."), "Modo conversa ligado. Pode falar sem me chamar, senhor."
 
 

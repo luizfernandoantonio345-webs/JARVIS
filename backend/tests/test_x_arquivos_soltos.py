@@ -110,7 +110,7 @@ VENDAS = [["Relatório de vendas"], ["Data", "Cliente", "Valor", "Desconto"],
 
 def test_total_da_coluna_sem_modelo(modelo):
     assert soltar("vendas.xlsx", xlsx({"Jan": VENDAS}))["resumo"] == "4 linhas"
-    r = pergunta("Friday, qual o total da coluna valor?")
+    r = pergunta("Sexta-Feira, qual o total da coluna valor?")
     assert "é 350,50." in r and "Fonte: vendas.xlsx" in r and "total da própria planilha" in r
     assert not modelo.pedidos
     assert "é 116,83." in pergunta("qual a média da coluna Valor")
@@ -219,11 +219,11 @@ def _png():
 
 def test_imagem_com_e_sem_modelo_de_visao(modelo, monkeypatch):
     monkeypatch.setattr(leitura, "_ocr", lambda p: "CONTA DE LUZ 210,00")
-    monkeypatch.setattr(ax, "modelo_visao", lambda: "")
+    monkeypatch.setattr(ax, "visao_local", lambda: "")
     soltar("foto.png", _png())
     r = pergunta("o que tem na foto?")
     assert "CONTA DE LUZ" in r and "ollama pull" in r and not modelo.pedidos
-    monkeypatch.setattr(ax, "modelo_visao", lambda: "qwen2.5vl:3b")
+    monkeypatch.setattr(ax, "visao_local", lambda: "qwen2.5vl:3b")
     modelo.resposta = "Uma conta de luz."
     assert "Uma conta de luz." in pergunta("descreve a imagem")
     assert modelo.pedidos[0][0]["images"] and modelo.opcoes[0]["modelo"] == "qwen2.5vl:3b"
@@ -235,10 +235,12 @@ def test_modelo_de_visao_so_local(monkeypatch):
     nomes = ["llava-cloud", "qwen2.5:7b", "moondream:latest"]
     r = types.SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"models": [{"name": n} for n in nomes]})
     monkeypatch.setattr(requests, "get", lambda *a, **k: r)
-    monkeypatch.delenv("JARVIS_MODELO_VISAO", raising=False)
-    assert ax.modelo_visao() == "moondream:latest"
-    monkeypatch.setenv("JARVIS_MODELO_VISAO", "nao-instalado")
-    assert ax.modelo_visao() == ""
+    monkeypatch.setattr("ai.modelos._cache", {"lista": None, "em": 0.0})
+    for v in ("JARVIS_MODELO_VISAO", "JARVIS_MODEL_VISAO"):
+        monkeypatch.delenv(v, raising=False)
+    assert ax.visao_local() == "moondream:latest"
+    monkeypatch.setenv("JARVIS_MODEL_VISAO", "nao-instalado")
+    assert ax.visao_local() == ""
 
 
 def _whisper(monkeypatch, **r):
@@ -356,7 +358,7 @@ def test_talvez_sem_resposta_volta_para_a_conversa(modelo):
 def test_esquece_o_arquivo(modelo):
     soltar("a.txt", b"um")
     soltar("b.txt", b"dois")
-    assert "Apaguei b.txt" in pergunta("Friday, esquece o arquivo") and [m["nome"] for m in guarda.lista(S)] == ["a.txt"]
+    assert "Apaguei b.txt" in pergunta("Sexta-Feira, esquece o arquivo") and [m["nome"] for m in guarda.lista(S)] == ["a.txt"]
     soltar("c.txt", b"tres")
     assert "2 arquivos" in pergunta("apaga os arquivos") and not guarda.pasta(S).exists()
 

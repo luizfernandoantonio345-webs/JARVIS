@@ -26,7 +26,7 @@ from config import get_config
 
 log = logging.getLogger("jarvis.sessao")
 
-SYSTEM_PROMPT = "You are Friday, a personal AI assistant. Be helpful, concise, and professional."
+SYSTEM_PROMPT = "You are Sexta-Feira, a personal AI assistant. Be helpful, concise, and professional."
 
 _SESSION_HISTORY_CAP = int(os.getenv("SESSION_HISTORY_CAP", "40"))
 _DONO_CAP = max(200, int(os.getenv("JARVIS_CONVERSA_MAX", "2000") or 2000))   # todas as conversas do dono
@@ -263,15 +263,6 @@ def clear_session(session_id: str) -> None:
         conn.execute(f"DELETE FROM session_messages WHERE {onde}", (valor,))
 
 
-def delete_session(session_id: str) -> bool:
-    """Apaga as mensagens da sessao (do dono: a conversa atual). True se deu certo."""
-    try:
-        clear_session(session_id)
-        return True
-    except Exception:
-        return False
-
-
 def message_count(session_id: str) -> int:
     try:
         with _ler() as conn:
@@ -281,39 +272,3 @@ def message_count(session_id: str) -> int:
         return 0
 
 
-class SessionStore:
-    """Object-oriented wrapper around the module-level session functions."""
-
-    def get_history(self, session_id: str) -> List[Dict[str, str]]:
-        return get_history(session_id)
-
-    def get(self, session_id: str) -> List[Dict[str, str]]:
-        return get_history(session_id)
-
-    def add_message(self, session_id: str, role: str, content: str) -> None:
-        append_message(session_id, role, content)
-
-    def save(self, session_id: str, role: str, content: str) -> None:
-        append_message(session_id, role, content)
-
-    def append(self, session_id: str, role: str, content: str) -> None:
-        append_message(session_id, role, content)
-
-    def clear(self, session_id: str) -> None:
-        clear_session(session_id)
-
-    def delete(self, session_id: str) -> bool:
-        return delete_session(session_id)
-
-    def count(self, session_id: str) -> int:
-        return message_count(session_id)
-
-
-_store: SessionStore | None = None
-
-
-def get_session_store() -> SessionStore:
-    global _store
-    if _store is None:
-        _store = SessionStore()
-    return _store

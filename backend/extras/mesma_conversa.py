@@ -143,13 +143,13 @@ def _para_o_celular(sessao: str) -> tuple[str, str]:
     if session_store.aparelhos().get(sessao) in CELULARES:
         return ("O senhor já está no celular, e a conversa é a mesma.",) * 2
     if not notificacoes.aparelhos():
-        return ("Nenhum celular recebe meus avisos ainda, senhor. Abra a Friday no iPhone, toque em “Ativar avisos” e peça de novo. "
+        return ("Nenhum celular recebe meus avisos ainda, senhor. Abra a Sexta-Feira no iPhone, toque em “Ativar avisos” e peça de novo. "
                 "A conversa já é a mesma: basta abrir o app.",
                 "Nenhum celular recebe meus avisos ainda, senhor. Mas basta abrir o app: a conversa é a mesma.")
 
     def mandar():
         try:
-            n = notificacoes.enviar("Friday", "Toque para continuar a conversa.", "/?conversa=1", "jarvis-conversa")
+            n = notificacoes.enviar("Sexta-Feira", "Toque para continuar a conversa.", "/?conversa=1", "jarvis-conversa")
         except Exception as e:
             log.warning("[CONVERSA] aviso ao celular: %s", e)
             n = 0

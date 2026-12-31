@@ -94,7 +94,7 @@
 
   function linha(m) {
     const li = el('li', m.papel === 'user' ? 'mc-eu' : 'mc-ela');
-    li.append(el('span', 'mc-quem', (m.papel === 'user' ? 'Você' : 'Friday') + (m.de && !m.minha ? ' · ' + m.de : '') + ' · ' + hora(m.ts).slice(0, 5)),
+    li.append(el('span', 'mc-quem', (m.papel === 'user' ? 'Você' : 'Sexta-Feira') + (m.de && !m.minha ? ' · ' + m.de : '') + ' · ' + hora(m.ts).slice(0, 5)),
       el('p', '', m.texto));
     return li;
   }

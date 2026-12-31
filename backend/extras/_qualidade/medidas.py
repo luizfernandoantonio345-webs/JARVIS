@@ -1,4 +1,4 @@
-"""Os números da Friday por semana, cada um com o tamanho da amostra ao lado.
+"""Os números da Sexta-Feira por semana, cada um com o tamanho da amostra ao lado.
 
 Só lê o que já é gravado (caderno, registro de ações, correções). Daqui não sai
 nenhuma pergunta do Senhor, só contagens. Uma semana só é "melhor" que a outra

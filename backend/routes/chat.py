@@ -101,35 +101,6 @@ def model_info():
 
 # ── RAG endpoints ─────────────────────────────────────────────────────────────
 
-class RAGIndexRequest(BaseModel):
-    content: str
-    source: str = "manual"
-    doc_type: str = "text"
-
-
-@router.post("/rag/index")
-async def rag_index(req: RAGIndexRequest):
-    """Indexa conteúdo na base RAG da Friday."""
-    from services.rag_service import index_document
-    count = await index_document(req.content, {"source": req.source, "type": req.doc_type})
-    return {"status": "ok", "chunks_indexed": count, "source": req.source}
-
-
-@router.get("/rag/stats")
-async def rag_stats_route():
-    """Retorna estatísticas da base RAG."""
-    from services.rag_service import rag_stats
-    return await rag_stats()
-
-
-@router.get("/rag/search")
-async def rag_search(q: str, top_k: int = 5):
-    """Busca na base RAG — útil para debug e inspeção."""
-    from services.rag_service import get_rag_context
-    context = await get_rag_context(q, top_k=top_k)
-    return {"query": q, "context": context, "found": bool(context)}
-
-
 @router.get("/memory/{session_id}")
 def get_memory_route(session_id: str, limit: int = 20):
     history = get_memory(session_id, limit=limit)
@@ -178,5 +149,3 @@ def clear(session_id: str):
     clear_session(session_id)
     clear_memory(session_id)
     return {"cleared": session_id}
-
-

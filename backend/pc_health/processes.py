@@ -6,7 +6,7 @@ ligado ao pid E ao horario de criacao do processo; terminate(pid, token) so
 age se o token bater (um pid reciclado por outro programa nao e atingido).
 
 Nunca encerra processo do sistema: pid 0/1/4, de outro usuario (root, SYSTEM,
-servicos), da lista de processos essenciais de cada SO, a propria Friday e
+servicos), da lista de processos essenciais de cada SO, a propria Sexta-Feira e
 seus processos pais.
 """
 from __future__ import annotations
@@ -85,7 +85,7 @@ def protection(p: psutil.Process) -> str | None:
     if not _same_user(user):
         return f"pertence a outro usuario ({user})"
     if p.pid in _own_lineage():
-        return "e a propria Friday (ou o terminal que o iniciou)"
+        return "e a propria Sexta-Feira (ou o terminal que o iniciou)"
     return None
 
 

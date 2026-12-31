@@ -221,7 +221,7 @@ class TestPayloadScan:
         tok = guardian.auth.generate_token("clean_device")
         ok, _, _ = guardian.check_request(
             "100.2.1.3", "/chat", "POST",
-            body='{"message": "Olá, Friday! Como você está?"}', token=tok
+            body='{"message": "Olá, Sexta-Feira! Como você está?"}', token=tok
         )
         assert ok is True
 

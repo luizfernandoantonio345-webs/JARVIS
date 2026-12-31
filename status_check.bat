@@ -1,11 +1,11 @@
 @echo off
-title F.R.I.D.A.Y. — Status Check
+title SEXTA-FEIRA — Status Check
 color 0B
 cd /d "%~dp0"
 
 echo.
 echo  =============================================
-echo   F.R.I.D.A.Y. — STATUS DO SISTEMA
+echo   SEXTA-FEIRA — STATUS DO SISTEMA
 echo  =============================================
 echo.
 
@@ -25,12 +25,12 @@ if "%TAILSCALE_IP%"=="" set TAILSCALE_IP=nao_configurado
 echo  Verificando servicos...
 echo.
 
-:: Backend Friday
+:: Backend Sexta-Feira
 curl -s --connect-timeout 3 http://localhost:8000/ping >nul 2>&1
 if errorlevel 1 (
-    echo  [OFFLINE] FRIDAY Backend       http://localhost:8000
+    echo  [OFFLINE] SEXTA-FEIRA Backend       http://localhost:8000
 ) else (
-    echo  [ONLINE ] FRIDAY Backend       http://localhost:8000
+    echo  [ONLINE ] SEXTA-FEIRA Backend       http://localhost:8000
 )
 
 :: Ollama

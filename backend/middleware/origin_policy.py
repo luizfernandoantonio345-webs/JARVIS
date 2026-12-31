@@ -1,4 +1,4 @@
-"""Quem pode comandar a Friday pelo navegador.
+"""Quem pode comandar a Sexta-Feira pelo navegador.
 
 Navegadores NAO aplicam CORS a WebSocket nem a POST "simples" (formulario,
 multipart, sem corpo). Sem esta checagem, qualquer site aberto no Chrome do
@@ -32,7 +32,7 @@ def _origens_configuradas() -> set[str]:
 
 
 def host_permitido(host: str | None) -> bool:
-    """O endereco que o navegador usou e da Friday? Um site pode fazer o proprio
+    """O endereco que o navegador usou e da Sexta-Feira? Um site pode fazer o proprio
     dominio apontar para 127.0.0.1 (DNS rebinding) e virar "mesma origem". Ele
     nao consegue fazer isso com um IP escrito, um nome sem ponto ou o Tailscale."""
     if not host:

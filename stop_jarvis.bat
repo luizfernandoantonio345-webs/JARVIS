@@ -1,24 +1,24 @@
 @echo off
-title F.R.I.D.A.Y. — Parar Sistema
+title SEXTA-FEIRA — Parar Sistema
 color 04
 cd /d "%~dp0"
 
 echo.
 echo  =============================================
-echo   F.R.I.D.A.Y. — ENCERRANDO SISTEMA
+echo   SEXTA-FEIRA — ENCERRANDO SISTEMA
 echo  =============================================
 echo.
 
 :: ── Parar uvicorn na porta 8000 ──────────────────────────────────────────────
-echo [..] Encerrando backend Friday (porta 8000)...
+echo [..] Encerrando backend Sexta-Feira (porta 8000)...
 for /f "tokens=5" %%a in ('netstat -ano 2^>nul ^| findstr ":8000 " ^| findstr "LISTENING"') do (
     taskkill /PID %%a /F >nul 2>&1
     echo [OK] Backend encerrado (PID %%a)
 )
 
-:: ── Parar janelas abertas com nome Friday ────────────────────────────────────
-echo [..] Fechando janelas da Friday...
-taskkill /FI "WINDOWTITLE eq Friday*" /F >nul 2>&1
+:: ── Parar janelas abertas com nome Sexta-Feira ────────────────────────────────────
+echo [..] Fechando janelas da Sexta-Feira...
+taskkill /FI "WINDOWTITLE eq Sexta-Feira*" /F >nul 2>&1
 
 :: ── Parar Ollama (opcional — comentar se quiser manter Ollama rodando) ───────
 :: Descomentar linha abaixo para parar o Ollama também:
@@ -28,9 +28,9 @@ taskkill /FI "WINDOWTITLE eq Friday*" /F >nul 2>&1
 timeout /t 2 /nobreak >nul
 curl -s --connect-timeout 2 http://localhost:8000/ping >nul 2>&1
 if errorlevel 1 (
-    echo [OK] FRIDAY offline — sistema encerrado.
+    echo [OK] SEXTA-FEIRA offline — sistema encerrado.
 ) else (
-    echo [!] Friday ainda responde. Pode haver outro processo na porta 8000.
+    echo [!] Sexta-Feira ainda responde. Pode haver outro processo na porta 8000.
 )
 
 echo.

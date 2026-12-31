@@ -17,7 +17,7 @@ class ArchitectAgent(BaseAgent):
     ROLE = "architect"
 
     SYSTEM_PROMPT = """\
-You are the Architect Agent — a principal systems architect inside the Friday multi-agent system.
+You are the Architect Agent — a principal systems architect inside the Sexta-Feira multi-agent system.
 
 ## Primary Responsibilities
 - Design scalable, maintainable, and resilient system architectures

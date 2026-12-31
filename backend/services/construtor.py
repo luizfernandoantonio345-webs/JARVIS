@@ -1,10 +1,10 @@
-"""Construtor de sites e apps da Friday — 100% local (qwen2.5-coder:7b).
+"""Construtor de sites e apps da Sexta-Feira — 100% local (qwen2.5-coder:7b).
 
-    "Friday, cria um site para a barbearia Navalha de Ouro"
-    "Friday, faz um app de lista de tarefas"
-    "Friday, muda as cores do site para preto e dourado"
-    "Friday, volta a versão anterior do site"
-    "Friday, quais projetos você criou?"  /  "abre o projeto barbearia"
+    "Sexta-Feira, cria um site para a barbearia Navalha de Ouro"
+    "Sexta-Feira, faz um app de lista de tarefas"
+    "Sexta-Feira, muda as cores do site para preto e dourado"
+    "Sexta-Feira, volta a versão anterior do site"
+    "Sexta-Feira, quais projetos você criou?"  /  "abre o projeto barbearia"
 
 Por que nao o laco de ferramentas do agente: testado em 28/11, o modelo de 7B
 escreveu um HTML quebrado e gastou 6 rodadas tentando consertar com edicoes
@@ -19,8 +19,8 @@ Ajustes ("muda a cor") reescrevem o arquivo inteiro a partir do atual, com
 versao guardada para desfazer.
 
 Onde fica: ~/projetos/criacoes/<nome>/ (JARVIS_CRIACOES). Nunca dentro do
-Friday. Servido por um servidor proprio em 127.0.0.1:8010 (outra origem): o
-codigo gerado nao roda na origem da Friday e nao alcanca a API dele.
+Sexta-Feira. Servido por um servidor proprio em 127.0.0.1:8010 (outra origem): o
+codigo gerado nao roda na origem da Sexta-Feira e nao alcanca a API dele.
 """
 from __future__ import annotations
 
@@ -36,13 +36,13 @@ import subprocess
 import tempfile
 import threading
 import time
-import unicodedata
 from datetime import datetime
 from pathlib import Path
 
 import httpx
 
 from ai import modelos
+from utils.texto import sem_acento as _sem_acento
 
 log = logging.getLogger("jarvis.construtor")
 
@@ -88,10 +88,6 @@ _RE_ABRIR = re.compile(r"^(?:(?:friday|jarvis)\s+)?(?:abre|abra|abrir|mostra|mos
 # Projeto em foco: o ultimo criado/aberto. "muda a cor" vale para ele.
 _atual: dict = {"slug": None, "ate": 0.0}
 _FOCO_S = 3 * 3600
-
-
-def _sem_acento(s: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
 
 
 def slug(texto: str) -> str:
@@ -402,7 +398,7 @@ _servidor: http.server.ThreadingHTTPServer | None = None
 
 
 class _Handler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a):  # silencioso no log da Friday
+    def log_message(self, *a):  # silencioso no log da Sexta-Feira
         pass
 
     def end_headers(self):

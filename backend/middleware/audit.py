@@ -1,5 +1,5 @@
 """
-Friday Audit Logger — Log imutável de todas as operações.
+Sexta-Feira Audit Logger — Log imutável de todas as operações.
 Regista: IP, endpoint, método, session_id, status, latência, user-agent.
 Detecta padrões suspeitos: muitos erros, IPs desconhecidos, horários estranhos.
 """
@@ -193,23 +193,3 @@ def get_recent_audit(limit: int = 100) -> list[dict]:
     # Retorna em ordem cronológica (mais antigo primeiro)
     entries.reverse()
     return entries[-limit:]
-
-
-def get_audit_stats() -> dict:
-    """Retorna estatísticas do audit log."""
-    total_size = 0
-    file_count = 0
-    candidates = [_AUDIT_FILE] + [
-        _LOG_DIR / f"audit.{i}.jsonl" for i in range(1, _BACKUP_COUNT + 1)
-    ]
-    for path in candidates:
-        if path.exists():
-            total_size += path.stat().st_size
-            file_count += 1
-    return {
-        "files": file_count,
-        "total_size_mb": round(total_size / 1024 / 1024, 2),
-        "max_size_mb": round(_MAX_BYTES / 1024 / 1024, 1),
-        "backup_count": _BACKUP_COUNT,
-        "current_file": str(_AUDIT_FILE),
-    }

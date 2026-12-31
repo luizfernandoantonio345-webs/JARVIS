@@ -67,7 +67,6 @@ def test_inscricao_rejeita_lixo(push):
 
 def test_aviso_chega_cifrado_e_so_o_aparelho_le(push, iphone, monkeypatch):
     import http_ece
-    import jwt  # noqa: F401  (vem com o py-vapid)
     sub, priv, auth = iphone
     assert push.inscrever(sub, "iPhone")
     pedidos = []
@@ -96,7 +95,7 @@ def test_aparelho_que_saiu_e_removido(push, iphone, monkeypatch):
     sub, _, _ = iphone
     push.inscrever(sub, "iPhone")
     monkeypatch.setattr("requests.post", lambda *a, **k: _Resp(410))
-    assert push.enviar("Friday", "oi") == 0
+    assert push.enviar("Sexta-Feira", "oi") == 0
     assert push.aparelhos() == []
 
 
@@ -119,7 +118,7 @@ def test_rotas(push, iphone, monkeypatch, client):
 
 
 def test_outra_origem_nao_inscreve(push, iphone, client):
-    """Um site qualquer aberto no navegador nao pode inscrever aparelho na Friday."""
+    """Um site qualquer aberto no navegador nao pode inscrever aparelho na Sexta-Feira."""
     sub, _, _ = iphone
     r = client.post("/push/inscrever", json={"subscription": sub}, headers={"origin": "https://site-malicioso.com"})
     assert r.status_code == 403

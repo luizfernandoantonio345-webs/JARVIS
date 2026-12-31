@@ -1,5 +1,5 @@
 """
-check_jarvis.py -- Diagnostico completo da Friday antes de ligar na escola.
+check_jarvis.py -- Diagnostico completo da Sexta-Feira antes de ligar na escola.
 Uso: python check_jarvis.py
 """
 from __future__ import annotations
@@ -35,7 +35,7 @@ def check(label: str, ok: bool, detail: str = "", warn: bool = False):
 
 print()
 print("=" * 58)
-print("  Friday -- Diagnostico do Sistema")
+print("  Sexta-Feira -- Diagnostico do Sistema")
 print("=" * 58)
 
 # ── 1. Python ─────────────────────────────────────────────
@@ -48,8 +48,6 @@ print("\n[2] Dependencias")
 deps = {"fastapi": "FastAPI", "uvicorn": "Uvicorn", "httpx": "httpx"}
 optional = {
     "sqlalchemy":           "SQLAlchemy",
-    "chromadb":             "ChromaDB (RAG)",
-    "sentence_transformers":"sentence-transformers (RAG embeddings)",
     "faster_whisper":       "faster-whisper (STT)",
     "edge_tts":             "edge-tts (TTS)",
     "sounddevice":          "sounddevice (microfone)",
@@ -140,7 +138,7 @@ else:
 print()
 print("=" * 58)
 if _issues == 0:
-    print(f"  OK  Friday pronta! ({_warns} aviso(s))")
+    print(f"  OK  Sexta-Feira pronta! ({_warns} aviso(s))")
     print("  Execute: ./start.sh  (Linux)  |  start.bat  (Windows)")
 else:
     print(f"  ERRO: {_issues} problema(s) critico(s), {_warns} aviso(s).")

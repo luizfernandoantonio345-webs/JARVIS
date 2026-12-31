@@ -296,7 +296,7 @@ def test_pedido_longo_vai_em_partes_sem_perder_item(monkeypatch):
 @pytest.mark.parametrize("q,sim", [
     ("me lembra de pagar a conta", True), ("acha meu currículo", True), ("manda um email pro João", True),
     ("o que eu te falei sobre o projeto?", True), ("o que é um lembrete?", False), ("qual a capital da França?", False),
-    ("como faço para criar uma tarefa no Trello?", False), ("bom dia Friday", False), ("```\nabrir()\n``` abre", False),
+    ("como faço para criar uma tarefa no Trello?", False), ("bom dia Sexta-Feira", False), ("```\nabrir()\n``` abre", False),
 ])
 def test_quer_acao(q, sim):
     assert agir.quer_acao(q) is sim

@@ -104,8 +104,8 @@ def _ocr() -> Achado:
 
 
 def _visao() -> Achado:
-    from extras._ver_tela.leitura import modelo_visao
-    m = modelo_visao()
+    from ai.modelos import visao_local
+    m = visao_local()
     return bool(m), m, "baixe um modelo de visão", "ollama pull qwen2.5vl:3b"
 
 
@@ -139,7 +139,7 @@ def _celular() -> Achado:
 def _push() -> Achado:
     from services import notificacoes
     n = len(notificacoes.aparelhos())
-    return n > 0, f"{n} {'aparelho' if n == 1 else 'aparelhos'}", "abra a Friday no celular e aceite os avisos", ""
+    return n > 0, f"{n} {'aparelho' if n == 1 else 'aparelhos'}", "abra a Sexta-Feira no celular e aceite os avisos", ""
 
 
 # id, nome, essencial, como pode ser chamado em "como configuro ...?", quem confere
@@ -168,7 +168,7 @@ def conferir(so: str = "") -> list[dict]:
             ligado, detalhe, passo, comando = f()
         except Exception as e:
             log.warning("[PASSOS] %s: %s", id_, type(e).__name__)
-            ligado, detalhe, passo, comando = False, "", "não consegui conferir; veja o registro da Friday", ""
+            ligado, detalhe, passo, comando = False, "", "não consegui conferir; veja o registro da Sexta-Feira", ""
         lista.append({"id": id_, "nome": nome, "essencial": essencial, "ligado": ligado,
                       "detalhe": detalhe if ligado else "", "passo": "" if ligado else passo, "comando": "" if ligado else comando})
     return lista

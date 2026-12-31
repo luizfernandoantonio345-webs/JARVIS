@@ -1,5 +1,5 @@
 """
-Log das acoes que a Friday faz: da v6 (limpeza, encerrar processo, desativar
+Log das acoes que a Sexta-Feira faz: da v6 (limpeza, encerrar processo, desativar
 inicializacao, atalhos) e da conversa (area "friday": ferramentas e regras
 fixas). Uma linha por acao, em data/v6.db, tambem no log do backend. Nunca
 grava segredo: so o que foi feito e o resultado. Ficam as ultimas MAX_ROWS.

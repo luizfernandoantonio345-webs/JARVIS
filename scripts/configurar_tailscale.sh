@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Liga a Friday ao Tailscale: acesso pelo iPhone/notebook, em casa e na rua,
-# com HTTPS valido e SEM abrir a Friday para a internet ou para a rede de casa.
+# Liga a Sexta-Feira ao Tailscale: acesso pelo iPhone/notebook, em casa e na rua,
+# com HTTPS valido e SEM abrir a Sexta-Feira para a internet ou para a rede de casa.
 #
 #   ./scripts/configurar_tailscale.sh            configura
-#   ./scripts/configurar_tailscale.sh desligar   tira a Friday do Tailscale
+#   ./scripts/configurar_tailscale.sh desligar   tira a Sexta-Feira do Tailscale
 #
-# Como funciona: a Friday continua escutando so em 127.0.0.1. O "tailscale
+# Como funciona: a Sexta-Feira continua escutando so em 127.0.0.1. O "tailscale
 # serve" (NAO o "funnel", que seria publico) recebe as conexoes dos SEUS
 # aparelhos na rede privada do Tailscale, com certificado HTTPS de verdade, e
-# repassa para a Friday. Ninguem fora da sua conta Tailscale alcanca.
+# repassa para a Sexta-Feira. Ninguem fora da sua conta Tailscale alcanca.
 #
 # Antes (uma vez), num terminal normal:
 #   curl -fsSL https://tailscale.com/install.sh | sh
@@ -28,7 +28,7 @@ command -v tailscale >/dev/null || die "Tailscale não instalado." \
 PORTA="$(grep -E '^JARVIS_PORT=' "$RAIZ/.env" 2>/dev/null | tail -n1 | cut -d= -f2-)"; PORTA="${PORTA:-8000}"
 
 if [[ "${1:-}" == "desligar" ]]; then
-    tailscale serve reset && ok "Friday fora do Tailscale (só neste PC de novo)."
+    tailscale serve reset && ok "Sexta-Feira fora do Tailscale (só neste PC de novo)."
     exit 0
 fi
 
@@ -39,7 +39,7 @@ NOME="$(printf '%s' "$STATUS" | python3 -c 'import sys,json;print(json.load(sys.
     "Ative MagicDNS em https://login.tailscale.com/admin/dns"
 ok "PC no Tailscale: $NOME"
 
-info "publicando a Friday só para os seus aparelhos (tailscale serve)..."
+info "publicando a Sexta-Feira só para os seus aparelhos (tailscale serve)..."
 if ! tailscale serve --bg "http://127.0.0.1:$PORTA" >/tmp/jarvis-ts-serve.log 2>&1; then
     if grep -qi "operator\|access denied\|permission" /tmp/jarvis-ts-serve.log; then
         die "Sem permissão para o 'tailscale serve'." "Rode uma vez:  sudo tailscale set --operator=\$USER"
@@ -49,18 +49,18 @@ if ! tailscale serve --bg "http://127.0.0.1:$PORTA" >/tmp/jarvis-ts-serve.log 2>
     fi
     die "tailscale serve falhou:" "$(cat /tmp/jarvis-ts-serve.log)"
 fi
-ok "https://$NOME → Friday (porta $PORTA, só na sua rede Tailscale)"
+ok "https://$NOME → Sexta-Feira (porta $PORTA, só na sua rede Tailscale)"
 
-# Sites/apps que a Friday cria (servidor proprio em 127.0.0.1:8010, outra
-# origem: o codigo gerado nao roda dentro da Friday) -> https://$NOME:8443
+# Sites/apps que a Sexta-Feira cria (servidor proprio em 127.0.0.1:8010, outra
+# origem: o codigo gerado nao roda dentro da Sexta-Feira) -> https://$NOME:8443
 PORTA_CRIACOES="$(grep -E '^JARVIS_CRIACOES_PORTA=' "$RAIZ/.env" 2>/dev/null | tail -n1 | cut -d= -f2-)"; PORTA_CRIACOES="${PORTA_CRIACOES:-8010}"
 if tailscale serve --bg --https=8443 "http://127.0.0.1:$PORTA_CRIACOES" >/tmp/jarvis-ts-serve.log 2>&1; then
-    ok "https://$NOME:8443 → sites e apps criados pela Friday"
+    ok "https://$NOME:8443 → sites e apps criados pela Sexta-Feira"
 else
     info "não publiquei os sites criados (porta 8443): $(head -c 200 /tmp/jarvis-ts-serve.log)"
 fi
 
-# O navegador do iPhone manda Origin https://<pc>.ts.net: a Friday precisa
+# O navegador do iPhone manda Origin https://<pc>.ts.net: a Sexta-Feira precisa
 # aceitar essa origem (anti-CSRF / WebSocket), e so ela.
 ORIGEM="https://$NOME"
 ATUAL="$(grep -E '^JARVIS_CORS_ORIGINS=' "$RAIZ/.env" | tail -n1 | cut -d= -f2- || true)"
@@ -78,7 +78,7 @@ fi
 if systemctl --user is-active --quiet jarvis.service; then
     systemctl --user restart jarvis.service
     for _ in $(seq 1 120); do curl -s --connect-timeout 2 "http://127.0.0.1:$PORTA/health" >/dev/null && break; sleep 1; done
-    ok "Friday reiniciada"
+    ok "Sexta-Feira reiniciada"
 fi
 
 if curl -s --max-time 10 "https://$NOME/health" >/dev/null; then
@@ -92,8 +92,8 @@ cat <<EOF
   No iPhone:
     1. Instale o app Tailscale (App Store) e entre com a MESMA conta.
     2. No Safari, abra:  https://$NOME
-    3. Compartilhar → "Adicionar à Tela de Início": vira um app "Friday".
-    4. Toque no botão do microfone para falar (no iPhone o "Friday" falado
+    3. Compartilhar → "Adicionar à Tela de Início": vira um app "Sexta-Feira".
+    4. Toque no botão do microfone para falar (no iPhone o "Sexta-Feira" falado
        não é ouvido em segundo plano; o microfone é por toque).
 
   Os comandos do iPhone rodam NO PC (abrir app, tocar no Spotify do PC...),

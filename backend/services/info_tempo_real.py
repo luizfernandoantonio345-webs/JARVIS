@@ -1,4 +1,4 @@
-"""Informacao em tempo real para a Friday: clima, cotacoes e noticias.
+"""Informacao em tempo real para a Sexta-Feira: clima, cotacoes e noticias.
 
 So servicos gratuitos, sem chave e sem conta:
   - clima:    Open-Meteo (geocoding + previsao)      https://open-meteo.com

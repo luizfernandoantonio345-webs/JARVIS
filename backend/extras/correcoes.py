@@ -394,7 +394,7 @@ def conferir() -> list[dict]:
     casos, novas = [], []
     for i, frase, pedido, _ in reversed(regras()):
         falhas = []
-        for dita in (frase, f"Friday, {frase}, por favor"):
+        for dita in (frase, f"Sexta-Feira, {frase}, por favor"):
             r = regra_para(dita)
             if not r or r[1] != pedido:
                 falhas.append(f"“{dita}” não vira mais “{pedido}”")

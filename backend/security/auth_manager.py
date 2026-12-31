@@ -1,5 +1,5 @@
 """
-Friday Auth Manager — Autenticação criptografada com tokens HMAC-SHA256.
+Sexta-Feira Auth Manager — Autenticação criptografada com tokens HMAC-SHA256.
 
 Sistema de token único por dispositivo:
 - Token gerado a partir da JARVIS_SECRET_KEY (AES-256 seed)
@@ -23,7 +23,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
-import os
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -48,7 +47,7 @@ class TokenInfo:
 
 
 class AuthManager:
-    """Gerencia tokens de acesso criptografados da Friday."""
+    """Gerencia tokens de acesso criptografados da Sexta-Feira."""
 
     def __init__(self, secret_key: str):
         if not secret_key or len(secret_key) < 16:
@@ -297,15 +296,3 @@ class AuthManager:
 # ── Singleton ──────────────────────────────────────────────────────────────────
 
 _manager: Optional[AuthManager] = None
-
-
-def get_auth_manager() -> AuthManager:
-    global _manager
-    if _manager is None:
-        from config import get_config
-        cfg = get_config()
-        secret = getattr(cfg, "secret_key", "") or os.getenv("JARVIS_SECRET_KEY", "")
-        if not secret:
-            raise RuntimeError("JARVIS_SECRET_KEY não configurada — execute setup_security.bat")
-        _manager = AuthManager(secret)
-    return _manager

@@ -151,8 +151,8 @@ def test_eco_do_prompt_com_nomes_do_dono(monkeypatch):
     monkeypatch.setattr(st, "_nomes", ["agenda", "loja virtual", "Gabriela"])
     assert st._eco_do_vocabulario("agenda, loja virtual, Gabriela.")
     assert st._eco_do_vocabulario("WhatsApp, Chrome, Gmail. agenda")
-    assert not st._eco_do_vocabulario("Friday, agenda")
-    assert not st._eco_do_vocabulario("Friday, abre a loja virtual no Chrome")
+    assert not st._eco_do_vocabulario("Sexta-Feira, agenda")
+    assert not st._eco_do_vocabulario("Sexta-Feira, abre a loja virtual no Chrome")
 
 
 # ── segunda tentativa ────────────────────────────────────────────────────────
@@ -186,32 +186,32 @@ def _ouvir(monkeypatch, w, **k):
 
 
 def test_troca_quando_a_confianca_sobe(monkeypatch):
-    w = _Whisper(("Friday, abre o espotifai", 0.45), ("Friday, abre o Spotify", 0.8))
+    w = _Whisper(("Sexta-Feira, abre o espotifai", 0.45), ("Sexta-Feira, abre o Spotify", 0.8))
     r = _ouvir(monkeypatch, w)
-    assert r["text"] == "Friday, abre o Spotify" and r["segunda"] is True and w.beams == [5, st.SEGUNDA_BEAM]
+    assert r["text"] == "Sexta-Feira, abre o Spotify" and r["segunda"] is True and w.beams == [5, st.SEGUNDA_BEAM]
     assert r["accepted"] and r["duration"] and "ruido_db" in r
 
 
 @pytest.mark.parametrize("segunda", [
-    ("Friday, abre o Shopify", 0.46),            # quase igual: acaso
+    ("Sexta-Feira, abre o Shopify", 0.46),            # quase igual: acaso
     ("abre o Spotify", 0.9),                     # perdeu o chamado
     ("Legendas pela comunidade Amara.org", 0.9),
     RuntimeError("CUDA out of memory"),
 ])
 def test_fica_com_a_primeira(monkeypatch, segunda):
-    r = _ouvir(monkeypatch, _Whisper(("Friday, abre o Spotify", 0.45), segunda))
-    assert r["text"] == "Friday, abre o Spotify" and r["confidence"] == 0.45 and r["segunda"] is False
+    r = _ouvir(monkeypatch, _Whisper(("Sexta-Feira, abre o Spotify", 0.45), segunda))
+    assert r["text"] == "Sexta-Feira, abre o Spotify" and r["confidence"] == 0.45 and r["segunda"] is False
 
 
 def test_recusada_pode_ser_salva(monkeypatch):
-    r = _ouvir(monkeypatch, _Whisper(("Friday, abre", 0.3), ("Friday, abre o Chrome", 0.7)))
+    r = _ouvir(monkeypatch, _Whisper(("Sexta-Feira, abre", 0.3), ("Sexta-Feira, abre o Chrome", 0.7)))
     assert r["accepted"] and r["reason"] == "ok"
 
 
 @pytest.mark.parametrize("texto,conf,env", [
-    ("Friday, abre o Spotify", 0.8, None),       # ja confiavel
+    ("Sexta-Feira, abre o Spotify", 0.8, None),       # ja confiavel
     ("e agora as notícias do esporte", 0.45, None),   # TV: nao gasta a GPU
-    ("Friday, abre o Spotify", 0.45, "0"),
+    ("Sexta-Feira, abre o Spotify", 0.45, "0"),
 ])
 def test_nao_tenta_de_novo(monkeypatch, texto, conf, env):
     if env:
@@ -228,7 +228,7 @@ def test_depois_do_bipe_nao_precisa_do_nome(monkeypatch):
 def test_segunda_tentativa_tem_limite_de_tempo(monkeypatch):
     monkeypatch.setattr(st, "SEGUNDA_BEAM_S", 0.1)
     t0 = time.monotonic()
-    r = _ouvir(monkeypatch, _Whisper(("Friday, abre", 0.45), ("Friday, abre o Chrome", 0.9), demora=0.6))
+    r = _ouvir(monkeypatch, _Whisper(("Sexta-Feira, abre", 0.45), ("Sexta-Feira, abre o Chrome", 0.9), demora=0.6))
     assert r["segunda"] is False and time.monotonic() - t0 < 0.5
     with st._segunda_ocupada:                    # a atrasada solta a trava ao terminar
         pass
@@ -236,13 +236,13 @@ def test_segunda_tentativa_tem_limite_de_tempo(monkeypatch):
 
 def test_modelo_maior_so_depois_da_previa(monkeypatch):
     monkeypatch.setenv("JARVIS_STT_SEGUNDA", "medium")
-    grande = _Whisper(("Friday, abre o Chrome", 0.9))
+    grande = _Whisper(("Sexta-Feira, abre o Chrome", 0.9))
     monkeypatch.setitem(st._segunda_modelos, "medium", grande)
-    w = _Whisper(("Friday, abre o cromo", 0.45))
+    w = _Whisper(("Sexta-Feira, abre o cromo", 0.45))
     previa = _ouvir(monkeypatch, w, guardar=False)
     assert previa["confidence"] == 0.45 and grande.beams == [] and w.beams == [5]
     final = st.melhorar(_wav(_fala()), previa)
-    assert final["text"] == "Friday, abre o Chrome" and grande.beams == [5]
+    assert final["text"] == "Sexta-Feira, abre o Chrome" and grande.beams == [5]
     assert st.melhorar(b"", final) is final      # uma vez so
 
 
@@ -256,7 +256,7 @@ def test_modelo_maior_ausente_nao_baixa_e_usa_beam(monkeypatch):
     monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=falta))
     monkeypatch.setenv("JARVIS_STT_SEGUNDA", "medium")
     monkeypatch.setattr(st, "_segunda_modelos", {})
-    r = _ouvir(monkeypatch, _Whisper(("Friday, abre", 0.45), ("Friday, abre o Chrome", 0.8)))
+    r = _ouvir(monkeypatch, _Whisper(("Sexta-Feira, abre", 0.45), ("Sexta-Feira, abre o Chrome", 0.8)))
     assert r["segunda"] is True
     fim = time.time() + 3
     while st._segunda_modelos["medium"] is not None and time.time() < fim:
@@ -374,34 +374,34 @@ def _escuta(monkeypatch, falas, *, sem_janela=False, antes=None):
 
 
 def test_acao_mal_ouvida_vira_pergunta(monkeypatch):
-    assert _escuta(monkeypatch, [("Friday, abre o Spotify.", 0.43)]) == ["abre o Spotify"]
+    assert _escuta(monkeypatch, [("Sexta-Feira, abre o Spotify.", 0.43)]) == ["abre o Spotify"]
     assert em._duvida["cmd"] == "abre o Spotify"
 
 
-@pytest.mark.parametrize("fala", ["Friday, VESHO, VIAMOIRO", "abre o Spotify", "Friday, abre o", "Friday."])
+@pytest.mark.parametrize("fala", ["Sexta-Feira, VESHO, VIAMOIRO", "abre o Spotify", "Sexta-Feira, abre o", "Sexta-Feira."])
 def test_o_resto_mal_ouvido_continua_ignorado(monkeypatch, fala):
     assert _escuta(monkeypatch, [(fala, 0.43)]) == [] and em._duvida is None
 
 
 def test_confianca_normal_age_sem_perguntar(monkeypatch):
-    assert _escuta(monkeypatch, [("Friday, abre o Spotify.", 0.52)]) == ["abre o Spotify"] and em._duvida is None
+    assert _escuta(monkeypatch, [("Sexta-Feira, abre o Spotify.", 0.52)]) == ["abre o Spotify"] and em._duvida is None
 
 
 def test_para_nunca_e_perguntado(monkeypatch):
     def falando(e):
         e.voz("tocando", "uma resposta comprida")
         e.voz_desde -= 5
-    assert _escuta(monkeypatch, [("Friday, chega!", 0.4)], antes=falando) == ["chega"] and em._duvida is None
-    assert _escuta(monkeypatch, [("Friday, para.", 0.9)]) == ["para"]
+    assert _escuta(monkeypatch, [("Sexta-Feira, chega!", 0.4)], antes=falando) == ["chega"] and em._duvida is None
+    assert _escuta(monkeypatch, [("Sexta-Feira, para.", 0.9)]) == ["para"]
 
 
 def test_sem_janela_aceita_o_sim_sem_o_nome_e_ignora_a_tv(monkeypatch):
-    feitos = _escuta(monkeypatch, [("Friday, abre o Spotify", 0.43), ("e o gol do Cruzeiro", 0.9), ("Sim.", 0.8)], sem_janela=True)
+    feitos = _escuta(monkeypatch, [("Sexta-Feira, abre o Spotify", 0.43), ("e o gol do Cruzeiro", 0.9), ("Sim.", 0.8)], sem_janela=True)
     assert feitos == ["abre o Spotify", "Sim"]
 
 
 def test_com_janela_quem_ouve_o_sim_e_ela(monkeypatch):
-    assert _escuta(monkeypatch, [("Friday, abre o Spotify", 0.43), ("Sim.", 0.8)]) == ["abre o Spotify"]
+    assert _escuta(monkeypatch, [("Sexta-Feira, abre o Spotify", 0.43), ("Sim.", 0.8)]) == ["abre o Spotify"]
 
 
 # ── diagnostico ──────────────────────────────────────────────────────────────
@@ -421,7 +421,7 @@ def test_guarda_so_numeros_e_so_as_ultimas_50(monkeypatch):
 
 def test_mede_o_que_foi_dito_a_ela(monkeypatch):
     monkeypatch.setenv("JARVIS_STT_SEGUNDA", "0")
-    _ouvir(monkeypatch, _Whisper(("Friday, abre o Chrome", 0.7)))
+    _ouvir(monkeypatch, _Whisper(("Sexta-Feira, abre o Chrome", 0.7)))
     _ouvir(monkeypatch, _Whisper(("notícias do esporte", 0.7)))
     d = em.diagnostico()
     assert d["frases"] == 1 and d["confianca"] == 70 and d["fala_db"] < 0
@@ -441,7 +441,7 @@ def test_sugestao(monkeypatch, medida, filtro, trecho):
     assert trecho in em.diagnostico()["sugestao"]
 
 
-@pytest.mark.parametrize("q", ["Friday, como está meu microfone?", "meu microfone está ruim", "você está me ouvindo bem?",
+@pytest.mark.parametrize("q", ["Sexta-Feira, como está meu microfone?", "meu microfone está ruim", "você está me ouvindo bem?",
                                "faz um diagnóstico do microfone", "testa o microfone"])
 def test_pergunta_na_conversa(q):
     _medir()

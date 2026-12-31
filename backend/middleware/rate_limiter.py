@@ -1,35 +1,17 @@
 """
-Rate limiting middleware for Friday.
+Rate limiting middleware for Sexta-Feira.
 Prevents abuse of API endpoints.
 """
 import time
 from typing import Callable, Dict, Optional, Tuple
 
-from fastapi import FastAPI, Request
+from fastapi import Request
 from fastapi.responses import JSONResponse
-from slowapi import Limiter
-from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 
 class RateLimitConfig:
     """Configuration for rate limiting."""
-
-    # Default limits (requests per minute)
-    LIMITS = {
-        "/health": "1000/minute",  # Health checks are cheap
-        "/chat": "60/minute",  # conversa por voz passa facil de 10 por minuto
-        "/chat/process": "60/minute",
-        "/chat/stream": "60/minute",
-        "/autodev": "3/minute",  # Code generation is very expensive
-        "/autodev/start": "1/minute",
-        "/autonomy/start": "1/minute",  # One per 5 min recommended
-        "/memory/save": "30/minute",  # Memory operations
-        "/browser": "20/minute",  # Browser automation
-        "/computer": "20/minute",  # System control
-        "/shell": "5/minute",  # Dangerous - very limited
-        "default": "100/minute",  # Default for other endpoints
-    }
 
     # Session-based limits
     SESSION_LIMITS = {
@@ -82,22 +64,6 @@ class SessionRateLimiter:
         requests.append(now)
         return True, None
 
-    async def cleanup_old_sessions(self, max_age: int = 3600) -> None:
-        """Remove sessions older than max_age seconds."""
-        now = time.time()
-        old_sessions = [
-            sid
-            for sid, data in self.sessions.items()
-            if all(
-                (now - ts) > max_age
-                for endpoint_reqs in data.values()
-                for ts in endpoint_reqs
-            )
-        ]
-        for sid in old_sessions:
-            del self.sessions[sid]
-
-
 # Global instance
 session_limiter = SessionRateLimiter()
 
@@ -145,53 +111,3 @@ async def rate_limit_middleware(request: Request, call_next: Callable):
     # Continue with request
     response = await call_next(request)
     return response
-
-
-def setup_rate_limiting(app: FastAPI) -> Limiter:
-    """
-    Setup rate limiting for FastAPI app.
-
-    Returns:
-        Configured Limiter instance
-    """
-    limiter = Limiter(key_func=get_remote_address)
-    app.state.limiter = limiter
-    app.add_exception_handler(
-        RateLimitExceeded, _rate_limit_exceeded_handler
-    )
-    return limiter
-
-
-async def _rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):
-    """Handle rate limit exceeded errors."""
-    return JSONResponse(
-        {
-            "error": "Rate limit exceeded",
-            "detail": str(exc.detail),
-            "status": "rate_limited",
-        },
-        status_code=429,
-        headers={"Retry-After": "60"},
-    )
-
-
-# Decorator for manual rate limiting
-def rate_limited(limit: str):
-    """
-    Decorator for rate limiting a specific route.
-
-    Usage:
-        @app.post("/expensive")
-        @rate_limited("1/minute")
-        async def expensive_operation():
-            pass
-    """
-
-    def decorator(func: Callable) -> Callable:
-        async def wrapper(*args, **kwargs):
-            # This would integrate with limiter from app state
-            return await func(*args, **kwargs)
-
-        return wrapper
-
-    return decorator

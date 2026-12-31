@@ -1,5 +1,5 @@
 """
-Testes dos agentes Friday — 100+ casos: registry, BaseAgent, contratos, roteamento, API.
+Testes dos agentes Sexta-Feira — 100+ casos: registry, BaseAgent, contratos, roteamento, API.
 """
 from __future__ import annotations
 import sys, os

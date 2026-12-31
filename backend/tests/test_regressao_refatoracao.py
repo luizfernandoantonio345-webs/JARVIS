@@ -121,13 +121,13 @@ def test_modelo_fora_do_ar_vira_erro_e_nao_e_gravado(monkeypatch):
     monkeypatch.setattr(cs, "_persist_response", lambda *a, **k: gravados.append(a))
 
     def fora(msgs):
-        raise OllamaIndisponivel("Friday offline - Ollama nao responde")
+        raise OllamaIndisponivel("Sexta-Feira offline - Ollama nao responde")
         yield  # pragma: no cover
     monkeypatch.setattr(cs, "call_llm_stream", fora)
     evs = list(cs.process_message_stream("explica recursão", "t-reg"))
     assert evs[-1]["type"] == "error" and "offline" in evs[-1]["detail"]
     assert gravados == []
-    assert cs.coletar(evs)["response"].startswith("Friday offline")
+    assert cs.coletar(evs)["response"].startswith("Sexta-Feira offline")
 
 
 # ── 9. um pedido ao Ollama, sempre com o mesmo contexto e keep_alive ─────────
@@ -235,7 +235,7 @@ def test_chat_sincrono_usa_o_mesmo_caminho(client, monkeypatch):
     assert r["response"] == "Card longo." and r["fala"] == "Curto."
 
 
-# ── Bancada de pentest com porta ocupada nao derruba a Friday ────────────────
+# ── Bancada de pentest com porta ocupada nao derruba a Sexta-Feira ────────────────
 
 def test_bancada_com_porta_ocupada_nao_sobe_e_nao_derruba(monkeypatch):
     """Com a 8077 ocupada (segunda instancia), o uvicorn da bancada fazia

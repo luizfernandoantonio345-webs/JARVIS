@@ -206,7 +206,7 @@ def _perguntar(pergunta: str) -> tuple[str, int]:
     from services import chat_service as cs
     t0 = time.monotonic()
     r = cs.coletar(cs.responder(pergunta, SESSAO + uuid.uuid4().hex[:8]))
-    if r["erro"] or r["response"].startswith("Friday offline"):
+    if r["erro"] or r["response"].startswith("Sexta-Feira offline"):
         raise ModeloFora(r["erro"] or "sem modelo")
     return r["response"], int((time.monotonic() - t0) * 1000)
 

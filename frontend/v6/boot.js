@@ -1,4 +1,4 @@
-// Friday v6 — ponto de entrada.
+// Sexta-Feira v6 — ponto de entrada.
 //
 // Com todas as feature flags desligadas este arquivo so faz GET /api/features
 // e termina: nenhum CSS, DOM ou listener novo, e a interface e a da v5.
@@ -45,7 +45,7 @@ function loadCss() {
 function buildSidebar() {
   const nav = document.createElement('nav');
   nav.id = 'v6-nav';
-  nav.setAttribute('aria-label', 'Menu da Friday');
+  nav.setAttribute('aria-label', 'Menu da Sexta-Feira');
   nav.innerHTML = PAGES.filter(visible).map((p) => `
     <a href="#/${p.id}" data-page="${p.id}" title="${esc(p.label)}">
       <span class="v6-ico" aria-hidden="true">${p.icon}</span><span class="v6-lbl">${esc(p.label)}</span>
@@ -101,8 +101,8 @@ async function openPage(id) {
       const text = document.getElementById('cmdtext');
       if (input) input.classList.add('show');
       if (text) text.focus();
-    } else if (id === 'memory' && typeof window.openMemModal === 'function') {
-      window.openMemModal();
+    } else if (id === 'memory' && window.JarvisMemoria) {
+      window.JarvisMemoria.abrir();
     }
     return;
   }
@@ -139,7 +139,7 @@ function paletteItems() {
     kind: 'Página', label: p.label, run: () => navigate(p.id),
   }));
   items.push(
-    { kind: 'Configuração', label: 'Painel de configurações da Friday', run: () => window.toggleSettings && window.toggleSettings() },
+    { kind: 'Configuração', label: 'Painel de configurações da Sexta-Feira', run: () => window.toggleSettings && window.toggleSettings() },
     { kind: 'Configuração', label: 'Feature flags da v6', run: () => navigate('settings') },
   );
   for (const c of state.commands) {
@@ -168,7 +168,7 @@ function openPalette() {
     palette = document.createElement('div');
     palette.id = 'v6-palette';
     palette.innerHTML = `<div class="v6-pal-box" role="dialog" aria-label="Busca global">
-      <input type="text" placeholder="Buscar páginas, comandos e configurações… (Enter manda à Friday)" aria-label="Buscar">
+      <input type="text" placeholder="Buscar páginas, comandos e configurações… (Enter manda à Sexta-Feira)" aria-label="Buscar">
       <ul role="listbox"></ul></div>`;
     document.body.appendChild(palette);
     palette.addEventListener('click', (e) => { if (e.target === palette) closePalette(); });
@@ -195,7 +195,7 @@ function renderPalette() {
   palette.querySelector('ul').innerHTML = filtered.map((it, i) => `
     <li role="option" data-i="${i}" class="${i === 0 ? 'sel' : ''}">
       <span class="v6-kind">${esc(it.kind)}</span>${esc(it.label)}</li>`).join('')
-    || '<li class="v6-muted">Nada encontrado. Enter envia a frase à Friday.</li>';
+    || '<li class="v6-muted">Nada encontrado. Enter envia a frase à Sexta-Feira.</li>';
   palette.querySelectorAll('li[data-i]').forEach((li) => {
     li.addEventListener('click', () => { closePalette(); filtered[+li.dataset.i].run(); });
   });
@@ -249,7 +249,7 @@ function bindUiEvents() {
     }
     if (d.toast) window.showToast && window.showToast(d.toast, d.level || 'info');
     if (d.notify && 'Notification' in window && Notification.permission === 'granted') {
-      try { new Notification('Friday', { body: d.notify }); } catch { /* sem notificacao nativa */ }
+      try { new Notification('Sexta-Feira', { body: d.notify }); } catch { /* sem notificacao nativa */ }
     }
     if (d.speak && window.JarvisTTS) {
       try { window.JarvisTTS.falar(d.speak); } catch { /* TTS indisponivel */ }

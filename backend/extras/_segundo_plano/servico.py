@@ -1,6 +1,6 @@
 """Quem executa as tarefas longas: fila, progresso, cancelamento e aviso no fim.
 
-A base e a fila que ja existia (routes/tasks.py): mesma tabela, mesmos estados e
+A base e a fila que ja existia (services/fila_tarefas.py): mesma tabela, mesmos estados e
 mesma marca de "interrompida por reinicio"; o que roda aqui aparece em GET /tasks
 e o DELETE de la tambem cancela. O que ela nao tinha, e esta aqui, e o executor:
 o antigo roda dentro do laco do servidor, so com cinco tipos fixos, e "cancelar"
@@ -47,7 +47,7 @@ class FilaCheia(RuntimeError):
 
 
 def _base():
-    from routes import tasks
+    from services import fila_tarefas as tasks
     return tasks
 
 
@@ -178,7 +178,7 @@ def aviso(reg: dict) -> str:
 
 
 def _contar(reg: dict, texto: str) -> None:
-    """Fala uma vez so. Ninguem para ouvir: fica para quando a Friday voltar."""
+    """Fala uma vez so. Ninguem para ouvir: fica para quando a Sexta-Feira voltar."""
     with _trava:
         if reg["payload"].get("contado"):
             return

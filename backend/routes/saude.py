@@ -91,8 +91,8 @@ def _escuta() -> dict:
     from voice_v2.escuta_local import instancia
     e = instancia()
     if not e or not e.ativo:
-        return {"nome": "Escuta local", "ok": False, "detalhe": "desligada: \"Friday\" usa o Chrome"}
-    return {"nome": "Escuta local", "ok": True, "detalhe": "\"Friday\" ouvido no PC (sem Google)"}
+        return {"nome": "Escuta local", "ok": False, "detalhe": "desligada: \"Sexta-Feira\" usa o Chrome"}
+    return {"nome": "Escuta local", "ok": True, "detalhe": "\"Sexta-Feira\" ouvido no PC (sem Google)"}
 
 
 def _backup() -> dict:
@@ -113,7 +113,7 @@ def _avisos() -> dict:
 
 
 def _isolamento() -> dict:
-    """Codigo que a Friday escreve so roda isolado. No servico, o AppArmor do
+    """Codigo que a Sexta-Feira escreve so roda isolado. No servico, o AppArmor do
     Ubuntu 24.04 exige o perfil do bwrap (scripts/isolamento_bwrap.sh)."""
     from services import programador
     i = programador.isolamento()

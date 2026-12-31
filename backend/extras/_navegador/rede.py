@@ -6,7 +6,7 @@ por dias, entao: o nome e resolvido uma vez, todos os IPs sao conferidos, a cone
 vai para o IP conferido (DNS que muda no meio nao engana) e cada redirecionamento
 passa por tudo outra vez.
 
-A Friday se identifica e respeita o robots.txt. Captcha, login e bloqueio nunca sao
+A Sexta-Feira se identifica e respeita o robots.txt. Captcha, login e bloqueio nunca sao
 contornados: viram Falha com `definitiva=True`.
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ from email.utils import parsedate_to_datetime
 
 from services import internet
 
-AGENTE = "Mozilla/5.0 (compatible; FridayAssistente/1.0; uso pessoal)"
+AGENTE = "Mozilla/5.0 (compatible; SextaFeiraAssistente/1.0; uso pessoal)"
 MAX_BYTES = internet.MAX_BYTES
 TEMPO_S = 6.0                 # sem receber nada
 TOTAL_S = 15.0                # a leitura inteira, com redirecionamentos
@@ -224,7 +224,7 @@ def _permite(url: str, prazo: float) -> bool:
         if len(_robots) > 200:
             _robots.clear()
         guardado = _robots[raiz] = (time.time(), regras)
-    return guardado[1].can_fetch("FridayAssistente", url)
+    return guardado[1].can_fetch("SextaFeiraAssistente", url)
 
 
 _CAPTCHA = re.compile(r"captcha|verify (?:that )?you are (?:a )?human|are you a robot|n[aã]o sou um rob[oôó]|just a moment|"

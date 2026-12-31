@@ -269,7 +269,7 @@ def ronda() -> None:
         prova.rodar(voltou)
     elif 8 <= time.localtime().tm_hour < 22 and (txt := prova.aviso_pendente()):
         from services import notificacoes
-        notificacoes.enviar_em_segundo_plano("Friday: piorei na prova da semana", txt)
+        notificacoes.enviar_em_segundo_plano("Sexta-Feira: piorei na prova da semana", txt)
 
 
 async def laco() -> None:

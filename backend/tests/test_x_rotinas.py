@@ -17,7 +17,7 @@ SEG8 = datetime(2027, 1, 4, 8, 0)            # segunda-feira
 
 @pytest.fixture
 def pc(tmp_path, monkeypatch):
-    """Friday inteira, com o PC trocado por uma lista e o relogio na mao."""
+    """Sexta-Feira inteira, com o PC trocado por uma lista e o relogio na mao."""
     monkeypatch.setenv("JARVIS_EXTRAS_DIR", str(tmp_path / "x"))
     monkeypatch.setenv("JARVIS_CADERNO", "1")
     monkeypatch.setenv("JARVIS_CONHECIMENTO", "1")
@@ -73,7 +73,7 @@ def cria(texto):
 
 @pytest.mark.parametrize("frase, hora, dias, pedidos", [
     ("todo dia útil às 8h, abre o VS Code e me diz a agenda", "08:00", "01234", ["abre o VS Code", "me diz a agenda"]),
-    ("Friday, todo dia às 8h abre o VS Code.", "08:00", "0123456", ["abre o VS Code"]),
+    ("Sexta-Feira, todo dia às 8h abre o VS Code.", "08:00", "0123456", ["abre o VS Code"]),
     ("abre o VS Code todo dia às 8h", "08:00", "0123456", ["abre o VS Code"]),
     ("às 7h30 de segunda a sexta me fala a previsão e as notícias", "07:30", "01234", ["me fala a previsão", "me fala as notícias"]),
     ("toda terça e quinta às 8 da noite toca Jorge e Mateus", "20:00", "13", ["toca Jorge e Mateus"]),
@@ -84,7 +84,7 @@ def cria(texto):
     ("abre o VS Code todo dia às 8h e me diz a agenda", "08:00", "0123456", ["abre o VS Code", "me diz a agenda"]),
     ("todo dia às 8h me lembra de beber água e abre o VS Code", "08:00", "0123456", ["me lembra de beber água", "abre o VS Code"]),
     ("cria uma rotina chamada estudo: todo dia às 19h, abre o VS Code", "19:00", "0123456", ["abre o VS Code"]),
-    ("Friday, cria uma rotina da manhã às 7h de segunda a sexta: abre o VS Code e toca lo-fi", "07:00", "01234", ["abre o VS Code", "toca lo-fi"]),
+    ("Sexta-Feira, cria uma rotina da manhã às 7h de segunda a sexta: abre o VS Code e toca lo-fi", "07:00", "01234", ["abre o VS Code", "toca lo-fi"]),
     ("todo dia às 8h, quais são as minhas tarefas?", "08:00", "0123456", ["quais são as minhas tarefas"]),
     ("cria uma rotina para abrir o VS Code e me dizer o clima de segunda a sexta às 8h", "08:00", "01234", ["abre o VS Code", "me diz o clima"]),
 ])

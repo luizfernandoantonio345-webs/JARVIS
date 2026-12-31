@@ -29,7 +29,7 @@ def _quando(frase):
 
 @pytest.mark.parametrize("frase,hora,texto", [
     ("me lembra em 20 minutos de tirar o bolo", "28/11 14:20", "tirar o bolo"),
-    ("Friday, me lembra às 15h30 de ligar para o João", "28/11 15:30", "ligar para o joao"),
+    ("Sexta-Feira, me lembra às 15h30 de ligar para o João", "28/11 15:30", "ligar para o joao"),
     ("me lembra amanhã às 9 da reunião", "29/11 09:00", "reuniao"),
     ("me avisa daqui a uma hora e meia pra buscar as crianças", "28/11 15:30", "buscar as criancas"),
     ("me lembra em meia hora de beber água", "28/11 14:30", "beber agua"),
@@ -40,6 +40,49 @@ def _quando(frase):
 def test_lembrete(frase, hora, texto):
     i, h = _quando(frase)
     assert (i["intent"], h, i["texto"]) == ("lembrete_criar", hora, texto)
+
+
+@pytest.mark.parametrize("frase,hora,texto", [            # AGORA = sabado, 28/11, 14h
+    ("me lembra de pagar a conta na sexta-feira às 9h", "04/12 09:00", "pagar a conta"),
+    ("Sexta-feira, me lembra de pagar a conta na sexta-feira às 9h", "04/12 09:00", "pagar a conta"),
+    ("me lembra na quarta às 9h de pagar a conta", "02/12 09:00", "pagar a conta"),
+    ("me lembra de ligar pro João segunda que vem às 10h", "30/11 10:00", "ligar pro joao"),
+    ("me lembra de estudar SQL na próxima terça às 19h", "01/12 19:00", "estudar sql"),
+    ("me lembra sábado às 16h de lavar o carro", "28/11 16:00", "lavar o carro"),
+    ("me lembra sábado às 9h de lavar o carro", "05/12 09:00", "lavar o carro"),
+    ("me lembra dia 5 às 9h de pagar o aluguel", "05/12 09:00", "pagar o aluguel"),
+    ("me lembra dia 10/01 às 9h de renovar o seguro", "10/01 09:00", "renovar o seguro"),
+    ("me lembra dia 3 de fevereiro às 9h de renovar o seguro", "03/02 09:00", "renovar o seguro"),
+    ("me lembra depois de amanhã às 8h de tomar vacina", "30/11 08:00", "tomar vacina"),
+    ("me lembra amanhã às 9h da prova de sexta", "29/11 09:00", "prova de sexta"),
+    ("me lembra às 18h da segunda parcela", "28/11 18:00", "segunda parcela"),
+    ("me lembra às 18h de comprar pão na feira", "28/11 18:00", "comprar pao na feira"),
+])
+def test_o_dia_dito_vale(frase, hora, texto):
+    """No PC, em 31/12, "na sexta-feira as 9h" foi marcado para o mesmo dia, sem avisar."""
+    i, h = _quando(frase)
+    assert (i["intent"], h, i["texto"]) == ("lembrete_criar", hora, texto)
+
+
+def test_dia_sem_hora_pergunta_e_guarda_o_dia(monkeypatch):
+    i = lb.entender(ca._norm("me lembra de pagar a conta na quarta"), AGORA)
+    assert i["intent"] == "perguntar_quando" and i["data"] == "2026-12-02" and i["texto"] == "pagar a conta"
+    assert datetime.fromtimestamp(lb.quando_de("as 9", AGORA, i["data"])) == datetime(2026, 12, 2, 9)
+    assert datetime.fromtimestamp(lb.quando_de("quinta as 9h", AGORA, i["data"])) == datetime(2026, 12, 3, 9)
+    ca._perguntar("t-dia", {"intent": "lembrete_criar", "texto": "pagar a conta", "timer": False, "amanha": False, "dias": "",
+                            "data": "2099-12-02"}, "?")
+    r = ca.entender("às 9h", "t-dia")
+    assert datetime.fromtimestamp(r["quando"]) == datetime(2099, 12, 2, 9) and "data" not in r
+
+
+def test_dia_que_ja_passou_pergunta():
+    assert lb.entender(ca._norm("me lembra dia 28 às 9h de pagar a conta"), AGORA)["intent"] == "perguntar_quando"
+
+
+def test_diz_o_dia_da_semana():
+    base = AGORA.timestamp()
+    assert lb._falar_quando(datetime(2026, 12, 2, 9).timestamp(), base) == "quarta, dia 2, às 9h"
+    assert lb._falar_quando(datetime(2027, 1, 10, 9).timestamp(), base) == "dia 10/01 às 9h"
 
 
 def test_timer():
@@ -53,7 +96,7 @@ def test_pergunta_sobre_lembrete_nao_e_pedido():
 
 @pytest.mark.parametrize("resposta,hora", [
     ("daqui a 2 horas", "28/11 16:00"), ("às 18h", "28/11 18:00"), ("18 horas", "28/11 18:00"),
-    ("20 minutos", "28/11 14:20"), ("amanhã às 7", "29/11 07:00"), ("às 7 da noite", "28/11 19:00"),
+    ("20 minutos", "28/11 14:20"), ("amanhã às 7", "29/11 07:00"), ("sexta às 9h", "04/12 09:00"), ("dia 5 às 10", "05/12 10:00"), ("às 7 da noite", "28/11 19:00"),
 ])
 def test_resposta_ao_quando(resposta, hora):
     assert datetime.fromtimestamp(lb.quando_de(ca._norm(resposta), AGORA)).strftime("%d/%m %H:%M") == hora

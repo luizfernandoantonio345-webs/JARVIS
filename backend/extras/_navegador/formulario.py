@@ -1,8 +1,8 @@
-"""Preencher formulario numa janela visivel, com perfil so da Friday.
+"""Preencher formulario numa janela visivel, com perfil so da Sexta-Feira.
 
     abrir o link -> ler os campos -> propor -> "sim" -> digitar -> o Senhor confere e envia
 
-A Friday so digita. Nao ha clique, Enter nem envio neste arquivo, e enquanto ela
+A Sexta-Feira so digita. Nao ha clique, Enter nem envio neste arquivo, e enquanto ela
 digita a pagina nao pode navegar (formulario que se envia sozinho fica parado).
 Senha, cartao, documento, codigo, arquivo, caixinha e termos ficam com o Senhor.
 
@@ -24,8 +24,9 @@ import urllib.parse
 from dataclasses import dataclass, field
 
 import extras
-from extras._navegador import liso, rede
+from extras._navegador import rede
 from services.ferramentas import _desktop, _norm, sem_ordens
+from utils.texto import plano
 
 log = logging.getLogger("jarvis.extras.navegador")
 
@@ -152,10 +153,10 @@ _PAR = re.compile(rf"(?:^|[,;\n]| e |\bcom |\b(?:meu|minha|o|a) )\s*(?:(?:o |a )
 def dados_do_pedido(texto: str) -> dict[str, str]:
     """"com nome Luiz, e-mail a@b.com e telefone 31 9..." -> {"nome": "Luiz", ...}"""
     texto = re.sub(r"https?://\S+", " ", texto)
-    plano, saida = liso(texto), {}
-    pares = list(_PAR.finditer(plano))
+    igual, saida = plano(texto), {}
+    pares = list(_PAR.finditer(igual))
     for m, prox in zip(pares, [*pares[1:], None]):
-        tipo = _tipo_da_chave(plano[m.start("c"):m.end("c")])
+        tipo = _tipo_da_chave(igual[m.start("c"):m.end("c")])
         v = texto[m.start("v"):prox.start() if prox else len(texto)]
         if tipo != "mensagem":                   # a mensagem pode ter virgula e linha
             v = re.split(r"[;\n]|, | e (?=(?:o |a )?(?:meu|minha)\b)", v)[0]
@@ -190,7 +191,7 @@ def dados_das_notas() -> dict[str, str]:
         except OSError:
             continue
         for li in linhas:
-            if not (m := _LINHA_NOTA.match(liso(li))) or not (m["meu"] or dele):
+            if not (m := _LINHA_NOTA.match(plano(li))) or not (m["meu"] or dele):
                 continue
             tipo, v = _tipo_da_chave(m["c"]), li[m.start("v"):].strip().rstrip(".")
             if tipo == "email":

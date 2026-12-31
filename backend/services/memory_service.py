@@ -544,11 +544,6 @@ def build_context_for_task(session_id: str, query: str, task_type: str = "chat")
     return "\n\n".join(parts)
 
 
-def build_context_block(session_id: str, query: str) -> str:
-    """Backward-compatible alias — delegates to build_context_for_task(task_type='chat')."""
-    return build_context_for_task(session_id, query, task_type="chat")
-
-
 # ── Admin ──────────────────────────────────────────────────────────────────────
 
 def get_session_list() -> List[dict]:
@@ -604,16 +599,6 @@ def record_failure(
         )
         _conn.commit()
     return cur.lastrowid
-
-
-def resolve_failure(failure_id: int) -> None:
-    """Mark a previously recorded failure as resolved (succeeded on retry)."""
-    with _lock:
-        _conn.execute(
-            "UPDATE failures SET resolved = 1 WHERE id = ?",
-            (failure_id,),
-        )
-        _conn.commit()
 
 
 def get_known_failures(
@@ -678,33 +663,3 @@ def get_known_failures(
         }
         for r in rows
     ]
-
-
-def get_recent_failures(limit: int = 20) -> list[dict]:
-    """Admin: all recent unresolved failures across sessions."""
-    rows = _conn.execute(
-        """
-        SELECT id, session_id, step_type, goal_snippet, strategy,
-               error_snippet, attempts, resolved, created_at
-        FROM   failures
-        ORDER  BY created_at DESC
-        LIMIT  ?
-        """,
-        (limit,),
-    ).fetchall()
-    return [
-        {
-            "id":            r[0],
-            "session_id":    r[1],
-            "step_type":     r[2],
-            "goal_snippet":  r[3],
-            "strategy":      r[4],
-            "error_snippet": r[5],
-            "attempts":      r[6],
-            "resolved":      bool(r[7]),
-            "created_at":    r[8],
-        }
-        for r in rows
-    ]
-
-

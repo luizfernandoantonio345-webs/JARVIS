@@ -366,44 +366,6 @@ def scan_code(code: str, filename: str = "<input>") -> ScanResult:
     return result
 
 
-def scan_file(path: str | Path) -> ScanResult:
-    """
-    Scan a file on disk for vulnerabilities.
-
-    Only reads files ≤ 1 MB to prevent resource abuse.
-    """
-    p = Path(path)
-    if not p.exists():
-        result = ScanResult(target=str(path))
-        result.vulnerabilities.append(Vulnerability(
-            title="File Not Found",
-            category="Scanner Error",
-            severity=Severity.INFO,
-            location=str(path),
-            description="The specified file does not exist.",
-            code_snippet="",
-            fix="Verify the file path.",
-        ))
-        return result
-
-    size = p.stat().st_size
-    if size > 1_048_576:  # 1 MB
-        result = ScanResult(target=str(path))
-        result.vulnerabilities.append(Vulnerability(
-            title="File Too Large",
-            category="Scanner Limit",
-            severity=Severity.INFO,
-            location=str(path),
-            description=f"File size ({size:,} bytes) exceeds the 1 MB scan limit.",
-            code_snippet="",
-            fix="Split the file or scan specific sections.",
-        ))
-        return result
-
-    code = p.read_text(encoding="utf-8", errors="replace")
-    return scan_code(code, filename=str(p))
-
-
 # ── Local endpoint probe (no external attacks) ─────────────────────────────────
 
 _SAFE_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})

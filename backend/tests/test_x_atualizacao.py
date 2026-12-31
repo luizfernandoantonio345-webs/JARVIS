@@ -347,7 +347,7 @@ VER = "Há 12 novidades em main (aaa → bbb):\n" + "".join(f"  - Melhoria {i}\n
 def test_tem_atualizacao_e_sim(conversa):
     chamadas, fila = conversa
     fila[0] = R(VER)
-    r = cs.coletar(cs.responder("Friday, tem atualização?", "s-at"))
+    r = cs.coletar(cs.responder("Sexta-Feira, tem atualização?", "s-at"))
     assert "Há 12 novidades" in r["fala"] and "Melhoria 9" in r["response"] and "e mais 2" in r["response"] and "Melhoria 11" not in r["response"]
     assert chamadas[-1][-1] == "--ver"
     fila[0] = R()
@@ -385,7 +385,7 @@ def test_nao_consegue_comecar(conversa, monkeypatch):
     assert at.direto("se atualiza", "s")[0] == "Só no Linux." == at.responder("tem atualização?", "s")[0]
 
 
-@pytest.mark.parametrize("frase", ["Friday, se atualiza", "pode se atualizar?", "atualiza a Friday por favor", "atualize-se", "instala a sua atualização"])
+@pytest.mark.parametrize("frase", ["Sexta-Feira, se atualiza", "pode se atualizar?", "atualiza a Sexta-Feira por favor", "atualize-se", "instala a sua atualização"])
 def test_frases_que_pedem(frase):
     assert at._SE.fullmatch(at._limpo(frase))
 

@@ -62,7 +62,7 @@ def test_call_llm_comum_continua_com_persona_e_compactacao(llm_local):
 
 
 def test_chamada_interna_que_falha_levanta(monkeypatch):
-    """Falha de chamada interna nao vira texto "Friday offline" que um parser
+    """Falha de chamada interna nao vira texto "Sexta-Feira offline" que um parser
     de JSON ou a traducao tomariam por resposta."""
     import ai.client
     monkeypatch.setattr(llm_service, "_ANTHROPIC_KEY", "")
@@ -75,7 +75,7 @@ def test_chamada_interna_que_falha_levanta(monkeypatch):
         llm_service.call_llm([{"role": "user", "content": "x"}], interno=True)
     monkeypatch.setattr(ai.client, "is_ollama_available", lambda: True)
     monkeypatch.setattr(llm_service, "is_ollama_available", lambda: True)
-    assert llm_service.call_llm([{"role": "user", "content": "x"}]).startswith("Friday offline")
+    assert llm_service.call_llm([{"role": "user", "content": "x"}]).startswith("Sexta-Feira offline")
 
 
 def test_cliente_local_nao_compacta_chamada_interna(monkeypatch):

@@ -1,5 +1,5 @@
 [Unit]
-Description=Backup diário da Friday
+Description=Backup diário da Sexta-Feira
 
 [Timer]
 OnCalendar=daily

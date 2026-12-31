@@ -1,4 +1,4 @@
-"""Obra em andamento: programas locais que usam o motor da Friday contam aqui o
+"""Obra em andamento: programas locais que usam o motor da Sexta-Feira contam aqui o
 que esta acontecendo. Aparece no escritorio (agente "dev") e, se `falar`, vira
 aviso na janela/voz, como quando um site fica pronto."""
 from __future__ import annotations

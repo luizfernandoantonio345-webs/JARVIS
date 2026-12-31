@@ -37,7 +37,7 @@ def _i(msg):
 # ── Entender ──────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("msg,ling,nome", [
-    ("Friday, cria um script em Python que renomeia fotos pela data", "python", "script-renomeia-fotos"),
+    ("Sexta-Feira, cria um script em Python que renomeia fotos pela data", "python", "script-renomeia-fotos"),
     ("faz uma API de tarefas", "python", "api-de-tarefas"),
     ("cria um programa em Node que converte CSV para JSON", "node", "programa-converte-csv"),
     ("cria um conversor de moedas em python", "python", "conversor-de-moedas"),
@@ -210,7 +210,7 @@ def test_exemplo_do_readme_que_nao_funciona_e_pego(tmp_path):
 @tem_uv
 @tem_bwrap
 def test_codigo_gerado_roda_isolado(tmp_path):
-    """Sem internet e sem enxergar a pasta pessoal (o .env da Friday fica la)."""
+    """Sem internet e sem enxergar a pasta pessoal (o .env da Sexta-Feira fica la)."""
     d = tmp_path / "x"
     shutil.copytree(moldes.PASTA / "python-cli", d)
     repo = Path(__file__).resolve().parents[2]

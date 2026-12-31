@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Friday (ao entrar)
-Comment=Abre a interface da Friday ao entrar no Ubuntu (a palavra "Friday" so e ouvida com ela aberta)
+Name=Sexta-Feira (ao entrar)
+Comment=Abre a interface da Sexta-Feira ao entrar no Ubuntu
 Exec=@RAIZ@/scripts/jarvis-abrir.sh --ao-entrar
 Icon=@RAIZ@/deploy/linux/jarvis.svg
 Terminal=false

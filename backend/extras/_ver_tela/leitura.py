@@ -4,14 +4,13 @@ from __future__ import annotations
 import base64
 import io
 import logging
-import os
 import re
 import shutil
 import subprocess
 from dataclasses import dataclass
-from urllib.parse import urlparse
 
 import extras
+from ai.modelos import visao_local
 from services.ferramentas import _norm
 
 log = logging.getLogger("jarvis.extras.ver_tela")
@@ -19,8 +18,6 @@ log = logging.getLogger("jarvis.extras.ver_tela")
 OCR_S, VISAO_S = 45, 120
 POUCO_TEXTO = 25             # menos letras que isto: o OCR nao viu nada util, tenta o modelo de visao
 INSTALAR = "`sudo apt install tesseract-ocr tesseract-ocr-por`"
-_COM_VISAO = re.compile(r"(?:^|/)(?:llava|bakllava|minicpm-v|moondream|llama3\.2-vision|granite3\.2-vision|gemma3(?!n|:(?:1b|270m))|"
-                        r"mistral-small3)|vl\b|vision", re.I)
 
 
 class SemLeitor(Exception):
@@ -29,33 +26,9 @@ class SemLeitor(Exception):
 
 # ── Com que ler ──────────────────────────────────────────────────────────────
 
-def modelo_e_daqui(modelo: str = "") -> bool:
-    """O Ollama pode apontar para outra maquina, e modelos "-cloud" rodam fora deste PC."""
-    from ai.client import modelo_conversa, ollama_url
-    host = urlparse(ollama_url()).hostname or ""
-    return host in ("127.0.0.1", "localhost", "::1") and not (modelo or modelo_conversa()).lower().endswith("cloud")
-
-
-def modelo_visao() -> str:
-    """O modelo de visao instalado no Ollama, ou "". JARVIS_MODELO_VISAO escolhe."""
-    import requests
-    from ai.client import ollama_url
-    try:
-        r = requests.get(f"{ollama_url()}/api/tags", timeout=(1, 3))
-        r.raise_for_status()
-        lista = [m for m in r.json().get("models") or [] if m.get("name") and not m.get("remote_host")]
-    except (requests.RequestException, ValueError, AttributeError):
-        return ""
-    nomes = [m["name"] for m in lista if modelo_e_daqui(m["name"])]
-    if (quero := os.getenv("JARVIS_MODELO_VISAO", "").strip()):
-        return next((n for n in nomes if n in (quero, f"{quero}:latest")), "")
-    familias = {m["name"]: (m.get("details") or {}).get("families") or [] for m in lista}
-    return next((n for n in nomes if _COM_VISAO.search(n) or {"clip", "mllama"} & set(familias[n])), "")
-
-
 def leitores() -> tuple[bool, str]:
     """(tem OCR, modelo de visao). Conferido ANTES da captura: sem leitor, nem olha a tela."""
-    ocr, visao = bool(shutil.which("tesseract")), modelo_visao()
+    ocr, visao = bool(shutil.which("tesseract")), visao_local()
     if not ocr and not visao:
         raise SemLeitor(f"Falta um programa para eu ler a tela, senhor. Rode no terminal: {INSTALAR}")
     return ocr, visao
@@ -158,7 +131,7 @@ _PROVAVEL = re.compile(
     r"erro (?:a[oa]|n[ao]|de|interno|fatal|inesperado)\b|\b(?:erro|error|falha)\s?:|nao foi possivel|parou de funcionar|nao esta respondendo|"
     r"algo deu errado|something went wrong|not recognized|is not defined|undefined reference|not found$|timed? ?out")
 _TALVEZ = re.compile(r"\b(?:erro|error|falha|exception)\b")
-# codigo no editor, contadores zerados e a propria conversa da Friday aberta na tela
+# codigo no editor, contadores zerados e a propria conversa da Sexta-Feira aberta na tela
 _NAO_E = re.compile(r"^\W*(?:except|raise|class|catch|throw|import|from|def|if|return|assert|with|#|//)\b.*|\b(?:0|no|sem|zero|nenhum) (?:errors?|erros?|falhas?|failed)\b|"
                     r"\b0 failed\b|que erro|qual (?:e )?(?:o )?erro|li na tela|esse erro")
 

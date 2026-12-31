@@ -1,5 +1,5 @@
 {
- "_sobre": "Prova fixa da Friday (docs/v6/ROADMAP.md, item 11). So perguntas sem efeito no PC: nada abre, toca ou e criado. 'deve': todas as regex precisam casar; 'nao': nenhuma pode casar (sem acento, minusculas). 'caminho': comando | v6 | cache | modelo | web. 'max_ms': tempo maximo da resposta.",
+ "_sobre": "Prova fixa da Sexta-Feira (docs/v6/ROADMAP.md, item 11). So perguntas sem efeito no PC: nada abre, toca ou e criado. 'deve': todas as regex precisam casar; 'nao': nenhuma pode casar (sem acento, minusculas). 'caminho': comando | v6 | cache | modelo | web. 'max_ms': tempo maximo da resposta.",
  "casos": [
   {
    "id": "hora",
@@ -91,7 +91,7 @@
    "cat": "identidade",
    "pergunta": "quem é você",
    "deve": [
-    "friday"
+    "sexta-feira"
    ],
    "nao": [
     "modelo de linguagem",

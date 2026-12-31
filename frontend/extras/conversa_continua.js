@@ -1,5 +1,5 @@
 /**
- * Aviso de "pode falar": aparece enquanto a próxima frase vale sem "Friday".
+ * Aviso de "pode falar": aparece enquanto a próxima frase vale sem "Sexta-Feira".
  * O app.js avisa pelo evento 'jarvis-conversa'; no PC, enquanto estiver aberto,
  * confere com o servidor se a conversa já foi encerrada por voz.
  */

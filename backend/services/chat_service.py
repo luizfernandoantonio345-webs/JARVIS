@@ -1,5 +1,5 @@
 """
-Cerebro da Friday: uma pergunta entra, eventos saem.
+Cerebro da Sexta-Feira: uma pergunta entra, eventos saem.
 
 `responder()` e o UNICO caminho de uma pergunta, usado pela tela e pela
 extensao (/chat/stream), pelo /chat, pelo WebSocket e pela voz:
@@ -30,8 +30,10 @@ import json
 import logging
 import re
 import time
+from datetime import datetime
 from typing import Generator, Iterable, Iterator
 
+from core.identidade import chamado, mostrar, sem_repetir
 from services.llm_service import call_llm, call_llm_stream
 from services.memory_service import get_memory, privada, save_memory
 from services.session_store import SYSTEM_PROMPT, append_message, append_turno, get_history  # noqa: F401
@@ -51,6 +53,15 @@ MARCA_PEDIDO = "\n\n[PEDIDO]\n"
 def com_contexto(contexto: str, pedido: str) -> str:
     """Mensagem com um contexto na frente, a marca e o pedido."""
     return f"{contexto}{MARCA_PEDIDO}{pedido}" if contexto else pedido
+
+
+def _entrada(message: str) -> str:
+    """A mensagem como as regras a esperam: o nome dela com o rotulo interno e, na
+    fala repetida ("que horas sao? Que horas sao?"), a frase uma vez so. Repetida, ela
+    nao casava com regra nenhuma e ia ao modelo, que inventava a hora."""
+    if MARCA_PEDIDO in message:
+        return message
+    return chamado(sem_repetir(message))
 
 
 def _raw_query(message: str) -> str:
@@ -132,29 +143,18 @@ def _modo(pedido: str) -> tuple[str, str]:
     return (acao, conteudo) if acao in _MODOS else ("", pedido)
 
 
-def _documentos(pergunta: str) -> str:
-    """Documentos indexados (/chat/rag/index) relevantes para a pergunta."""
-    try:
-        from services.rag_service import _is_available, _query_sync
-        if not _is_available():
-            return ""
-        achados = _query_sync(pergunta, 2)
-    except Exception as exc:
-        log.debug("[RAG] indisponivel: %s", exc)
-        return ""
-    if not achados:
-        return ""
-    linhas = ["[CONTEXTO RELEVANTE DA BASE DE CONHECIMENTO]"]
-    for i, (doc, meta, _score) in enumerate(achados, 1):
-        linhas.append(f"--- Fonte {i}: {meta.get('source', 'desconhecido')} ---\n{doc[:600]}")
-    from services import blindagem
-    return blindagem.envolver("\n".join(linhas), "documentos")
+def _agora() -> str:
+    """O relogio do PC. Sem isto o modelo inventava ("Sao 14:30" as 22h46)."""
+    from services import agir
+    a = datetime.now()
+    return (f"Agora são {a:%H:%M} de {agir._DIAS[a.weekday()]}, {a:%d/%m/%Y}, pelo relógio do computador. "
+            "Hora ou data atual: use só estas.")
 
 
 def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
     """Conversa que vai ao modelo: persona + fatos do Senhor, modo, dica do
     conhecimento, documentos relevantes, historico recente e o pedido."""
-    modo, pedido = _modo(_raw_query(message).strip())
+    modo, pedido = _modo(mostrar(_raw_query(message)).strip())
 
     system = SYSTEM_PROMPT
     try:
@@ -164,7 +164,8 @@ def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
         user_facts = ""
     if user_facts:
         system = f"{SYSTEM_PROMPT}\n\n{user_facts}"
-    messages: list[dict] = [{"role": "system", "content": system}]
+    messages: list[dict] = [{"role": "system", "content": system},
+                            {"role": "system", "content": _agora()}]
     if modo:
         messages.append({"role": "system", "content": _MODOS[modo]})
     try:
@@ -174,9 +175,6 @@ def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
         dica = ""
     if dica:
         messages.append({"role": "system", "content": dica})
-    docs = _documentos(pedido) if len(pedido) >= 12 else ""
-    if docs:
-        messages.append({"role": "system", "content": docs})
     try:
         import extras
         extra = extras.contexto(pedido, session_id)
@@ -192,7 +190,7 @@ def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
 def _persist_response(session_id: str, message: str, response: str, action: str) -> None:
     if (session_id or "").startswith(PREFIXO_PROVA) or not response:
         return
-    message = _raw_query(message)
+    message = mostrar(_raw_query(message))
     append_turno(session_id, message, response)
     save_memory(session_id, message, response, action=action)
 
@@ -405,7 +403,7 @@ def _expressao_matematica(msg: str) -> str | None:
 
     So devolve expressao se a frase INTEIRA for conta: antes as palavras eram
     apagadas e o resto calculado ("15% de 240" virava "15 % 240")."""
-    t = msg.lower().strip().rstrip("?!. ")
+    t = chamado(msg).lower().strip().rstrip("?!. ")
     t = re.sub(r"^((?:friday|jarvis)[, ]*)?(me )?(calcule|calcula|calculate|compute|quanto (é|e|vale|da|dá)|resultado de)\s*", "", t)
     t = re.sub(r"(\d),(\d)", r"\1.\2", t)          # 2,5 -> 2.5
     t = re.sub(r"(\d+(?:\.\d+)?)\s*%\s*(de|do|da|sobre)\s*", r"(\1/100)*", t)
@@ -576,7 +574,7 @@ def etapas_rapidas(message: str, session_id: str = "default",
 
 def responder(message: str, session_id: str = "default", registrar: list | None = None) -> Iterator[Evento]:
     """Eventos da resposta (ver docstring do modulo)."""
-    pronto, message = etapas_rapidas(message, session_id, registrar)
+    pronto, message = etapas_rapidas(_entrada(message), session_id, registrar)
     if pronto:
         yield from _pronto(*pronto)
         return
@@ -709,8 +707,9 @@ def com_caderno(eventos: Iterable[Evento], session_id: str, pergunta: str, regis
     ms = int(time.monotonic() * 1000 - t0)
     # depois do ultimo evento: a tela ja recebeu tudo, o insert nao atrasa a resposta
     resposta = "".join(partes)
+    pergunta = mostrar(pergunta)
     caderno.registrar(session_id, pergunta, resposta, caminho or "modelo", origem, ms)
-    # modo professor: o que o Claude respondeu fica para a Friday responder sozinha depois
+    # modo professor: o que o Claude respondeu fica para a Sexta-Feira responder sozinha depois
     if (caminho or "modelo") == "modelo" and origem.startswith("claude:"):
         try:
             from services import conhecimento
@@ -723,6 +722,7 @@ def eventos(message: str, session_id: str = "default") -> Iterator[Evento]:
     """responder() com o caderno: o que todas as entradas usam."""
     registrar = [False]
     t0 = time.monotonic() * 1000
+    message = _entrada(message)
     gerador = responder(message, session_id, registrar)
 
     def _seguro():
@@ -775,15 +775,10 @@ def coletar(evs: Iterable[Evento]) -> dict:
             acao = ev.get("action") or ""
     texto = "".join(partes).strip()
     if not texto and erro:
-        texto = erro if erro.startswith("Friday offline") else f"Erro no sistema, senhor: {erro}"
+        texto = erro if erro.startswith("Sexta-Feira offline") else f"Erro no sistema, senhor: {erro}"
     return {"response": texto, "fala": fala, "action": acao, "erro": erro}
 
 
 def responder_texto(message: str, session_id: str = "default") -> str:
     """Resposta completa em texto (voz sem janela, WebSocket, /chat)."""
     return coletar(eventos(message, session_id))["response"]
-
-
-def process_message(message: str, session_id: str) -> str:
-    """So a parte do modelo, em texto (compatibilidade)."""
-    return coletar(process_message_stream(message, session_id))["response"]

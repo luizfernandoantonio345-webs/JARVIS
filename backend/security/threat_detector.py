@@ -1,5 +1,5 @@
 """
-Friday Threat Detector — Sistema de defesa ativa em tempo real.
+Sexta-Feira Threat Detector — Sistema de defesa ativa em tempo real.
 
 Detecta e reage a:
   - Brute force (tentativas repetidas de token inválido)
@@ -435,13 +435,6 @@ class ThreatDetector:
 # ── Singleton ──────────────────────────────────────────────────────────────────
 
 _detector: Optional[ThreatDetector] = None
-
-
-def get_threat_detector() -> ThreatDetector:
-    global _detector
-    if _detector is None:
-        _detector = ThreatDetector()
-    return _detector
 
 
 def init_threat_detector(

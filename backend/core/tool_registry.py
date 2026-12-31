@@ -1,5 +1,5 @@
 """
-Tool registry — expõe as capacidades da Friday como ferramentas que o modelo
+Tool registry — expõe as capacidades da Sexta-Feira como ferramentas que o modelo
 pode ESCOLHER e CHAMAR, em vez de prompts que só trocam o system message.
 
 Diferença em relação ao sistema de `actions`:

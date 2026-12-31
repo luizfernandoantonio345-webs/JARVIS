@@ -11,7 +11,8 @@ Para acrescentar uma ficha: uma entrada em FICHAS com as palavras que a ativam.
 from __future__ import annotations
 
 import re
-import unicodedata
+
+from utils.texto import sem_acento
 
 FICHAS: list[dict] = [
     {"nome": "python-telegram-bot 21 (assíncrono)", "linguagem": "python",
@@ -137,7 +138,7 @@ API em Node:
 
 
 def _norm(s: str) -> str:
-    return "".join(ch for ch in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(ch))
+    return sem_acento(s.lower())
 
 
 def fichas_para(texto: str, linguagem: str, maximo: int = 3) -> list[dict]:

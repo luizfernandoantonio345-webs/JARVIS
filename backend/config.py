@@ -1,5 +1,5 @@
 """
-config.py -- Friday OMEGA v6.0
+config.py -- Sexta-Feira OMEGA v6.0
 Configuracao centralizada via pydantic-settings.
 Todos os campos sobrescriveis via env JARVIS_<CAMPO>.
 """
@@ -40,7 +40,6 @@ class JarvisConfig(BaseSettings):
     ollama_url:      str   = Field(default="http://127.0.0.1:11434")
     model:           str   = Field(default="qwen2:0.5b")
     local_model:     str   = Field(default="qwen2:0.5b")
-    fallback_model:  str   = Field(default="tinyllama")
     embedding_model: str   = Field(default="nomic-embed-text")
     timeout:         int   = Field(default=90)
     max_retries:     int   = Field(default=2)
@@ -51,12 +50,10 @@ class JarvisConfig(BaseSettings):
     claude_model:      str   = Field(default="claude-opus-5-5")
     openai_model:      str   = Field(default="gpt-4o-mini")
     complex_threshold: float = Field(default=0.45)
-    llm_api_timeout:   int   = Field(default=45)
 
     # Server
     host:    str = Field(default="0.0.0.0")
     port:    int = Field(default=8000)
-    workers: int = Field(default=1)
 
     # Security
     # Comma-separated allowed origins, e.g. "http://localhost:8000,http://192.168.1.10:8000"
@@ -67,10 +64,6 @@ class JarvisConfig(BaseSettings):
     # Secret key for AES-256 encryption and HMAC signing of tokens
     # Generate with: python -c "import secrets; print(secrets.token_hex(32))"
     secret_key: str = Field(default="")
-    # Comma-separated IPs allowed to connect (empty = allow all local IPs)
-    allow_ips: str = Field(default="")
-    # Enable audit logging to logs/audit.jsonl
-    audit_enabled: bool = Field(default=True)
     # Max message length in characters
     max_message_len: int = Field(default=8000)
 
@@ -84,11 +77,7 @@ class JarvisConfig(BaseSettings):
     # ou "both" (ouve em dobro — so para depurar)
     tts_output:       str  = Field(default="browser")
     wake_word:        str  = Field(default="friday")
-    voice_language:   str  = Field(default="pt-BR")
-    voice_tts_engine: str  = Field(default="edge_tts")
-    stm_model:        str  = Field(default="small")
     user_title:       str  = Field(default="Senhor")
-    disable_voice:    bool = Field(default=False)
 
     # Abertura (routes/intro.py): trecho de musica do proprio usuario ao abrir
     # a janela e a saudacao falada no fim. O arquivo nao vem no projeto.
@@ -100,15 +89,7 @@ class JarvisConfig(BaseSettings):
     intro_saudacao:   bool  = Field(default=True)
 
     # Paths
-    data_dir:              str  = Field(default="data")
-    memory_db:             str  = Field(default="data/jarvis_memory.db")
     memory_db_path:        Path = Field(default=Path("memory.db"))
-    memory_max_size_mb:    int  = Field(default=500)
-    memory_retain_days:    int  = Field(default=30)
-    jarvis_jobs_dir:       Path = Field(default=Path("jobs"))
-    jarvis_log_file:       Path = Field(default=Path("jarvis.jsonl"))  # relativo: dentro de JARVIS_LOG_DIR
-    jarvis_reports_dir:    Path = Field(default=Path("reports"))
-    jarvis_watch_dirs:     str  = Field(default="")
 
     # Modes
     test_mode:                    bool  = Field(default=False)
@@ -117,33 +98,6 @@ class JarvisConfig(BaseSettings):
     safe_mode:                    bool  = Field(default=True)
     # off | trusted | strict — portão do laço de agente (ver core/agent_safety.py)
     safety_level:                 str   = Field(default="trusted")
-    operational_mode:             str   = Field(default="assistant")
-    risk_tolerance:               str   = Field(default="medium")
-    confirmation_timeout_seconds: int   = Field(default=30)
-
-    # Autonomy
-    autonomy_enabled:                 bool  = Field(default=True)
-    autonomy_max_actions_per_minute:  int   = Field(default=3)
-    autonomy_safe_mode:               bool  = Field(default=True)
-    idle_timeout_minutes:             float = Field(default=5.0)
-    autonomy_v2_level:                int   = Field(default=0)
-
-    # Night / Turbo
-    night_mode_enabled:          bool  = Field(default=True)
-    night_mode_start_hour:       int   = Field(default=23)
-    night_mode_morning_hour:     int   = Field(default=7)
-    turbo_mode_enabled:          bool  = Field(default=True)
-    turbo_similarity_threshold:  float = Field(default=0.92)
-
-    # Session & rate management
-    max_sessions:         int  = Field(default=100)    # max concurrent sessions to keep in memory
-    audit_rotate_days:    int  = Field(default=30)     # audit log rotation period in days
-    rag_auto_index:       bool = Field(default=True)   # auto-index chat messages in RAG
-    rate_limit_chat:      int  = Field(default=30)     # requests/min for /chat endpoint
-    max_request_size_kb:  int  = Field(default=1024)   # max request body size in KB
-
-    # RAM override (auto-detected if not set)
-    total_ram_gb: float = Field(default=0.0)           # 0 = auto-detect; set via JARVIS_TOTAL_RAM_GB
 
     # ── v6: feature flags (todas desligadas = app identico a v5) ────────────
     # Aceitam FEATURE_X (nome curto) ou JARVIS_FEATURE_X (padrao do projeto).

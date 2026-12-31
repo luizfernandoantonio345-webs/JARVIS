@@ -1,6 +1,6 @@
 <div align="center">
 
-# Friday
+# Sexta-Feira
 
 **Assistente pessoal em português que roda no seu próprio computador**
 
@@ -10,7 +10,7 @@
 [![Ollama](https://img.shields.io/badge/Ollama-modelo_local-black?logo=ollama)](https://ollama.com)
 [![Licença](https://img.shields.io/badge/Licen%C3%A7a-MIT-green)](LICENSE)
 
-<img src="docs/v6/img/clima.jpg" alt="Tela principal da Friday, com o orbe animado e os painéis de clima e sistema" width="100%">
+<img src="docs/v6/img/clima.jpg" alt="Tela principal da Sexta-Feira, com o orbe animado e os painéis de clima e sistema" width="100%">
 
 <table>
 <tr>
@@ -22,11 +22,11 @@
 
 </div>
 
-A Friday conversa por voz ou texto, controla o computador e cuida de lembretes, e-mail, arquivos e projetos.
+A Sexta-Feira conversa por voz ou texto, controla o computador e cuida de lembretes, e-mail, arquivos e projetos.
 O modelo de linguagem roda na máquina, pelo [Ollama](https://ollama.com), e foi pensado para caber numa placa de 6 GB.
 O backend é FastAPI; a tela é HTML, CSS e JavaScript, sem framework.
 
-> O projeto se chamava JARVIS. O repositório, as variáveis `JARVIS_*` e o serviço mantêm o nome antigo por compatibilidade.
+> O projeto se chamava JARVIS (e, por uns dias, Friday). O repositório, as variáveis `JARVIS_*` e o serviço mantêm o nome antigo por compatibilidade, e ela ainda atende pelos dois nomes.
 
 ## O que ela faz
 
@@ -103,7 +103,7 @@ Todas as opções estão comentadas no [`.env.example`](.env.example).
 ```
 
 Os testes não usam rede, modelo nem o seu `.env`. No GitHub rodam em Linux e Windows, com Python 3.11 e 3.12.
-Há também uma prova de perguntas fixas contra a Friday rodando, corrigida por regras: `cd backend && ../.venv/bin/python -m avaliacao.prova`.
+Há também uma prova de perguntas fixas contra a Sexta-Feira rodando, corrigida por regras: `cd backend && ../.venv/bin/python -m avaliacao.prova`.
 
 ## Decisões de engenharia
 

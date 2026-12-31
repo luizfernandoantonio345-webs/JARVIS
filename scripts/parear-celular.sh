@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Parear um dispositivo (celular) com a Friday: desbane o IP e gera o token,
+# Parear um dispositivo (celular) com a Sexta-Feira: desbane o IP e gera o token,
 # depois imprime o link Tailscale com ?auth=... para abrir UMA vez no aparelho.
 # O token fica salvo no navegador (localStorage) e todas as chamadas passam a
-# levar o Bearer. Rode como o dono, no PC onde a Friday roda.
+# levar o Bearer. Rode como o dono, no PC onde a Sexta-Feira roda.
 #
 # Uso:
 #   scripts/parear-celular.sh                      # usa iphone-15-pro / IP do tailnet

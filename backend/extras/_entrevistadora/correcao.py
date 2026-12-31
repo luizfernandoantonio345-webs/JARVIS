@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
-from services.lembretes import _norm_txt
+from utils.texto import normal
 
 ARQUIVO = Path(__file__).with_name("perguntas.json")
 PENA_ERRO = 3
@@ -22,7 +22,7 @@ class Correcao(NamedTuple):
 
 
 def norm(t: str) -> str:
-    return re.sub(r"[\W_]+", " ", _norm_txt(t)).strip()
+    return re.sub(r"[\W_]+", " ", normal(t)).strip()
 
 
 @lru_cache(maxsize=1)

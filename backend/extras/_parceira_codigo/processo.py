@@ -1,4 +1,4 @@
-"""Roda um programa com tempo e saída limitados, sem shell e sem as chaves da Friday no ambiente."""
+"""Roda um programa com tempo e saída limitados, sem shell e sem as chaves da Sexta-Feira no ambiente."""
 from __future__ import annotations
 
 import os
@@ -12,7 +12,7 @@ from typing import Callable
 
 MAX_TOTAL = 50_000_000          # programa em laço infinito escrevendo: para aqui
 
-# O .env da Friday está em os.environ: o programa do projeto recebe só o básico do sistema.
+# O .env da Sexta-Feira está em os.environ: o programa do projeto recebe só o básico do sistema.
 _BASICO = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TZ", "TMPDIR", "TEMP", "TMP", "XDG_RUNTIME_DIR",
            "XDG_CONFIG_HOME",
            "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA",

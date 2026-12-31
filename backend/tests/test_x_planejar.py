@@ -77,7 +77,7 @@ def no_banco():
 @pytest.mark.parametrize("q", [
     SEMANA, ENTREVISTA,
     "prepara minha entrevista de sexta: marca revisão, separa meu currículo e anota os tópicos",
-    "Friday, me lembra da reunião às 10h, procura o contrato da Gabriela e adiciona a tarefa revisar o contrato",
+    "Sexta-Feira, me lembra da reunião às 10h, procura o contrato da Gabriela e adiciona a tarefa revisar o contrato",
     "organiza meu dia:\n- 8h academia\n- 10h reunião\n- 15h dentista",
     "em etapas: procura meu currículo, lê ele e anota o que falta",
     "você pode marcar a reunião às 10h, procurar o contrato e anotar os pontos principais?",
@@ -101,7 +101,7 @@ def test_dia_da_entrevista_nao_e_o_dia_da_revisao():
     "preciso marcar dentista, buscar meu irmão, anotar os gastos e procurar emprego", "o que é um plano de estudos?",
     "ontem marquei o dentista, procurei o contrato e anotei tudo", "prepara minha apresentação: introdução, meio e conclusão",
     "escreve um e-mail, marca o assunto, anota o destinatário e procura erros", "qual a previsão do tempo para sexta?",
-    "guarda que meu tênis é 42", "```\nmarca x, procura y, anota z\n```", "bom dia, tudo certo por aí hoje, Friday?",
+    "guarda que meu tênis é 42", "```\nmarca x, procura y, anota z\n```", "bom dia, tudo certo por aí hoje, Sexta-Feira?",
 ])
 def test_pedido_simples_nao_vira_plano(q):
     assert not portao.grande(q)
@@ -449,3 +449,10 @@ def test_tarefa_que_nao_e_lembrete_ou_que_ele_pediu_fica():
     assert p.etapas[0].args["itens"] == ["comprar caderno de estudo"]
     p = montar.validar([TAREFAS, TRES], SEMANA + ", e cria as tarefas também")
     assert [e.nome for e in p.etapas] == ["criar_tarefas", "criar_lembretes"]
+
+
+def test_cabecalho_nao_puxa_o_dia_de_outro_item():
+    """No PC, "quarta testes" foi para segunda: "teste" estava no cabecalho da frase."""
+    q = "organiza minha semana de estudo de teste: segunda SQL às 19h, terça Docker às 20h e quarta testes às 19h"
+    p = montar.validar([lemb(("Estudo SQL", "segunda às 19h"), ("Estudo Docker", "terça às 20h"), ("Estudo de testes", "quarta às 19h"))], q)
+    assert [fx._norm(i["quando"]) for i in p.etapas[0].args["itens"]] == ["segunda as 19h", "terca as 20h", "quarta as 19h"]

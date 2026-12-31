@@ -1,7 +1,7 @@
 """
-Prova fixa da Friday (docs/v6/ROADMAP.md, item 11).
+Prova fixa da Sexta-Feira (docs/v6/ROADMAP.md, item 11).
 
-Faz as perguntas de prova.json ao /chat/stream de uma Friday rodando, confere
+Faz as perguntas de prova.json ao /chat/stream de uma Sexta-Feira rodando, confere
 cada resposta com regras fixas (sem modelo julgando modelo) e salva o
 resultado em backend/data/provas/. Sessoes "prova-..." nao viram memoria,
 historico nem caderno.
@@ -17,11 +17,12 @@ import json
 import re
 import sys
 import time
-import unicodedata
 import uuid
 from pathlib import Path
 
 import httpx
+
+from utils.texto import sem_acento
 
 AQUI = Path(__file__).resolve().parent
 PASTA = AQUI.parent / "data" / "provas"
@@ -29,8 +30,7 @@ _TIER = {"instant": "comando", "v6": "v6", "conhecimento": "conhecimento"}
 
 
 def normalizar(texto: str) -> str:
-    t = unicodedata.normalize("NFKD", (texto or "").lower())
-    return "".join(c for c in t if not unicodedata.combining(c))
+    return sem_acento((texto or "").lower())
 
 
 def perguntar(url: str, pergunta: str, timeout: float = 180) -> dict:

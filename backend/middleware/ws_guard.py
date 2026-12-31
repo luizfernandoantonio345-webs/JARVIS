@@ -1,5 +1,5 @@
 """
-Friday WebSocket Guard — Validação de origem e throttle de conexões WS.
+Sexta-Feira WebSocket Guard — Validação de origem e throttle de conexões WS.
 Impede que IPs desconhecidos na rede local acessem o WebSocket.
 """
 from __future__ import annotations
