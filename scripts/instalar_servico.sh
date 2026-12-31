@@ -84,7 +84,7 @@ if [[ "${1:-}" == "--sem-janela" ]]; then
     rm -f "$AUTOSTART/jarvis.desktop";               ok "interface NÃO abre sozinha ao entrar"
 else
     gerar jarvis-autostart.desktop.in "$AUTOSTART/jarvis.desktop"
-    ok "interface abre sozinha ao entrar (a palavra \"JARVIS\" só é ouvida com ela aberta)"
+    ok "interface abre sozinha ao entrar"
 fi
 atalho_instalar;                                     ok "atalho ${TECLA/<Super>/Super+} → falar com a Sexta-Feira"
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" 2>/dev/null || true
