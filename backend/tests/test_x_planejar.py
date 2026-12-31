@@ -449,3 +449,10 @@ def test_tarefa_que_nao_e_lembrete_ou_que_ele_pediu_fica():
     assert p.etapas[0].args["itens"] == ["comprar caderno de estudo"]
     p = montar.validar([TAREFAS, TRES], SEMANA + ", e cria as tarefas também")
     assert [e.nome for e in p.etapas] == ["criar_tarefas", "criar_lembretes"]
+
+
+def test_cabecalho_nao_puxa_o_dia_de_outro_item():
+    """No PC, "quarta testes" foi para segunda: "teste" estava no cabecalho da frase."""
+    q = "organiza minha semana de estudo de teste: segunda SQL às 19h, terça Docker às 20h e quarta testes às 19h"
+    p = montar.validar([lemb(("Estudo SQL", "segunda às 19h"), ("Estudo Docker", "terça às 20h"), ("Estudo de testes", "quarta às 19h"))], q)
+    assert [fx._norm(i["quando"]) for i in p.etapas[0].args["itens"]] == ["segunda as 19h", "terca as 20h", "quarta as 19h"]

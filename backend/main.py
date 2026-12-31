@@ -271,6 +271,7 @@ class ConnectionManager:
         # Janela do PC que fala e executa. Com duas abertas, as duas falavam
         # juntas e cada comando de voz rodava duas vezes.
         self.principal: WebSocket | None = None
+        self.unica_ate = 0.0           # o icone acabou de abrir uma janela: so a ultima fica
         self._mudas: set = set()       # janelas ja avisadas de que nao falam
 
     @staticmethod
@@ -285,6 +286,8 @@ class ConnectionManager:
         self.active.append(ws)
         if self._eh_local(ws):
             self.locais.add(id(ws))
+            if time.time() < self.unica_ate:     # clique duplo no icone: duas abriam juntas
+                await self.fechar_locais(menos=ws)
             if self.principal is None:
                 self.principal = ws
             await self._avisar_papeis()
@@ -300,6 +303,17 @@ class ConnectionManager:
             self.principal = restantes[-1] if restantes else None
             if self.principal:
                 asyncio.get_running_loop().create_task(self._avisar_papeis())
+
+    async def fechar_locais(self, menos: WebSocket | None = None) -> int:
+        """Manda as janelas do PC sairem de cena. Devolve quantas."""
+        velhas = [w for w in self.janelas_locais() if w is not menos]
+        for w in velhas:
+            try:
+                await w.send_json({'type': 'substituida'})
+            except Exception:
+                pass
+            self.disconnect(w)
+        return len(velhas)
 
     async def assumir(self, ws: WebSocket) -> None:
         """O dono usou esta janela: ela passa a ser a que fala."""
@@ -350,13 +364,8 @@ manager = ConnectionManager()
 @app.post('/voice/janela_nova')
 async def voice_janela_nova():
     """O icone vai abrir uma janela: as que ja estao abertas no PC fecham."""
-    velhas = manager.janelas_locais()
-    for ws in velhas:
-        try:
-            await ws.send_json({'type': 'substituida'})
-        except Exception:
-            manager.disconnect(ws)
-    return {'janelas': len(velhas)}
+    manager.unica_ate = time.time() + 15
+    return {'janelas': await manager.fechar_locais()}
 
 
 @app.post('/voice/ouvir')

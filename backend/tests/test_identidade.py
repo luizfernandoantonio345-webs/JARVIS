@@ -111,3 +111,31 @@ def test_pergunta_por_cima_da_fala(monkeypatch, dizendo, ouvido, feito):
         e.voz("tocando", dizendo)
         e.voz_desde -= 5
     assert _escuta(monkeypatch, ouvido, _t(), falando) == feito
+
+
+async def test_clique_duplo_no_icone_deixa_uma_janela():
+    """No PC, em 31/12, o icone abriu duas janelas com 0,4 s de diferenca e as duas ficaram."""
+    import main
+
+    class Janela:
+        headers = {"origin": "http://localhost:8000"}
+
+        def __init__(self):
+            self.recebeu = []
+
+        async def accept(self):
+            pass
+
+        async def send_json(self, m):
+            self.recebeu.append(m["type"])
+    g, velha, a, b, solta = main.ConnectionManager(), Janela(), Janela(), Janela(), Janela()
+    await g.connect(velha)
+    g.unica_ate = time.time() + 15                         # os dois cliques
+    assert await g.fechar_locais() == 1
+    await g.connect(a)
+    await g.connect(b)
+    assert g.janelas_locais() == [b] and g.principal is b
+    assert "substituida" in velha.recebeu and "substituida" in a.recebeu and "substituida" not in b.recebeu
+    g.unica_ate = 0                                        # fora disso, duas janelas podem conviver
+    await g.connect(solta)
+    assert len(g.janelas_locais()) == 2

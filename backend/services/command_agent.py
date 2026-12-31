@@ -576,13 +576,13 @@ def entender(message: str, sessao: str = "default", usar_llm: bool = True) -> di
     if p and p["intent"]["intent"] == "lembrete_criar":
         # "Quando devo lembrar?" -> "daqui a 2 horas" / "as 18h"
         from services import lembretes
-        quando = lembretes.quando_de(t)
+        quando = lembretes.quando_de(t, data=p["intent"].get("data", ""))
         if p["intent"].get("amanha") and not re.search(r"\b(amanha|hoje|daqui|em \d)", t):
             # "lembrete para amanha" -> "as 9": amanha as 9, nao hoje
             quando = lembretes.quando_de("amanha " + (t if re.match(r"(as|a)\b", t) else "as " + t)) or quando
         _PENDENTE.pop(sessao, None)  # sem horario na resposta: segue como pedido normal
         if quando:
-            return {k: v for k, v in {**p["intent"], "quando": quando}.items() if k != "amanha"}
+            return {k: v for k, v in {**p["intent"], "quando": quando}.items() if k not in ("amanha", "data")}
     if p and p["intent"]["intent"] == "confirmar_musica":
         _PENDENTE.pop(sessao, None)
         if re.match(r"^(sim|pode|claro|quero|bora|manda|toca|solta|coloca|isso|por favor|ok)\b", t):
@@ -619,10 +619,14 @@ def entender(message: str, sessao: str = "default", usar_llm: bool = True) -> di
                              "ate": time.time() + _PENDENTE_TTL}
     if intent and intent["intent"] == "perguntar_quando":
         dia = " amanhã" if intent.get("amanha") else ""
+        if intent.get("data"):
+            d = datetime.fromisoformat(intent["data"])
+            dia = f" de {_DIAS[d.weekday()]}, dia {d.day},"
         pergunta = (f"A que horas{dia} devo lembrar o senhor?" if intent.get("sem_texto")
                     else f"Quando{dia} devo lembrar o senhor de {intent['texto']}?")
         return _perguntar(sessao, {"intent": "lembrete_criar", "texto": intent["texto"], "timer": False,
-                                   "amanha": intent.get("amanha", False), "dias": intent.get("dias", "")}, pergunta)
+                                   "amanha": intent.get("amanha", False), "dias": intent.get("dias", ""),
+                                   **({"data": intent["data"]} if intent.get("data") else {})}, pergunta)
     if not intent and usar_llm and _CARA_DE_COMANDO.search(t) and not _PERGUNTA.match(t):
         intent = _nlu_llm(message)
         if intent:
