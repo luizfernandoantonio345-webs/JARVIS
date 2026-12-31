@@ -67,7 +67,6 @@ def test_inscricao_rejeita_lixo(push):
 
 def test_aviso_chega_cifrado_e_so_o_aparelho_le(push, iphone, monkeypatch):
     import http_ece
-    import jwt  # noqa: F401  (vem com o py-vapid)
     sub, priv, auth = iphone
     assert push.inscrever(sub, "iPhone")
     pedidos = []

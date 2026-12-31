@@ -38,6 +38,7 @@ peft>=0.13             # treino LoRA do modelo proprio (training/)
 
 # ── NLP & Models ──────────────────────────────────────────────────────────────
 numpy>=1.26.0
+scipy>=1.11              # filtro e reamostragem do microfone (voice_v2)
 
 # ── Observability ─────────────────────────────────────────────────────────────
 psutil>=5.9.0
