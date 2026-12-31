@@ -52,15 +52,23 @@ _RE_SAUDE = re.compile(
     r"\b(saude|status|estado) do (sistema|pc|computador|linux)\b|\bcomo (esta|ta) o (sistema|pc|computador)\b|"
     r"\b(tem|ha) (algum )?(erro|problema|falha)s? no (sistema|pc|computador|linux)\b|\bservicos? (com falha|falhando|quebrados?)\b")
 _RE_SPECS = re.compile(
-    r"\b(especifica\w*|configuraca\w*|config|hardware|ficha tecnica)\b.*\b(pc|computador|maquina|notebook|sistema)\b|"
+    r"\b(especifica\w*|configurac\w*|config|hardware|ficha tecnica)\b.*\b(pc|computador|maquina|notebook|sistema)\b|"
     r"\b(qual|que|quais|marca|modelo|nome)\b.*\b(processador|cpu|disco\w*|ssd|hd|placa de video|gpu|memoria|ram)\b|"
+    r"\bquanto (?:de )?(?:espaco|disco)\b.*\b(?:tenho|sobra|resta|pc|computador|livre)\b|\bcomo (?:esta|ta) o (?:disco|hd|ssd|armazenamento)\b|"
     r"\b(quanta|quanto) (memoria|ram)\b|\bo que (tem|roda) (nesse|neste|no) (pc|computador|notebook)\b")
 _RE_ALVO = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3}|localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)+)\b")
+
+
+_CONCEITO = re.compile(r"(?:(?:me )?expli\w+|o que (?:e|eh|sao|significa|acontece|fazer|causa)|por ?que|pra que|para que|como (?:funciona|ver|evitar|resolver|se|faco|fazer|saber|diminuir|reduzir)|"
+                       r"qual (?:e )?(?:(?:[oa] )?melhor|a diferenca|o cuidado|a funcao|o papel|a vantagem)|quais (?:sao )?(?:as etapas|os cuidados|as vantagens|as diferencas)|quando (?:usar|devo|vale))\b")
+_DESTE_PC = re.compile(r"\b(?:meu|minha|meus|minhas|(?:desse|deste|nesse|neste|esse|este|do|no) (?:pc|computador|notebook)|de casa|daqui)\b")
 
 
 def entender(t: str, original: str = "") -> dict | None:
     """t normalizado (minusculo, sem acento, sem pontuacao). O alvo (IP,
     site) sai do original: a normalizacao apaga os pontos."""
+    if _CONCEITO.match(t) and not _DESTE_PC.search(t):
+        return None                              # "o que fazer quando o disco do servidor enche?": e estudo
     o = sem_acento((original or t).lower())
     if _RE_REDE.search(t):
         return {"intent": "ti_rede"}

@@ -13,7 +13,7 @@ from typing import Any
 from services import ferramentas as fx
 
 _norm = fx._norm
-_HORARIO = re.compile(r"\b(?:as|a|ao) (?:\d{1,2}(?:[:h]\d{2}|h| horas?)?|meio[- ]dia|meia[- ]noite)\b|\b\d{1,2}(?:h\d{0,2}|:\d{2})(?!\w)|"
+_HORARIO = re.compile(r"\b(?:as|a|ao) (?:\d{1,2}(?:[:h]\d{2}|h| horas?)?(?! (?:dias?|semanas?|meses|mes))|meio[- ]dia|meia[- ]noite)\b|\b\d{1,2}(?:h\d{0,2}|:\d{2})(?!\w)|"
                       r"\b(?:em|daqui a) \w+ (?:minutos?|horas?)\b")
 _REPETE = re.compile(r"\b(?:tod[oa]s?|cada|diari\w*|semanal\w*|mensal\w*|sempre|uteis|util|rotina|"
                      r"(?:seg|ter|qua|qui|sex|sab|dom)|segundas?|tercas?|quartas?|quintas?|sextas?|sabados?|domingos?|"

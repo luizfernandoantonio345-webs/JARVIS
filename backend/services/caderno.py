@@ -237,6 +237,9 @@ def retorno(texto: str, sessao: str = "") -> str | None:
     titulo = get_config().user_title
     _, _, pergunta, resposta, caminho, origem = ant
     if marca == "errado":
+        if caminho == "conhecimento":
+            from services import biblioteca
+            biblioteca.calar(pergunta)
         if conhecimento.ligado():
             if caminho == "conhecimento":
                 conhecimento.desativar(pergunta)

@@ -1,0 +1,366 @@
+{
+ "tema": "Docker, Git, Linux e CI/CD",
+ "itens": [
+  {
+   "id": "infra-imagem-container",
+   "p": "Qual a diferença entre imagem e container no Docker?",
+   "v": [
+    "imagem Docker e container são a mesma coisa?",
+    "como um container se relaciona com a imagem Docker"
+   ],
+   "r": "A imagem é um pacote imutável, em camadas, com o código e as dependências. O container é um processo isolado criado a partir dela, com uma camada gravável própria. A pegadinha é guardar dado dentro do container: quando ele é removido, essa camada vai junto, então o que precisa persistir vai para um volume."
+  },
+  {
+   "id": "infra-multi-stage",
+   "p": "Para que serve o build multi-stage no Docker?",
+   "v": [
+    "como diminuir o tamanho de uma imagem Docker",
+    "quando usar vários estágios no Dockerfile"
+   ],
+   "r": "Multi-stage separa o estágio que compila do estágio que roda: você copia só o resultado para uma base enxuta, sem compilador nem dependências de desenvolvimento. A imagem fica menor e com menos superfície de ataque. Cuidado para não copiar a pasta inteira no estágio final e levar junto arquivos que não deveriam ir.",
+   "c": "FROM node:22-slim AS build\nWORKDIR /app\nCOPY package*.json ./\nRUN npm ci\nCOPY . .\nRUN npm run build\n\nFROM nginx:alpine\nCOPY --from=build /app/dist /usr/share/nginx/html",
+   "l": "dockerfile"
+  },
+  {
+   "id": "infra-cache-camadas",
+   "p": "Como funciona o cache de camadas no build do Docker?",
+   "v": [
+    "docker build reinstalando dependências a cada mudança no código",
+    "como aproveitar o cache de camadas no Dockerfile"
+   ],
+   "r": "Cada instrução do Dockerfile pode reaproveitar o resultado anterior; quando uma muda, todas as seguintes são refeitas. Por isso se copia primeiro o arquivo de dependências, instala, e só depois copia o código. Se o COPY de tudo vier antes, qualquer linha alterada reinstala tudo. Um dockerignore também evita invalidações à toa.",
+   "c": "COPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .",
+   "l": "dockerfile"
+  },
+  {
+   "id": "infra-volumes",
+   "p": "Qual a diferença entre volume nomeado e bind mount no Docker?",
+   "v": [
+    "quando usar bind mount em vez de volume no Docker",
+    "como persistir os dados do banco num container Docker"
+   ],
+   "r": "Volume nomeado é gerenciado pelo Docker e é o indicado para dados de banco. Bind mount espelha uma pasta do host dentro do container e é ótimo para desenvolvimento com recarga automática. A pegadinha do bind mount é esconder o conteúdo que a imagem tinha naquele caminho e criar problema de permissão entre usuários.",
+   "c": "services:\n  db:\n    image: postgres:17\n    environment:\n      POSTGRES_PASSWORD: ${DB_SENHA}\n    volumes:\n      - pgdata:/var/lib/postgresql/data\nvolumes:\n  pgdata:",
+   "l": "yaml"
+  },
+  {
+   "id": "infra-redes",
+   "p": "Como os containers se comunicam numa rede do Docker?",
+   "v": [
+    "por que um container Docker não acessa o outro pelo localhost",
+    "como funciona a rede entre serviços no Docker Compose"
+   ],
+   "r": "Containers na mesma rede criada pelo usuário se enxergam pelo nome do serviço, resolvido pelo DNS interno. Dentro do container, localhost é ele mesmo, não o host nem o vizinho. Publicar porta só é necessário para quem acessa de fora; banco exposto no host sem necessidade é erro comum de segurança."
+  },
+  {
+   "id": "infra-healthcheck",
+   "p": "Para que serve o healthcheck de um container?",
+   "v": [
+    "como o Docker sabe se o container está saudável",
+    "como fazer a API esperar o banco ficar pronto no Compose"
+   ],
+   "r": "O healthcheck roda um comando periódico para dizer se o serviço responde, não apenas se o processo existe. No Compose, combinado com depends_on na condição service_healthy, a API só sobe depois do banco pronto. Mesmo assim a aplicação precisa tentar reconectar, porque o banco pode cair depois.",
+   "c": "services:\n  db:\n    image: postgres:17\n    environment: {POSTGRES_PASSWORD: \"${DB_SENHA}\"}\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U postgres\"]\n      interval: 5s\n      retries: 10\n  api:\n    build: .\n    depends_on:\n      db:\n        condition: service_healthy",
+   "l": "yaml"
+  },
+  {
+   "id": "infra-compose",
+   "p": "O que é o Docker Compose e quando usar?",
+   "v": [
+    "para que serve o arquivo compose do Docker",
+    "como subir vários containers juntos com um comando"
+   ],
+   "r": "O Docker Compose descreve em um arquivo YAML os serviços, redes e volumes de uma aplicação e sobe tudo junto. É ótimo para desenvolvimento, testes e implantações simples em um único servidor. Ele não faz orquestração entre várias máquinas; se precisar disso com autorrecuperação, pense em um orquestrador como o Kubernetes."
+  },
+  {
+   "id": "infra-usuario-sem-root",
+   "p": "Por que não rodar um container Docker como root?",
+   "v": [
+    "como usar um usuário sem privilégios no Dockerfile",
+    "qual o risco de o processo do container ter usuário root"
+   ],
+   "r": "Se alguém explorar a aplicação, o root dentro do container facilita escapar para o host ou alterar arquivos montados. Crie um usuário próprio e use a instrução USER depois de instalar o que precisa de privilégio. A pegadinha é permissão negada em volumes, que se resolve ajustando o dono dos arquivos.",
+   "c": "FROM python:3.12-slim\nRUN useradd --create-home app\nWORKDIR /app\nCOPY --chown=app:app . .\nUSER app\nCMD [\"python\", \"main.py\"]",
+   "l": "dockerfile"
+  },
+  {
+   "id": "infra-rebase-merge",
+   "p": "Qual a diferença entre rebase e merge no Git?",
+   "v": [
+    "quando fazer rebase em vez de merge",
+    "o que muda no histórico do Git entre merge e rebase"
+   ],
+   "r": "O merge junta os ramos e preserva o histórico como aconteceu, podendo criar um commit de junção. O rebase reaplica seus commits sobre a base nova, deixando o histórico linear, mas criando hashes novos. Use rebase no seu ramo local; rebasear ramo que outras pessoas usam bagunça o trabalho delas.",
+   "c": "git fetch origin\ngit rebase origin/main\ngit push --force-with-lease",
+   "l": "bash"
+  },
+  {
+   "id": "infra-conflito",
+   "p": "Como resolver um conflito de merge no Git?",
+   "v": [
+    "o que fazer quando o Git acusa conflito nos arquivos",
+    "como cancelar um merge que deu conflito no Git"
+   ],
+   "r": "Abra os arquivos marcados, entenda a intenção dos dois lados, edite o trecho, remova os marcadores, adicione o arquivo e conclua o merge ou o rebase. Se perdeu o controle, dá para abortar e voltar ao estado anterior. A pegadinha é aceitar um lado inteiro sem rodar os testes e apagar a mudança do colega.",
+   "c": "git status\ngit add arquivo.py\ngit merge --continue\n# ou desistir\ngit merge --abort",
+   "l": "bash"
+  },
+  {
+   "id": "infra-reset-revert",
+   "p": "Qual a diferença entre reset e revert no Git?",
+   "v": [
+    "como desfazer um commit que já foi enviado ao repositório",
+    "quando usar git reset e quando usar git revert"
+   ],
+   "r": "O revert cria um commit novo que desfaz as mudanças, sem reescrever o passado, e é o certo para o que já foi compartilhado. O reset move o ponteiro do ramo para outro commit e serve para arrumar o que está só na sua máquina. Com a opção hard ele descarta alterações não commitadas, que normalmente não voltam.",
+   "c": "git revert abc123\ngit reset --soft HEAD~1",
+   "l": "bash"
+  },
+  {
+   "id": "infra-stash",
+   "p": "Para que serve o git stash?",
+   "v": [
+    "como guardar alterações sem commitar no Git",
+    "preciso trocar de ramo no meio de uma mudança, como uso o stash"
+   ],
+   "r": "O stash guarda temporariamente as alterações não commitadas e limpa a área de trabalho, para você trocar de ramo e voltar depois. Por padrão ele ignora arquivos não rastreados, então use a opção de incluí-los quando precisar. Não trate como armazenamento longo: é fácil esquecer o que ficou lá.",
+   "c": "git stash push -u -m \"wip tela login\"\ngit switch hotfix\ngit switch -\ngit stash pop",
+   "l": "bash"
+  },
+  {
+   "id": "infra-cherry-pick",
+   "p": "O que faz o git cherry-pick?",
+   "v": [
+    "como levar só um commit de um ramo para outro",
+    "quando usar cherry-pick no Git"
+   ],
+   "r": "O cherry-pick aplica a mudança de um commit específico no ramo atual, criando um commit novo. É útil para levar uma correção urgente para produção sem trazer o resto do desenvolvimento. O abuso gera commits duplicados e conflitos mais adiante, então não use como substituto de um fluxo de merge."
+  },
+  {
+   "id": "infra-bisect",
+   "p": "Como usar o git bisect para achar o commit que introduziu um bug?",
+   "v": [
+    "como descobrir em qual commit o código quebrou usando o Git",
+    "para que serve o bisect"
+   ],
+   "r": "O bisect faz busca binária no histórico: você marca um commit ruim e um bom, testa o que o Git entrega e repete até isolar o culpado. Dá para automatizar passando um script de teste. Funciona melhor com commits pequenos que compilam; commit gigante deixa o resultado pouco útil.",
+   "c": "git bisect start\ngit bisect bad HEAD\ngit bisect good v1.0\ngit bisect run pytest -q\ngit bisect reset",
+   "l": "bash"
+  },
+  {
+   "id": "infra-pipeline",
+   "p": "O que é um pipeline de CI/CD?",
+   "v": [
+    "para que serve integração contínua e entrega contínua",
+    "quais etapas um pipeline de CI/CD deve ter"
+   ],
+   "r": "É a sequência automática que a cada mudança roda lint, testes, build e publicação. Integração contínua valida o código cedo; entrega contínua deixa a versão pronta para implantar, e a implantação contínua publica sozinha. A pegadinha é construir de novo em cada ambiente: gere um artefato e promova o mesmo.",
+   "c": "on: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with: {python-version: \"3.12\"}\n      - run: pip install -r requirements.txt\n      - run: pytest",
+   "l": "yaml"
+  },
+  {
+   "id": "infra-blue-green",
+   "p": "Como funciona o deploy blue-green?",
+   "v": [
+    "o que é implantação azul e verde",
+    "como fazer deploy sem indisponibilidade com dois ambientes blue-green"
+   ],
+   "r": "Você mantém dois ambientes iguais: um atende o tráfego e o outro recebe a versão nova. Depois de validar, o balanceador vira o tráfego de uma vez, e voltar é só virar de novo. A pegadinha é o banco compartilhado: a migração precisa ser compatível com as duas versões ao mesmo tempo."
+  },
+  {
+   "id": "infra-canary",
+   "p": "O que é deploy canary?",
+   "v": [
+    "como liberar uma versão nova só para parte dos usuários no canary",
+    "qual a diferença entre canary e blue-green"
+   ],
+   "r": "No canary, uma fração pequena do tráfego vai para a versão nova enquanto você observa erros e latência, aumentando aos poucos. Diferente do blue-green, que troca tudo de uma vez, ele limita o estrago de um defeito. Só funciona com métricas confiáveis e critério claro para abortar."
+  },
+  {
+   "id": "infra-rollback",
+   "p": "Como fazer rollback de um deploy que deu errado?",
+   "v": [
+    "o que fazer para voltar a versão anterior do deploy em produção",
+    "como planejar o rollback quando há migração de banco"
+   ],
+   "r": "Tenha a versão anterior guardada como imagem com tag imutável e um comando testado para voltar. O difícil é o banco: apagar ou renomear coluna impede o retorno. Faça em etapas, primeiro adicionando o novo, migrando o uso e só depois removendo o antigo em outro deploy."
+  },
+  {
+   "id": "infra-segredos-ci",
+   "p": "Como guardar segredos num pipeline de CI sem vazar?",
+   "v": [
+    "onde colocar senhas e tokens usados no CI/CD",
+    "como proteger credenciais no GitHub Actions"
+   ],
+   "r": "Use o cofre de segredos da plataforma de CI ou um gerenciador externo, injetando só no passo que precisa. Prefira credenciais temporárias via OIDC a chaves fixas. Cuidado com logs, artefatos, argumentos de build do Docker e pull requests de fora; segredo que entrou no histórico do Git deve ser trocado.",
+   "c": "- name: deploy\n  run: ./deploy.sh\n  env:\n    API_TOKEN: ${{ secrets.API_TOKEN }}",
+   "l": "yaml"
+  },
+  {
+   "id": "infra-proxy-reverso",
+   "p": "O que é um proxy reverso com nginx?",
+   "v": [
+    "para que serve colocar o nginx na frente da API",
+    "como configurar o nginx para repassar requisições ao backend"
+   ],
+   "r": "O proxy reverso recebe as requisições e repassa para os servidores internos, cuidando de TLS, balanceamento, arquivos estáticos e limites. A pegadinha é esquecer os cabeçalhos de host, IP real e protocolo, e a aplicação gerar redirecionamento errado. Só confie nesses cabeçalhos quando vierem do seu proxy.",
+   "c": "location /api/ {\n    proxy_pass http://api:8000;\n    proxy_set_header Host $host;\n    proxy_set_header X-Real-IP $remote_addr;\n    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n    proxy_set_header X-Forwarded-Proto $scheme;\n}",
+   "l": "bash"
+  },
+  {
+   "id": "infra-502",
+   "p": "Como investigar um erro 502 no nginx?",
+   "v": [
+    "por que o nginx devolve bad gateway",
+    "o que olhar quando o proxy reverso responde 502"
+   ],
+   "r": "O 502 indica que o nginx não conseguiu uma resposta válida do servidor de trás. Veja o log de erro do nginx, se a aplicação está de pé, se escuta na porta e no endereço certos e se o nome do serviço resolve. Armadilha clássica: a app escutando só em localhost dentro do container. Já o 504 é tempo esgotado."
+  },
+  {
+   "id": "infra-systemd",
+   "p": "Para que serve o systemd no Linux?",
+   "v": [
+    "como manter uma aplicação rodando como serviço no Linux",
+    "como criar um serviço que reinicia sozinho com systemd"
+   ],
+   "r": "O systemd inicia e supervisiona serviços, reiniciando quando caem, subindo no boot e centralizando os logs no journal. Você descreve o serviço em um arquivo de unidade e habilita. Defina um usuário sem privilégio e recarregue o daemon depois de editar o arquivo, senão a mudança não vale.",
+   "c": "[Service]\nUser=app\nWorkingDirectory=/srv/api\nExecStart=/srv/api/.venv/bin/uvicorn main:app --port 8000\nRestart=on-failure\n\n[Install]\nWantedBy=multi-user.target",
+   "l": "bash"
+  },
+  {
+   "id": "infra-processos",
+   "p": "Como listar e encerrar um processo no Linux?",
+   "v": [
+    "qual a diferença entre kill com SIGTERM e SIGKILL",
+    "como matar um processo travado no terminal Linux"
+   ],
+   "r": "Use ps ou top para achar o identificador do processo e kill para sinalizar. O SIGTERM pede o encerramento e permite fechar conexões e terminar tarefas; o SIGKILL mata na hora, sem limpeza. Comece sempre pelo SIGTERM. No container, a aplicação precisa receber o sinal, ou o desligamento fica forçado.",
+   "c": "ps aux | grep uvicorn\nkill 1234\nkill -9 1234",
+   "l": "bash"
+  },
+  {
+   "id": "infra-permissoes",
+   "p": "Como funcionam as permissões de arquivo no Linux?",
+   "v": [
+    "o que significa chmod 755",
+    "para que servem chmod e chown no Linux"
+   ],
+   "r": "Cada arquivo tem permissões de leitura, escrita e execução para dono, grupo e outros. Em números, leitura vale 4, escrita 2 e execução 1, então 755 dá tudo ao dono e leitura e execução aos demais. Resolver erro com 777 é a pegadinha: ajuste o dono com chown e conceda o mínimo.",
+   "c": "chmod 600 ~/.ssh/id_ed25519\nsudo chown -R app:app /srv/api",
+   "l": "bash"
+  },
+  {
+   "id": "infra-portas",
+   "p": "Como descobrir qual processo está usando uma porta no Linux?",
+   "v": [
+    "o que fazer no Linux quando dá erro de porta já em uso",
+    "qual comando mostra quem está escutando em cada porta no Linux"
+   ],
+   "r": "Use o ss com as opções de escuta e processo, ou o lsof filtrando pela porta, com sudo para ver processos de outros usuários. Confira também se há container publicando a porta. Repare no endereço: escutar em todas as interfaces expõe o serviço para a rede, enquanto 127.0.0.1 limita à própria máquina.",
+   "c": "sudo ss -ltnp\nsudo lsof -i :8000",
+   "l": "bash"
+  },
+  {
+   "id": "infra-logs",
+   "p": "Como acompanhar os logs de um serviço no Linux ou no Docker?",
+   "v": [
+    "onde vejo os logs de um container que caiu",
+    "como seguir o log em tempo real no servidor"
+   ],
+   "r": "Em serviços do systemd use o journalctl filtrando pela unidade; em containers, docker logs, que também funciona depois que o container parou. Aplicação em container deve escrever na saída padrão, não em arquivo interno. Configure rotação, porque log sem limite enche o disco e derruba o servidor.",
+   "c": "journalctl -u api -f\ndocker logs -f --tail 100 api",
+   "l": "bash"
+  },
+  {
+   "id": "infra-disco-cheio",
+   "p": "Servidor Linux sem espaço em disco, como resolver?",
+   "v": [
+    "como descobrir o que está ocupando espaço no servidor Linux",
+    "o Docker está lotando o disco, como limpar"
+   ],
+   "r": "Veja as partições com df e desça nas pastas com du para achar o vilão, quase sempre logs, imagens antigas ou cache de build. No Docker, o comando system df mostra o consumo e o prune limpa. Cuidado ao podar volumes, que apaga dados, e lembre que arquivo apagado ainda aberto continua ocupando espaço.",
+   "c": "df -h\nsudo du -xh --max-depth=1 /var | sort -h\ndocker system df",
+   "l": "bash"
+  },
+  {
+   "id": "infra-cmd-entrypoint",
+   "p": "Qual a diferença entre CMD e ENTRYPOINT no Dockerfile?",
+   "v": [
+    "quando usar ENTRYPOINT em vez de CMD",
+    "como definir o comando que o container executa ao iniciar"
+   ],
+   "r": "O ENTRYPOINT define o executável fixo do container e o CMD dá o comando ou os argumentos padrão, fáceis de sobrescrever no docker run. Prefira o formato em lista. No formato de texto, um shell vira o processo principal e pode não repassar o sinal de parada, impedindo o desligamento limpo.",
+   "c": "ENTRYPOINT [\"uvicorn\", \"main:app\"]\nCMD [\"--host\", \"0.0.0.0\", \"--port\", \"8000\"]",
+   "l": "dockerfile"
+  },
+  {
+   "id": "infra-tags-imagem",
+   "p": "Por que evitar a tag latest em imagens Docker?",
+   "v": [
+    "como versionar as imagens Docker do projeto",
+    "qual tag usar na imagem que vai para produção"
+   ],
+   "r": "A tag latest é só um nome que pode apontar para conteúdos diferentes, então você não sabe o que está rodando nem consegue voltar com segurança. Marque com o hash do commit ou a versão e, quando precisar de garantia total, fixe pelo digest. Fixe também a imagem base para o build ser previsível."
+  },
+  {
+   "id": "infra-k8s-pod-deployment",
+   "p": "No Kubernetes, qual a diferença entre pod e deployment?",
+   "v": [
+    "para que serve um deployment no Kubernetes",
+    "o que é um pod no Kubernetes"
+   ],
+   "r": "O pod é a menor unidade implantável, com um ou mais containers que compartilham rede e armazenamento. O deployment declara quantas réplicas quer, substitui pods que morrem e faz atualização gradual e rollback. Não crie pod solto em produção, porque ninguém o recria se o nó cair.",
+   "c": "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: api}\nspec:\n  replicas: 3\n  selector:\n    matchLabels: {app: api}\n  template:\n    metadata:\n      labels: {app: api}\n    spec:\n      containers:\n        - {name: api, image: 'registro/api:abc123'}",
+   "l": "yaml"
+  },
+  {
+   "id": "infra-k8s-service",
+   "p": "Para que serve um Service no Kubernetes?",
+   "v": [
+    "como expor os pods do Kubernetes com um endereço estável",
+    "qual a diferença entre Service e Ingress no Kubernetes"
+   ],
+   "r": "Pods nascem e morrem com endereços diferentes; o Service dá um nome e um IP estáveis e distribui o tráfego entre os pods selecionados por rótulo. O Ingress roteia HTTP de fora para os Services por host e caminho e depende de um controlador instalado. Rótulo que não bate deixa o Service sem destino."
+  },
+  {
+   "id": "infra-k8s-probes",
+   "p": "Qual a diferença entre liveness e readiness probe no Kubernetes?",
+   "v": [
+    "para que servem as probes de saúde no Kubernetes",
+    "pod reiniciando sem parar por causa da liveness probe"
+   ],
+   "r": "A readiness diz se o pod pode receber tráfego e, se falha, ele só sai do balanceamento. A liveness diz se o processo travou e, se falha, o container é reiniciado. A pegadinha é checar banco na liveness: uma lentidão no banco reinicia todos os pods e piora o incidente."
+  },
+  {
+   "id": "infra-k8s-recursos",
+   "p": "Para que servem requests e limits no Kubernetes?",
+   "v": [
+    "por que o pod é morto com OOMKilled",
+    "como definir memória e CPU de um container no Kubernetes"
+   ],
+   "r": "O request é o que o agendador reserva para escolher o nó; o limit é o teto. Estourar o limite de memória mata o container com OOMKilled, enquanto estourar CPU apenas o desacelera. Sem request, pods disputam recursos e podem ser despejados; baseie os valores em medição real.",
+   "c": "resources:\n  requests:\n    cpu: 100m\n    memory: 128Mi\n  limits:\n    memory: 256Mi",
+   "l": "yaml"
+  },
+  {
+   "id": "infra-k8s-config",
+   "p": "Qual a diferença entre ConfigMap e Secret no Kubernetes?",
+   "v": [
+    "onde guardar configuração e senha no Kubernetes",
+    "o Secret do Kubernetes é criptografado?"
+   ],
+   "r": "ConfigMap guarda configuração comum e Secret guarda dado sensível, ambos injetados como variável ou arquivo. A pegadinha é que o Secret vem apenas codificado em base64, não criptografado. Ative criptografia em repouso, restrinja o acesso por RBAC e nunca versione o manifesto com o valor."
+  },
+  {
+   "id": "infra-exit-code",
+   "p": "Como descobrir por que um container Docker fica reiniciando?",
+   "v": [
+    "o container sobe e morre logo em seguida no Docker",
+    "o que significa o código de saída 137 no container"
+   ],
+   "r": "Veja os logs e o estado com docker inspect, olhando o código de saída e se houve morte por memória. O container termina quando o processo principal termina. Código 137 indica encerramento forçado, muitas vezes por falta de memória. A política de reinício só mascara o defeito, então ache a causa antes.",
+   "c": "docker ps -a\ndocker logs --tail 50 api\ndocker inspect api --format '{{.State.ExitCode}} {{.State.OOMKilled}}'",
+   "l": "bash"
+  }
+ ]
+}

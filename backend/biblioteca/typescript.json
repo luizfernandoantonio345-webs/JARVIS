@@ -1,0 +1,250 @@
+{
+ "tema": "TypeScript e JavaScript",
+ "itens": [
+  {
+   "id": "typescript-tipos-runtime",
+   "p": "O TypeScript valida tipos em tempo de execução?",
+   "v": [
+    "os tipos do TypeScript existem depois de compilar para JavaScript",
+    "como validar em runtime o JSON que chega numa API TypeScript"
+   ],
+   "r": "Não: os tipos são apagados na compilação e nada confere os dados quando o código roda. Tudo que vem de fora, como resposta de API, formulário ou variável de ambiente, precisa de validação em runtime, por exemplo com Zod. Um as apenas cala o compilador e o erro aparece longe da origem.",
+   "c": "const User = z.object({ id: z.number(), email: z.string().email() });\ntype User = z.infer<typeof User>;\n\nconst user = User.parse(await res.json());",
+   "l": "ts"
+  },
+  {
+   "id": "typescript-union",
+   "p": "O que é um union type no TypeScript?",
+   "v": [
+    "como declarar que uma variável aceita mais de um tipo no TypeScript",
+    "qual a diferença entre union e intersection no TypeScript"
+   ],
+   "r": "A união, com a barra vertical, diz que o valor é de um dos tipos, e só dá para usar o que é comum a todos até você estreitar. A interseção, com o e comercial, exige tudo de todos ao mesmo tempo. Intersectar propriedades incompatíveis não dá erro na hora: o campo vira never."
+  },
+  {
+   "id": "typescript-narrowing",
+   "p": "O que é narrowing no TypeScript?",
+   "v": [
+    "como o TypeScript estreita um tipo dentro de um if",
+    "como criar um type guard no TypeScript"
+   ],
+   "r": "Narrowing é o compilador reduzir um tipo amplo com base em checagens como typeof, instanceof, o operador in ou a comparação de um campo. Um type guard é uma função cujo retorno declara o tipo. O risco é que o TypeScript confia na sua função: se a checagem for fraca, o tipo mente.",
+   "c": "type User = { nome: string };\n\nfunction isUser(v: unknown): v is User {\n  return typeof v === \"object\" && v !== null\n    && \"nome\" in v && typeof v.nome === \"string\";\n}",
+   "l": "ts"
+  },
+  {
+   "id": "typescript-discriminada",
+   "p": "O que é união discriminada no TypeScript?",
+   "v": [
+    "como modelar estados de carregando, sucesso e erro com tipos no TypeScript",
+    "como fazer checagem exaustiva de um switch no TypeScript"
+   ],
+   "r": "É uma união de objetos com um campo literal em comum, que o compilador usa para saber qual variante está ali. Isso impede combinações impossíveis, como sucesso com mensagem de erro. No default do switch, atribua o valor a never: ao surgir uma variante nova, a compilação quebra e avisa.",
+   "c": "type Estado =\n  | { status: \"carregando\" }\n  | { status: \"ok\"; dados: string[] }\n  | { status: \"erro\"; mensagem: string };\n\nfunction ver(e: Estado) {\n  switch (e.status) {\n    case \"carregando\": return \"...\";\n    case \"ok\": return e.dados.length;\n    case \"erro\": return e.mensagem;\n    default: { const nunca: never = e; return nunca; }\n  }\n}",
+   "l": "ts"
+  },
+  {
+   "id": "typescript-generics",
+   "p": "O que são generics no TypeScript?",
+   "v": [
+    "para que serve o parâmetro de tipo T no TypeScript",
+    "como criar uma função genérica com extends no TypeScript"
+   ],
+   "r": "Generics permitem escrever uma função ou classe que funciona com vários tipos sem perder a informação de qual entrou. Com extends você exige o mínimo que o tipo precisa ter. Se o parâmetro aparece uma única vez na assinatura, ou só no retorno, normalmente ele não protege nada e vira um cast disfarçado.",
+   "c": "function porId<T extends { id: number }>(lista: T[], id: number): T | undefined {\n  return lista.find(item => item.id === id);\n}\n\nfunction pegar<T, K extends keyof T>(obj: T, chave: K): T[K] {\n  return obj[chave];\n}",
+   "l": "ts"
+  },
+  {
+   "id": "typescript-unknown-any",
+   "p": "Qual a diferença entre unknown e any no TypeScript?",
+   "v": [
+    "por que trocar any por unknown",
+    "quando usar unknown no TypeScript"
+   ],
+   "r": "O any desliga a checagem e contamina tudo que toca, enquanto o unknown aceita qualquer valor mas obriga a verificar antes de usar. Use unknown para entrada de origem incerta, como JSON e erro capturado no catch. Lembre que o retorno de JSON.parse é any, então anote como unknown."
+  },
+  {
+   "id": "typescript-never",
+   "p": "Para que serve o tipo never no TypeScript?",
+   "v": [
+    "o que significa never no TypeScript",
+    "qual a diferença entre never e void"
+   ],
+   "r": "O never representa um valor que não existe: função que sempre lança erro ou nunca termina, ou um ramo que já eliminou todas as possibilidades. Já o void indica que o retorno não deve ser usado, mas a função termina normalmente. O uso mais valioso do never é a checagem exaustiva de uniões."
+  },
+  {
+   "id": "typescript-utilitarios",
+   "p": "Quais são os principais utility types do TypeScript?",
+   "v": [
+    "para que servem Partial, Pick e Omit no TypeScript",
+    "como derivar um tipo a partir de outro no TypeScript"
+   ],
+   "r": "Partial torna tudo opcional, Required faz o contrário, Readonly bloqueia reatribuição, Pick escolhe campos, Omit remove, Record monta um mapa e ReturnType extrai o retorno de uma função. Derivar evita tipos duplicados que divergem. Cuidado: o Omit aceita chave que não existe sem reclamar.",
+   "c": "type User = { id: number; nome: string; senha: string };\n\ntype UserPublico = Omit<User, \"senha\">;\ntype UserUpdate = Partial<Pick<User, \"nome\" | \"senha\">>;\ntype PorId = Record<number, UserPublico>;",
+   "l": "ts"
+  },
+  {
+   "id": "typescript-interface-type",
+   "p": "Qual a diferença entre interface e type no TypeScript?",
+   "v": [
+    "quando usar interface ou type alias",
+    "devo declarar objetos com interface ou com type no TypeScript"
+   ],
+   "r": "Os dois descrevem objetos. A interface permite declaration merging e é estendida com extends, o que serve bem a contratos públicos; o type também representa uniões, tuplas, primitivos e tipos mapeados. A surpresa comum é duas interfaces com o mesmo nome se fundirem em silêncio. Escolha um padrão no time."
+  },
+  {
+   "id": "typescript-keyof-typeof",
+   "p": "Para que servem keyof e typeof nos tipos do TypeScript?",
+   "v": [
+    "como extrair o tipo das chaves de um objeto no TypeScript",
+    "como criar uma união a partir de um array com as const"
+   ],
+   "r": "O typeof no nível de tipo captura o tipo de um valor existente, e o keyof devolve a união das chaves de um tipo. Com as const, os literais são preservados e você deriva a união da própria lista, mantendo uma única fonte de verdade. Sem o as const, o tipo alarga para string.",
+   "c": "const PAPEIS = [\"admin\", \"gestor\", \"leitor\"] as const;\ntype Papel = (typeof PAPEIS)[number];\n\nconst cores = { ok: \"green\", erro: \"red\" } as const;\ntype Status = keyof typeof cores;",
+   "l": "ts"
+  },
+  {
+   "id": "typescript-satisfies",
+   "p": "Para que serve o operador satisfies no TypeScript?",
+   "v": [
+    "qual a diferença entre satisfies e as no TypeScript",
+    "como conferir um objeto contra um tipo sem perder os literais no TypeScript"
+   ],
+   "r": "O satisfies verifica se o valor atende ao tipo, mas mantém o tipo inferido, mais específico. Uma anotação alarga o tipo, e o as é uma afirmação que pode esconder campo faltando. Use satisfies em mapas de configuração, rotas e permissões, onde você quer erro de digitação e autocomplete juntos."
+  },
+  {
+   "id": "typescript-enum",
+   "p": "Devo usar enum ou união de literais no TypeScript?",
+   "v": [
+    "quais os problemas do enum no TypeScript",
+    "qual alternativa ao enum no TypeScript"
+   ],
+   "r": "A união de literais, ou um objeto com as const, costuma ser mais simples: some na compilação ou é JavaScript comum. O enum gera código em runtime, o numérico aceita números soltos em algumas situações e há ferramentas que só removem tipos e não o suportam. Se usar enum, prefira o de texto."
+  },
+  {
+   "id": "typescript-strict",
+   "p": "O que o modo strict do TypeScript ativa?",
+   "v": [
+    "por que ligar o strictNullChecks no tsconfig",
+    "como evitar erro de undefined com a configuração do TypeScript"
+   ],
+   "r": "O strict liga um conjunto de checagens, entre elas strictNullChecks e noImplicitAny, obrigando a tratar null e undefined. Acesso por índice de array continua parecendo seguro, a menos que você ative noUncheckedIndexedAccess. A pegadinha é silenciar tudo com o ponto de exclamação, que não protege em runtime."
+  },
+  {
+   "id": "typescript-event-loop",
+   "p": "Como funciona o event loop do JavaScript?",
+   "v": [
+    "como o JavaScript faz assincronismo com uma única thread",
+    "o que é a pilha de chamadas e a fila de tarefas no JavaScript"
+   ],
+   "r": "O JavaScript executa o código na pilha de chamadas em uma thread; operações assíncronas são entregues ao ambiente, e os callbacks entram em filas que o event loop processa quando a pilha esvazia. Por isso um laço pesado congela a tela ou o servidor, mesmo que esteja dentro de uma função async."
+  },
+  {
+   "id": "typescript-microtask",
+   "p": "Qual a diferença entre microtask e macrotask no JavaScript?",
+   "v": [
+    "o que executa primeiro, uma promise resolvida ou um setTimeout zero",
+    "qual a ordem de execução entre promises e timers no JavaScript"
+   ],
+   "r": "Promises e queueMicrotask entram na fila de microtasks, que é esvaziada por completo antes da próxima tarefa, como um timer. Então o then de uma promise resolvida roda antes de um setTimeout com zero. Microtasks que se reagendam sem parar travam timers, entrada e renderização.",
+   "c": "console.log(\"1\");\nsetTimeout(() => console.log(\"4\"), 0);\nPromise.resolve().then(() => console.log(\"3\"));\nconsole.log(\"2\");",
+   "l": "js"
+  },
+  {
+   "id": "typescript-promise",
+   "p": "O que é uma Promise no JavaScript?",
+   "v": [
+    "quais são os estados de uma promise",
+    "como funciona o encadeamento com then e catch no JavaScript"
+   ],
+   "r": "Uma Promise representa o resultado futuro de uma operação e fica pendente, cumprida ou rejeitada, e o resultado não muda mais depois disso. O then devolve outra promise, permitindo encadear, e o catch trata a rejeição anterior. Esquecer o return dentro do then quebra a cadeia e o erro escapa."
+  },
+  {
+   "id": "typescript-await-paralelo",
+   "p": "Qual a diferença entre Promise.all e await em sequência?",
+   "v": [
+    "como rodar várias chamadas assíncronas em paralelo no JavaScript",
+    "quando usar Promise.allSettled em vez de Promise.all"
+   ],
+   "r": "Await um após o outro soma os tempos; iniciar tudo e usar Promise.all leva perto do tempo da mais lenta. O all rejeita na primeira falha, mas não cancela as demais, e o allSettled espera todas e informa cada resultado. Para muitos itens, limite a concorrência para não derrubar a API ou o banco.",
+   "c": "const [user, pedidos] = await Promise.all([\n  buscarUser(id),\n  buscarPedidos(id),\n]);\n\nconst rs = await Promise.allSettled(ids.map(enviar));\nconst falhas = rs.filter(r => r.status === \"rejected\");",
+   "l": "ts"
+  },
+  {
+   "id": "typescript-async-foreach",
+   "p": "Por que o forEach com async não espera no JavaScript?",
+   "v": [
+    "como usar await dentro de um laço no JavaScript",
+    "por que o map com async devolve uma lista de promises"
+   ],
+   "r": "O forEach ignora o retorno do callback, então dispara todas as funções e segue sem esperar, e os erros viram rejeições não tratadas. Para executar em sequência use for of com await; para paralelo, use Promise.all sobre o map. Lembre que o map com async devolve promises, não os valores."
+  },
+  {
+   "id": "typescript-closure",
+   "p": "O que é closure no JavaScript?",
+   "v": [
+    "como uma função lembra variáveis do escopo externo no JavaScript",
+    "para que servem closures na prática"
+   ],
+   "r": "Closure é uma função junto com as variáveis do escopo onde foi criada, que continuam acessíveis mesmo depois de a função externa terminar. Serve para encapsular estado, criar fábricas e callbacks. Ela guarda a variável, não uma cópia, e pode segurar objetos grandes na memória sem você notar.",
+   "c": "function contador() {\n  let n = 0;\n  return () => ++n;\n}\nconst proximo = contador();\nproximo(); // 1\nproximo(); // 2",
+   "l": "js"
+  },
+  {
+   "id": "typescript-this",
+   "p": "Como funciona o this no JavaScript?",
+   "v": [
+    "por que o this fica undefined quando passo um método como callback",
+    "qual a diferença de this entre arrow function e função comum"
+   ],
+   "r": "Na função comum, o this depende de como ela é chamada: pelo objeto, com bind, call, apply ou new. A arrow function não tem this próprio e usa o de onde foi escrita. Passar um método solto como callback perde o objeto; envolva em uma arrow ou faça o bind."
+  },
+  {
+   "id": "typescript-igualdade",
+   "p": "Qual a diferença entre == e === no JavaScript?",
+   "v": [
+    "por que preferir igualdade estrita no JavaScript",
+    "o que é coerção de tipos em comparações no JavaScript"
+   ],
+   "r": "O operador de dois iguais converte os tipos antes de comparar, gerando resultados estranhos como zero igual a string vazia; o de três iguais compara sem converter. Objetos são comparados por referência nos dois casos, e NaN não é igual nem a si mesmo, então use Number.isNaN."
+  },
+  {
+   "id": "typescript-nullish",
+   "p": "Qual a diferença entre os operadores ?? e || no JavaScript?",
+   "v": [
+    "quando usar nullish coalescing",
+    "por que o ou lógico troca o zero pelo valor padrão no JavaScript"
+   ],
+   "r": "O operador ou usa o valor padrão para qualquer falso, incluindo zero, string vazia e false. O nullish coalescing, com duas interrogações, só usa o padrão quando o valor é null ou undefined. Em limite, preço ou quantidade, o ou lógico apaga um zero legítimo sem avisar.",
+   "c": "const qtd = 0;\nqtd || 10; // 10\nqtd ?? 10; // 0\n\nconst cidade = user?.endereco?.cidade ?? \"não informada\";",
+   "l": "ts"
+  },
+  {
+   "id": "typescript-modulos",
+   "p": "Qual a diferença entre ES Modules e CommonJS?",
+   "v": [
+    "quando usar import ou require no JavaScript",
+    "por que dá erro ao misturar require e import no JavaScript"
+   ],
+   "r": "CommonJS usa require, carregado de forma síncrona em runtime; ES Modules usa import e export, com estrutura estática que permite tree shaking. No Node, o campo type do package.json e a extensão definem o formato. Misturar os dois é fonte clássica de erro, principalmente com export default."
+  },
+  {
+   "id": "typescript-imutabilidade",
+   "p": "O const deixa um objeto imutável no JavaScript?",
+   "v": [
+    "como garantir imutabilidade de objetos no JavaScript",
+    "qual a diferença entre const, Object.freeze e readonly"
+   ],
+   "r": "Não: o const só impede reatribuir a variável, e as propriedades continuam alteráveis. O Object.freeze bloqueia em runtime, mas é raso, e o readonly do TypeScript só vale na compilação. Para copiar antes de mudar, use spread ou structuredClone, lembrando que o spread copia apenas o primeiro nível."
+  },
+  {
+   "id": "typescript-copia-profunda",
+   "p": "Qual a diferença entre cópia rasa e cópia profunda no JavaScript?",
+   "v": [
+    "como clonar um objeto aninhado no JavaScript",
+    "quando usar structuredClone"
+   ],
+   "r": "A cópia rasa, como spread ou Object.assign, duplica só o primeiro nível, e os objetos internos continuam compartilhados. O structuredClone copia em profundidade, inclusive datas, mapas e referências circulares, mas não funções e perde o protótipo de classes. O truque com JSON ainda transforma datas em texto."
+  }
+ ]
+}

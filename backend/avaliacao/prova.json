@@ -276,6 +276,86 @@
     "globo"
    ],
    "caminho": "v6"
+  },
+  {
+   "id": "tec_n1",
+   "cat": "tecnologia",
+   "pergunta": "como evitar o problema N+1 no SQLAlchemy",
+   "deve": [
+    "selectinload|joinedload"
+   ],
+   "caminho": "conhecimento",
+   "max_ms": 1500
+  },
+  {
+   "id": "tec_depends",
+   "cat": "tecnologia",
+   "pergunta": "o que é injeção de dependência no FastAPI",
+   "deve": [
+    "depends"
+   ],
+   "caminho": "conhecimento",
+   "max_ms": 1500
+  },
+  {
+   "id": "tec_jwt",
+   "cat": "tecnologia",
+   "pergunta": "como revogar um JWT antes de expirar",
+   "deve": [
+    "redis|lista|curt|jti"
+   ],
+   "caminho": "conhecimento",
+   "max_ms": 1500
+  },
+  {
+   "id": "tec_celery",
+   "cat": "tecnologia",
+   "pergunta": "quando usar Celery em vez de BackgroundTasks",
+   "deve": [
+    "fila|retry|tentativa|processo|worker"
+   ],
+   "caminho": "conhecimento",
+   "max_ms": 1500
+  },
+  {
+   "id": "tec_indice",
+   "cat": "tecnologia",
+   "pergunta": "o que é um índice no PostgreSQL",
+   "deve": [
+    "tabela inteira|b-tree"
+   ],
+   "caminho": "conhecimento",
+   "max_ms": 1500
+  },
+  {
+   "id": "tec_docker",
+   "cat": "tecnologia",
+   "pergunta": "o que é multi-stage build no Docker",
+   "deve": [
+    "imagem"
+   ],
+   "caminho": "conhecimento",
+   "max_ms": 1500
+  },
+  {
+   "id": "tec_react",
+   "cat": "tecnologia",
+   "pergunta": "por que usar key em listas no React",
+   "deve": [
+    "ident"
+   ],
+   "caminho": "conhecimento",
+   "max_ms": 1500
+  },
+  {
+   "id": "tec_tenant",
+   "cat": "tecnologia",
+   "pergunta": "como isolar os dados de cada cliente em um sistema multi-tenant",
+   "deve": [
+    "tenant|cliente|linha|rls"
+   ],
+   "caminho": "conhecimento",
+   "max_ms": 1500
   }
  ]
 }

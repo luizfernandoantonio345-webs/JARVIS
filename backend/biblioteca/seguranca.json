@@ -1,0 +1,251 @@
+{
+ "tema": "Autenticação e segurança",
+ "itens": [
+  {
+   "id": "seguranca-jwt",
+   "p": "Como funciona a autenticação com JWT?",
+   "v": [
+    "o que tem dentro de um token JWT",
+    "o JWT é criptografado ou só assinado"
+   ],
+   "r": "O JWT tem cabeçalho, conteúdo e assinatura. A API confere a assinatura, a expiração, o emissor e a audiência sem consultar sessão. O formato assinado comum não esconde o conteúdo, só impede adulteração, então não coloque dado sensível. Fixe o algoritmo aceito na validação, nunca confie no do cabeçalho.",
+   "c": "import jwt\n\nclaims = jwt.decode(\n    token,\n    CHAVE_PUBLICA,\n    algorithms=[\"RS256\"],\n    audience=\"api\",\n    issuer=\"https://auth.exemplo.com\",\n)",
+   "l": "python"
+  },
+  {
+   "id": "seguranca-refresh",
+   "p": "Para que serve o refresh token?",
+   "v": [
+    "como renovar o token de acesso sem pedir senha de novo",
+    "qual a diferença entre access token e refresh token"
+   ],
+   "r": "O access token é curto e vai em cada requisição; o refresh token dura mais e só serve para obter um novo acesso. Guarde o refresh com cuidado e faça rotação a cada uso. Se um token já usado reaparecer, trate como possível roubo e revogue a família inteira."
+  },
+  {
+   "id": "seguranca-revogacao",
+   "p": "Como revogar um JWT antes de expirar?",
+   "v": [
+    "como fazer logout de verdade usando JWT",
+    "como bloquear na hora o token de um usuário desligado"
+   ],
+   "r": "Como o JWT é validado sem consulta, ele vale até vencer. Para revogar, mantenha o acesso curto e revogue o refresh; se precisar de efeito imediato, guarde o identificador do token numa lista de bloqueio com TTL ou compare uma versão de sessão do usuário. Só apagar no navegador não é logout."
+  },
+  {
+   "id": "seguranca-onde-token",
+   "p": "Onde guardar o token no frontend?",
+   "v": [
+    "é seguro salvar o JWT no localStorage",
+    "cookie httpOnly ou localStorage para a sessão"
+   ],
+   "r": "Prefira cookie com HttpOnly, Secure e SameSite, porque o JavaScript não consegue ler o valor. No localStorage, qualquer XSS rouba o token. Cookie exige proteção contra CSRF, e o HttpOnly não impede que um script injetado faça requisições em nome do usuário, então corrigir o XSS continua essencial.",
+   "c": "response.set_cookie(\n    \"refresh\", token,\n    httponly=True, secure=True,\n    samesite=\"lax\", path=\"/auth\",\n)",
+   "l": "python"
+  },
+  {
+   "id": "seguranca-rbac-abac",
+   "p": "Qual a diferença entre RBAC e ABAC?",
+   "v": [
+    "quando controlar acesso à API por papéis e quando por atributos",
+    "como funciona autorização baseada em papéis"
+   ],
+   "r": "O RBAC concede permissões a papéis, como administrador ou leitor, e é simples de auditar. O ABAC decide por atributos do usuário, do recurso e do contexto, como ser dono ou estar no mesmo departamento. Muitos sistemas combinam os dois. A checagem precisa estar no servidor, não só escondendo botões."
+  },
+  {
+   "id": "seguranca-multi-tenant",
+   "p": "Como garantir o isolamento entre clientes num sistema multi-tenant?",
+   "v": [
+    "como impedir que uma empresa veja os dados de outra no SaaS",
+    "onde filtrar o tenant_id numa aplicação multi-tenant"
+   ],
+   "r": "Obtenha o tenant da sessão autenticada, nunca de um parâmetro enviado pelo cliente, e aplique o filtro numa camada central. Inclua o tenant também em chaves de cache, arquivos e tarefas em fila. Escreva testes que tentam acessar dado de outro cliente, porque basta uma consulta esquecida para vazar."
+  },
+  {
+   "id": "seguranca-rls",
+   "p": "O que é Row Level Security no PostgreSQL?",
+   "v": [
+    "como o banco pode filtrar as linhas por tenant sozinho",
+    "para que serve RLS no Postgres"
+   ],
+   "r": "O RLS aplica no banco políticas que limitam quais linhas cada sessão lê ou grava, protegendo mesmo se a aplicação esquecer um filtro. Superusuário e, por padrão, o dono da tabela ignoram a política. Com pool de conexões, defina o tenant por transação para não vazar entre requisições.",
+   "c": "ALTER TABLE pedidos ENABLE ROW LEVEL SECURITY;\nALTER TABLE pedidos FORCE ROW LEVEL SECURITY;\nCREATE POLICY por_tenant ON pedidos\n  USING (tenant_id = current_setting('app.tenant_id')::uuid);\n\nBEGIN;\nSELECT set_config('app.tenant_id', :tenant, true);\nSELECT * FROM pedidos;\nCOMMIT;",
+   "l": "sql"
+  },
+  {
+   "id": "seguranca-hash-senha",
+   "p": "Como armazenar senhas com hash seguro?",
+   "v": [
+    "qual algoritmo de hash usar para senha de usuário",
+    "por que não guardar senha com SHA-256 puro"
+   ],
+   "r": "Use um algoritmo lento feito para senhas, como Argon2id, scrypt ou bcrypt, com salt único e custo ajustado. Hash rápido como SHA-256 permite testar muitas tentativas por segundo. Nunca use criptografia reversível nem registre a senha em log, e lembre que o bcrypt tem limite de tamanho de entrada.",
+   "c": "from argon2 import PasswordHasher\nfrom argon2.exceptions import VerifyMismatchError\n\nph = PasswordHasher()\nhash_salvo = ph.hash(senha)\ntry:\n    ph.verify(hash_salvo, tentativa)\nexcept VerifyMismatchError:\n    negar()",
+   "l": "python"
+  },
+  {
+   "id": "seguranca-oauth-oidc",
+   "p": "Qual a diferença entre OAuth2 e OpenID Connect?",
+   "v": [
+    "como funciona o login com Google por baixo",
+    "o OAuth é autenticação ou autorização"
+   ],
+   "r": "OAuth2 é autorização delegada: um aplicativo recebe um token para acessar recursos. OpenID Connect acrescenta a autenticação, com o ID token que diz quem é o usuário. Use o fluxo de código de autorização com PKCE, valide o state e o token, e cadastre URLs de retorno exatas."
+  },
+  {
+   "id": "seguranca-csrf",
+   "p": "O que é CSRF e como se proteger?",
+   "v": [
+    "ataque em que um site malicioso aproveita o cookie da sessão, como bloquear CSRF",
+    "para que serve o token anti-CSRF"
+   ],
+   "r": "No CSRF, um site malicioso leva o navegador a enviar uma requisição com os cookies da vítima. Proteja com cookie SameSite, token anti-CSRF e conferência da origem nas operações que alteram estado. Nunca mude dados em GET. CORS não substitui essa proteção, pois formulários simples ainda são enviados."
+  },
+  {
+   "id": "seguranca-xss",
+   "p": "Como prevenir XSS?",
+   "v": [
+    "o que é cross-site scripting e como se defender",
+    "o React já protege contra injeção de script na página"
+   ],
+   "r": "XSS é a execução de script injetado na página de outra pessoa. O React escapa texto por padrão, mas HTML bruto, links com protocolo javascript e bibliotecas de markdown furam isso. Sanitize o HTML que precisar renderizar, valide URLs e use Content Security Policy como camada extra.",
+   "c": "import DOMPurify from \"dompurify\";\n\nexport function Comentario({ html }: { html: string }) {\n  const limpo = DOMPurify.sanitize(html);\n  return <div dangerouslySetInnerHTML={{ __html: limpo }} />;\n}",
+   "l": "tsx"
+  },
+  {
+   "id": "seguranca-sql-injection",
+   "p": "Como evitar SQL injection?",
+   "v": [
+    "como montar consultas SQL seguras com dados do usuário",
+    "usar ORM já me protege de injeção de SQL",
+    "Como evitar SQL injection no SQLAlchemy?",
+    "posso montar consulta com f-string",
+    "por que usar parâmetros ligados no SQL"
+   ],
+   "r": "Passe os valores como parâmetros, nunca concatenando texto na consulta. O ORM faz isso nas operações normais, mas SQL cru com interpolação continua vulnerável. Nome de coluna e direção de ordenação não aceitam parâmetro, então valide contra uma lista permitida e dê ao banco um usuário com o mínimo de privilégio.",
+   "c": "from sqlalchemy import text\n\nstmt = text(\"SELECT * FROM users WHERE email = :email\")\nusuario = session.execute(stmt, {\"email\": email}).first()",
+   "l": "python"
+  },
+  {
+   "id": "seguranca-ssrf",
+   "p": "O que é SSRF e como se defender?",
+   "v": [
+    "qual o risco de o servidor baixar uma URL enviada pelo usuário",
+    "como proteger um webhook ou importador de URL contra acesso à rede interna"
+   ],
+   "r": "SSRF é quando o atacante faz o seu servidor requisitar endereços que só ele alcança, como serviços internos e metadados da nuvem. Permita apenas destinos conhecidos, bloqueie faixas privadas após resolver o DNS, controle redirecionamentos e restrinja a saída na rede. Checar só o texto da URL é insuficiente."
+  },
+  {
+   "id": "seguranca-idor",
+   "p": "O que é IDOR e como evitar?",
+   "v": [
+    "como impedir que alguém troque o id na URL e veja dados de outro",
+    "o que é falha de autorização em nível de objeto"
+   ],
+   "r": "IDOR é acessar o registro de outra pessoa trocando o identificador, porque a API só confere se há login. A cada requisição, valide no servidor se aquele usuário e tenant podem acessar aquele objeto, filtrando já na consulta. UUID dificulta adivinhar, mas não substitui a autorização.",
+   "c": "stmt = select(Pedido).where(\n    Pedido.id == pedido_id,\n    Pedido.tenant_id == usuario.tenant_id,\n)\npedido = session.scalar(stmt)\nif pedido is None:\n    raise HTTPException(404)",
+   "l": "python"
+  },
+  {
+   "id": "seguranca-cors",
+   "p": "O que é CORS e como configurar?",
+   "v": [
+    "erro de CORS no navegador ao chamar a API pelo front",
+    "como liberar origens na API sem abrir para todo mundo"
+   ],
+   "r": "CORS é o mecanismo pelo qual o servidor autoriza o navegador a ler respostas vindas de outra origem. Liste as origens exatas, métodos e cabeçalhos necessários; com credenciais, curinga não vale. Ele não protege a API contra scripts ou ferramentas fora do navegador, então autenticação continua obrigatória.",
+   "c": "app.add_middleware(\n    CORSMiddleware,\n    allow_origins=[\"https://app.exemplo.com\"],\n    allow_credentials=True,\n    allow_methods=[\"GET\", \"POST\"],\n    allow_headers=[\"Authorization\", \"Content-Type\"],\n)",
+   "l": "python"
+  },
+  {
+   "id": "seguranca-headers",
+   "p": "Quais headers de segurança uma aplicação web deve ter?",
+   "v": [
+    "para que servem HSTS e Content Security Policy",
+    "como endurecer as respostas HTTP com cabeçalhos de proteção"
+   ],
+   "r": "Os principais são HSTS para forçar HTTPS, Content Security Policy para restringir scripts, nosniff para o tipo de conteúdo, controle de enquadramento contra clickjacking e uma política de referrer. Comece a CSP em modo de relatório, porque uma regra rígida aplicada direto pode quebrar a aplicação."
+  },
+  {
+   "id": "seguranca-segredos",
+   "p": "Como gerenciar segredos da aplicação?",
+   "v": [
+    "onde guardar chaves de API, tokens e senhas do banco no projeto",
+    "subi uma chave para o repositório por engano, o que faço"
+   ],
+   "r": "Segredo fica fora do código, em variáveis de ambiente ou num gerenciador de segredos, com acesso mínimo e rotação. Nunca coloque no frontend, porque tudo lá é público. Se vazou no repositório, revogue e troque a credencial imediatamente; apagar o arquivo não resolve, pois o histórico mantém."
+  },
+  {
+   "id": "seguranca-forca-bruta",
+   "p": "Como proteger o login contra força bruta?",
+   "v": [
+    "como aplicar limite de tentativas na tela de login",
+    "o que fazer contra ataque de credential stuffing"
+   ],
+   "r": "Limite tentativas por conta e por IP, aumente o atraso progressivamente e ofereça múltiplo fator. Responda com mensagem genérica para não revelar se o e-mail existe e monitore padrões anormais. Bloquear a conta de forma rígida permite que um atacante trave usuários legítimos de propósito."
+  },
+  {
+   "id": "seguranca-mfa",
+   "p": "O que é autenticação multifator e quais métodos usar?",
+   "v": [
+    "para que serve o segundo fator, o MFA, no login",
+    "SMS é um bom segundo fator de autenticação"
+   ],
+   "r": "Multifator exige provas de categorias diferentes, como algo que você sabe e algo que possui. Passkeys e chaves de segurança resistem a phishing; aplicativo autenticador é uma boa opção; SMS é o mais frágil, por causa de troca de chip. Proteja a recuperação de conta, que costuma ser o elo fraco."
+  },
+  {
+   "id": "seguranca-auditoria",
+   "p": "Como implementar trilha de auditoria num sistema?",
+   "v": [
+    "o que registrar nos logs de auditoria",
+    "como registrar em log quem alterou um dado e quando"
+   ],
+   "r": "Registre quem fez, o quê, em qual recurso, quando, de onde e o resultado, incluindo tentativas negadas. Grave em armazenamento que só permite acrescentar, com acesso restrito e prazo de retenção. Não coloque senha, token nem dado pessoal desnecessário no log, ou ele vira outro vazamento."
+  },
+  {
+   "id": "seguranca-lgpd",
+   "p": "O que um desenvolvedor precisa saber sobre a LGPD?",
+   "v": [
+    "como a LGPD afeta o sistema que guarda dados pessoais",
+    "quais direitos o titular dos dados tem na LGPD"
+   ],
+   "r": "Colete só o necessário, com finalidade e base legal definidas, que nem sempre é consentimento. O sistema precisa permitir acesso, correção e exclusão quando cabível, controlar quem vê os dados e definir retenção. Incidentes relevantes devem ser comunicados à ANPD e aos titulares."
+  },
+  {
+   "id": "seguranca-tls",
+   "p": "Como funciona o TLS no HTTPS?",
+   "v": [
+    "o que o certificado digital garante numa conexão",
+    "por que usar HTTPS mesmo dentro da rede"
+   ],
+   "r": "No TLS o cliente valida o certificado do servidor, os dois negociam chaves de sessão e o tráfego passa cifrado e protegido contra alteração. Isso protege o transporte, não garante que a aplicação é segura. A pegadinha grave é desligar a verificação de certificado para sumir com um erro."
+  },
+  {
+   "id": "seguranca-pentest",
+   "p": "Quais são as fases de um teste de invasão autorizado?",
+   "v": [
+    "como funciona um teste de invasão feito com permissão",
+    "o que precisa estar combinado antes de um teste de penetração"
+   ],
+   "r": "Começa com autorização por escrito, escopo, janela e regras. Depois vêm reconhecimento, identificação de vulnerabilidades, exploração controlada dentro do combinado, relatório com risco e correção, e reteste. Testar sistema sem permissão é crime, mesmo com boa intenção."
+  },
+  {
+   "id": "seguranca-upload",
+   "p": "Como fazer upload de arquivos com segurança?",
+   "v": [
+    "quais cuidados ter quando o usuário envia um arquivo para a API",
+    "como validar o anexo que chega no servidor"
+   ],
+   "r": "Limite o tamanho, permita só os tipos necessários conferindo o conteúdo, e não apenas a extensão, e gere o nome no servidor para evitar travessia de diretório. Guarde fora da pasta pública, de preferência em armazenamento de objetos, e sirva como download com autorização. Arquivo de cliente nunca deve ser executável."
+  },
+  {
+   "id": "seguranca-dependencias",
+   "p": "Como se proteger de vulnerabilidades em dependências?",
+   "v": [
+    "como auditar os pacotes npm e pip do projeto",
+    "o que é ataque à cadeia de suprimentos de software"
+   ],
+   "r": "Trave as versões com arquivo de lock, rode auditoria no pipeline e aplique atualizações de segurança com testes. Revise pacotes novos, porque nomes parecidos com os famosos podem esconder código malicioso e scripts de instalação rodam na sua máquina. Menos dependências significa menos risco.",
+   "c": "npm ci\nnpm audit --audit-level=high\npip-audit -r requirements.txt",
+   "l": "bash"
+  }
+ ]
+}

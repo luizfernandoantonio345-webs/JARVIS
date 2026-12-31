@@ -30,7 +30,7 @@ COM_NOVA = r"(?: (?:novas?|boas?|abertas?|de emprego|de trabalho|de estagio|remo
 BUSCA = re.compile(r"^(?:(?:pode|consegue|poderia|quero que voce) )?(?:me )?(?:procur\w+|busc\w+|pesquis\w+|ach[ae]r?|encontr\w+|cac[ae]r?|mostr[ae]r?|list[ae]r?|ve se tem|ve|veja|quero ver)"
                     rf"(?: (?:por|uma|umas|as|alguma|algumas|novas|mais|outras))* (?P<que>vagas?|emprego)(?P<resto>.*)$")
 TEM = re.compile(r"^(?:e |ja )*(?:tem|teve|ha|saiu|surgiu|apareceu|achou|chegou) (?:mais )?(?:algum[a]? )?(?:nova )?(?:vagas?|emprego)(?P<resto>.*)$")
-CAUDA = re.compile(rf"^(?P<de> (?:de|para|pra|como) (?!mim|emprego|trabalho|hoje)(?P<area>[\w .+#/-]+?))?{COM_NOVA}*$")
+CAUDA = re.compile(rf"^{COM_NOVA}*(?P<de> (?:de|para|pra|como) (?!mim|emprego|trabalho|hoje)(?P<area>[\w .+#/-]+?))?{COM_NOVA}*$")
 CRIA_PERFIL = re.compile(r"^(?:me )?(?:cri[ae]|faz|mont[ae]|abr[ae]|ger[ae]) (?:o |um |meu |o modelo d[oe] |modelo d[oe] )*perfil profissional(?: vazio| em branco)?$")
 VER_PERFIL = re.compile(r"^(?:(?:me )?(?:mostr\w+|ver?|le|qual e|como esta) )?(?:o )?meu perfil profissional$")
 URL = re.compile(r"https?://\S+", re.I)
@@ -38,7 +38,7 @@ COM_URL = re.compile(r"\b(?:vaga|curriculo|cv)\b")
 
 
 def limpar(frase: str) -> str:
-    return re.sub(r"(?: por favor| pfv)$", "", pf.limpar(frase)[0]).strip()
+    return re.sub(r"(?: por favor| pfv| ai| rapidinho)+$", "", pf.limpar(frase)[0]).strip()
 
 
 @dataclass

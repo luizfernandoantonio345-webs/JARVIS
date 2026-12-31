@@ -37,7 +37,7 @@ class Ficha:
 INICIO = re.compile(
     r"^(?:(?:ei|ok|oi|friday|jarvis|por favor)[\s,.!:]+)*"
     r"(?P<verbo>(?:cadastr[ae]r?|registr[ae]r?|adicion[ae]r?|anot[ae]r?|cri[ae]r?|fechei|peguei|consegui)(?: ai)?(?: que (?:eu )?(?:fechei|peguei|consegui))? )?"
-    r"(?:mais )?(?:um |o )?(?P<novo>novo )?freela(?:nce|ncer)?(?P<novo2> novo)?\b(?P<resto>.*)$", re.S)
+    r"(?:mais )?(?:um |o )?(?P<novo>novo )?(?:freela(?:nce|ncer)?|trampo|bico)(?P<novo2> novo)?\b(?P<resto>.*)$", re.S)
 _Q = rf"(?:(?:a )?outra metade|metade|(?:o )?rest(?:o|ante)|\d{{1,3}} ?(?:%|por cento)|{din.VALOR})"
 _AGORA = r"agora|adiantad[oa]|de entrada|n[ao] (?:assinatura|comeco|inicio|fechamento)"
 _FIM = r"na entrega|no (?:final|fim)|depois|quando (?:eu )?(?:entregar|terminar)"

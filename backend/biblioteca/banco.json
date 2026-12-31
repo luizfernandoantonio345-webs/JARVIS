@@ -1,0 +1,380 @@
+{
+ "tema": "PostgreSQL e SQLAlchemy",
+ "itens": [
+  {
+   "id": "banco-indice",
+   "p": "O que é um índice no PostgreSQL?",
+   "v": [
+    "para que serve criar índice no banco PostgreSQL",
+    "como um índice B-tree acelera a consulta"
+   ],
+   "r": "Índice é uma estrutura auxiliar, normalmente B-tree, que permite achar linhas sem ler a tabela inteira. Crie para colunas usadas em filtro, junção e ordenação com boa seletividade. Cada índice encarece a escrita e ocupa espaço, e o PostgreSQL não cria índice automaticamente na coluna da chave estrangeira."
+  },
+  {
+   "id": "banco-indice-composto",
+   "p": "Como escolher a ordem das colunas em um índice composto?",
+   "v": [
+    "o índice de várias colunas funciona se eu filtrar só a segunda",
+    "para que serve um índice composto no PostgreSQL"
+   ],
+   "r": "Coloque primeiro as colunas filtradas por igualdade e depois a de intervalo ou de ordenação. O índice é bem aproveitado quando a consulta usa o prefixo da esquerda; filtrando só pela segunda coluna, normalmente ele ajuda pouco. Em multitenant, o identificador do inquilino costuma vir na frente.",
+   "c": "CREATE INDEX idx_pedidos_tenant_status_data\n    ON pedidos (tenant_id, status, criado_em DESC);",
+   "l": "sql"
+  },
+  {
+   "id": "banco-indice-parcial",
+   "p": "Quando usar um índice parcial?",
+   "v": [
+    "o que é índice com cláusula WHERE no PostgreSQL",
+    "como indexar só as linhas pendentes de uma tabela"
+   ],
+   "r": "O índice parcial cobre apenas as linhas que atendem a uma condição, ficando menor e mais barato de manter. É ótimo para registros pendentes ou não excluídos, e também para unicidade condicional. A consulta precisa ter um filtro que o planejador reconheça como compatível, senão o índice é ignorado.",
+   "c": "CREATE UNIQUE INDEX uq_usuario_email_ativo\n    ON usuarios (email)\n    WHERE excluido_em IS NULL;",
+   "l": "sql"
+  },
+  {
+   "id": "banco-indice-ignorado",
+   "p": "Por que o PostgreSQL ignora o índice e faz sequential scan?",
+   "v": [
+    "criei o índice e a consulta continua lenta lendo a tabela toda",
+    "quando o planejador prefere varredura sequencial"
+   ],
+   "r": "O planejador escolhe a varredura sequencial quando acha que é mais barata, como em tabela pequena ou filtro que devolve grande parte das linhas. Também acontece com função ou conversão sobre a coluna, busca começando com porcentagem e estatísticas velhas. Confira com EXPLAIN e rode ANALYZE antes de forçar qualquer coisa."
+  },
+  {
+   "id": "banco-explain",
+   "p": "Como ler o EXPLAIN ANALYZE no PostgreSQL?",
+   "v": [
+    "como descobrir por que uma query está lenta no Postgres",
+    "para que serve o plano de execução"
+   ],
+   "r": "O EXPLAIN ANALYZE executa a consulta e mostra o plano com tempos e linhas reais. Procure a diferença grande entre linhas estimadas e obtidas, varreduras que descartam muita coisa e nós repetidos muitas vezes. Como ele executa de verdade, em um update ou delete envolva em transação e faça rollback.",
+   "c": "BEGIN;\nEXPLAIN (ANALYZE, BUFFERS)\nUPDATE pedidos SET status = 'pago' WHERE id = 42;\nROLLBACK;",
+   "l": "sql"
+  },
+  {
+   "id": "banco-acid",
+   "p": "O que significa ACID em uma transação?",
+   "v": [
+    "quais são as propriedades de uma transação de banco de dados",
+    "para que serve BEGIN, COMMIT e ROLLBACK no PostgreSQL"
+   ],
+   "r": "ACID é atomicidade, consistência, isolamento e durabilidade: a transação vale por inteiro ou nada, respeita as regras, não se mistura indevidamente com outras e permanece depois do commit. A pegadinha é manter transação aberta enquanto chama uma API externa, segurando travas e conexões por segundos."
+  },
+  {
+   "id": "banco-isolamento",
+   "p": "Quais são os níveis de isolamento de transação no PostgreSQL?",
+   "v": [
+    "diferença entre read committed, repeatable read e serializable",
+    "qual o isolamento padrão do Postgres"
+   ],
+   "r": "O padrão é read committed, em que cada comando enxerga o que foi confirmado antes de ele começar. Repeatable read mantém a mesma foto durante a transação, e serializable garante resultado equivalente a executar uma por vez. Nos dois níveis mais fortes a aplicação precisa estar pronta para repetir a transação quando houver erro de serialização."
+  },
+  {
+   "id": "banco-lost-update",
+   "p": "Como evitar lost update, a atualização perdida, no banco?",
+   "v": [
+    "duas requisições ler e gravar o mesmo saldo ao mesmo tempo, como impedir",
+    "como resolver condição de corrida no estoque com SQL",
+    "Como evitar que duas requisições sobrescrevam o mesmo registro?",
+    "como tratar atualização concorrente numa API"
+   ],
+   "r": "Não leia o valor, calcule na aplicação e grave depois sem proteção. Faça o cálculo no próprio UPDATE com a condição no WHERE, ou trave a linha com select for update, ou use uma coluna de versão. No isolamento padrão, duas transações leem o mesmo saldo e uma sobrescreve a outra sem nenhum erro.",
+   "c": "UPDATE produtos\nSET estoque = estoque - 1\nWHERE id = 10 AND estoque > 0\nRETURNING estoque;",
+   "l": "sql"
+  },
+  {
+   "id": "banco-select-for-update",
+   "p": "Para que serve o SELECT FOR UPDATE?",
+   "v": [
+    "como travar uma linha no PostgreSQL até o commit",
+    "como montar uma fila de trabalho com skip locked"
+   ],
+   "r": "Ele bloqueia as linhas selecionadas para escrita até o fim da transação, evitando que outra as altere entre a leitura e a gravação. Com skip locked, vários workers pegam itens diferentes de uma fila sem esperar uns pelos outros. Mantenha a transação curta, senão as outras requisições se acumulam.",
+   "c": "BEGIN;\nSELECT id FROM tarefas\nWHERE status = 'pendente'\nORDER BY id\nLIMIT 1\nFOR UPDATE SKIP LOCKED;\n-- processa e marca como feita\nCOMMIT;",
+   "l": "sql"
+  },
+  {
+   "id": "banco-lock-otimista",
+   "p": "Lock pessimista ou lock otimista no PostgreSQL: qual escolher?",
+   "v": [
+    "quando usar controle de concorrência otimista com coluna de versão",
+    "bloqueio pessimista ou otimista no banco",
+    "qual a diferença entre lock otimista e pessimista"
+   ],
+   "r": "O pessimista trava a linha antes de mexer, e o otimista deixa todos lerem e só grava se a versão continuar a mesma. Use otimista quando o conflito é raro ou há um usuário editando por muito tempo, e pessimista quando a disputa é frequente. No otimista, trate o caso de nenhuma linha afetada, senão a perda passa calada."
+  },
+  {
+   "id": "banco-deadlock",
+   "p": "O que é deadlock no banco de dados?",
+   "v": [
+    "como evitar deadlock no PostgreSQL",
+    "duas transações travadas esperando uma pela outra"
+   ],
+   "r": "Deadlock é quando duas transações seguram travas que a outra precisa; o PostgreSQL detecta e aborta uma delas. Evite acessando as linhas sempre na mesma ordem, com transações curtas e índices adequados. Como ainda pode acontecer, a aplicação deve repetir a transação inteira, não só o último comando."
+  },
+  {
+   "id": "banco-lock-travado",
+   "p": "Como descobrir qual consulta está bloqueando as outras no PostgreSQL?",
+   "v": [
+    "para que serve o pg_stat_activity",
+    "o banco travou com query esperando lock, como investigar"
+   ],
+   "r": "Consulte pg stat activity junto da função pg blocking pids para ver quem espera e quem segura a trava. O culpado muitas vezes é uma sessão parada em transação aberta, sem executar nada. Configure um tempo limite para transações ociosas e para espera de lock, em vez de depender de alguém matar o processo.",
+   "c": "SELECT pid, pg_blocking_pids(pid) AS bloqueado_por,\n       state, wait_event_type, query\nFROM pg_stat_activity\nWHERE cardinality(pg_blocking_pids(pid)) > 0;",
+   "l": "sql"
+  },
+  {
+   "id": "banco-mvcc",
+   "p": "O que é MVCC no PostgreSQL?",
+   "v": [
+    "como o Postgres permite ler enquanto outro escreve",
+    "para que servem as várias versões de uma linha"
+   ],
+   "r": "No MVCC cada update cria uma nova versão da linha, e cada transação enxerga a versão válida para a sua foto. Assim leitura não bloqueia escrita e vice-versa. O custo são as versões mortas que se acumulam e precisam do vacuum, e uma transação muito longa impede essa limpeza."
+  },
+  {
+   "id": "banco-vacuum",
+   "p": "Para que serve o VACUUM no PostgreSQL?",
+   "v": [
+    "o que o autovacuum faz",
+    "tabela inchada com muitas tuplas mortas, o que fazer"
+   ],
+   "r": "O vacuum libera para reuso o espaço das versões mortas e protege contra o esgotamento dos identificadores de transação; o analyze atualiza as estatísticas. Deixe o autovacuum ligado e ajuste para tabelas muito atualizadas. O vacuum full devolve espaço ao sistema, mas trava a tabela inteira enquanto roda."
+  },
+  {
+   "id": "banco-joins",
+   "p": "Qual a diferença entre INNER JOIN e LEFT JOIN?",
+   "v": [
+    "quando usar left join no SQL",
+    "por que linhas sem correspondência somem da consulta com join"
+   ],
+   "r": "O inner join traz só as linhas com par nas duas tabelas, e o left join mantém todas da esquerda, com nulo onde não houver par. A pegadinha clássica é filtrar uma coluna da direita no WHERE, o que transforma o left join em inner. Coloque essa condição no ON.",
+   "c": "SELECT c.nome, p.id\nFROM clientes c\nLEFT JOIN pedidos p\n  ON p.cliente_id = c.id\n AND p.status = 'pago';",
+   "l": "sql"
+  },
+  {
+   "id": "banco-where-having",
+   "p": "Qual a diferença entre WHERE e HAVING no SQL?",
+   "v": [
+    "como filtrar o resultado de um GROUP BY",
+    "posso usar count dentro do where"
+   ],
+   "r": "O WHERE filtra linhas antes do agrupamento, e o HAVING filtra os grupos depois das funções de agregação. Por isso contagem e soma vão no HAVING. Filtre no WHERE tudo que puder, para agrupar menos dados, e cuidado com junções que multiplicam linhas e inflam a soma."
+  },
+  {
+   "id": "banco-cte",
+   "p": "O que é uma CTE no SQL?",
+   "v": [
+    "para que serve a cláusula WITH",
+    "diferença entre CTE e subconsulta"
+   ],
+   "r": "CTE é um resultado nomeado com WITH que deixa a consulta legível em etapas e permite recursão para hierarquias. Em desempenho costuma equivaler à subconsulta, porque o PostgreSQL pode incorporá-la quando é usada uma vez. Se for marcada como materializada, os filtros de fora não entram e pode ficar lenta.",
+   "c": "WITH totais AS (\n    SELECT cliente_id, sum(valor) AS total\n    FROM pedidos\n    GROUP BY cliente_id\n)\nSELECT c.nome, t.total\nFROM totais t\nJOIN clientes c ON c.id = t.cliente_id\nWHERE t.total > 1000;",
+   "l": "sql"
+  },
+  {
+   "id": "banco-window",
+   "p": "O que é uma window function?",
+   "v": [
+    "como pegar o último pedido de cada cliente em SQL",
+    "para que servem row_number e OVER PARTITION BY"
+   ],
+   "r": "A função de janela calcula sobre um conjunto de linhas relacionadas sem juntá-las em uma só, como numerar, ranquear ou somar acumulado. É a forma clássica de pegar o registro mais recente de cada grupo. Ela não pode ir no WHERE da mesma consulta, então filtre em uma consulta externa.",
+   "c": "SELECT * FROM (\n    SELECT p.*,\n           row_number() OVER (\n               PARTITION BY cliente_id\n               ORDER BY criado_em DESC, id DESC) AS posicao\n    FROM pedidos p\n) t\nWHERE posicao = 1;",
+   "l": "sql"
+  },
+  {
+   "id": "banco-jsonb",
+   "p": "Quando usar JSONB no PostgreSQL?",
+   "v": [
+    "diferença entre json e jsonb",
+    "como indexar um campo JSON no Postgres"
+   ],
+   "r": "JSONB guarda o documento em formato binário, permite indexar com GIN e é bom para atributos variáveis ou dados externos. O que você filtra, relaciona ou precisa garantir deve virar coluna. Abusar dele tira tipos e chaves estrangeiras, e atualizar um único campo regrava o documento inteiro.",
+   "c": "CREATE INDEX idx_eventos_dados ON eventos USING gin (dados);\n\nSELECT * FROM eventos\nWHERE dados @> '{\"tipo\": \"login\"}';",
+   "l": "sql"
+  },
+  {
+   "id": "banco-constraints",
+   "p": "Para que servem as constraints no banco de dados?",
+   "v": [
+    "por que validar no banco se a API já valida",
+    "quais restrições usar, como unique, check e not null"
+   ],
+   "r": "Constraints como chave primária, unique, check, not null e chave estrangeira garantem a integridade mesmo com várias aplicações, scripts e concorrência. A validação da API melhora a mensagem, mas não substitui o banco: conferir se existe e depois inserir deixa duplicar quando duas requisições chegam juntas."
+  },
+  {
+   "id": "banco-fk-delete",
+   "p": "O que faz o ON DELETE CASCADE na chave estrangeira?",
+   "v": [
+    "o que acontece com os filhos ao apagar o registro pai",
+    "diferença entre cascade, restrict e set null"
+   ],
+   "r": "Com cascade, apagar o pai apaga automaticamente os filhos; restrict impede a exclusão e set null apenas desvincula. Use cascade só quando o filho não faz sentido sozinho. Um único delete pode remover muito mais do que você imaginava, e sem índice na coluna da chave ele fica lento."
+  },
+  {
+   "id": "banco-uuid-serial",
+   "p": "Usar UUID ou inteiro sequencial como chave primária?",
+   "v": [
+    "qual a melhor chave primária, uuid ou bigint",
+    "vantagens e desvantagens de identificador UUID no banco"
+   ],
+   "r": "Bigint é compacto e gera índices com boa localidade; UUID permite gerar o identificador fora do banco e não revela volume. UUID totalmente aleatório espalha as inserções pelo índice, e a versão ordenada por tempo ameniza isso. Identificador difícil de adivinhar não substitui a checagem de permissão."
+  },
+  {
+   "id": "banco-normalizacao",
+   "p": "O que é normalização de banco de dados?",
+   "v": [
+    "o que são a primeira, segunda e terceira forma normal",
+    "como modelar tabelas sem repetir dados"
+   ],
+   "r": "Normalizar é organizar as tabelas para cada fato ficar em um só lugar: valores atômicos, atributos dependendo da chave inteira e nada dependendo de coluna que não é chave. Isso evita anomalias de atualização. Guardar o preço no item do pedido não é redundância errada, é o histórico daquele momento."
+  },
+  {
+   "id": "banco-desnormalizacao",
+   "p": "Quando vale a pena desnormalizar uma tabela?",
+   "v": [
+    "devo duplicar dados para evitar join",
+    "o que é materialized view no PostgreSQL"
+   ],
+   "r": "Desnormalize quando uma leitura medida continua cara mesmo com índices, como em painéis e totais. Uma visão materializada ou coluna calculada resolve, desde que você defina quem atualiza e quanto atraso é aceitável. Duplicar sem esse cuidado gera números divergentes que ninguém sabe qual está certo."
+  },
+  {
+   "id": "banco-particionamento",
+   "p": "O que é particionamento de tabelas no PostgreSQL?",
+   "v": [
+    "quando particionar uma tabela muito grande por data",
+    "diferença entre particionamento e sharding"
+   ],
+   "r": "Particionar divide uma tabela lógica em partes, por faixa, lista ou hash, no mesmo servidor; sharding distribui entre servidores. Vale para volumes grandes com filtro pela chave de partição ou descarte periódico de dados antigos. Consultas sem essa chave varrem várias partições, e as restrições de unicidade precisam incluí-la."
+  },
+  {
+   "id": "banco-pool",
+   "p": "O que é um pool de conexões com o banco?",
+   "v": [
+    "para que serve o PgBouncer",
+    "como configurar pool_size no SQLAlchemy"
+   ],
+   "r": "O pool mantém conexões abertas e as reaproveita, evitando o custo de conectar a cada requisição. Dimensione pensando no total de processos vezes o pool de cada um, abaixo do limite do servidor. Aumentar sem medida piora, e um pooler externo em modo de transação exige cuidado com estado de sessão.",
+   "c": "from sqlalchemy import create_engine\n\nengine = create_engine(\n    \"postgresql+psycopg://app@localhost/loja\",\n    pool_size=5,\n    max_overflow=5,\n    pool_timeout=10,\n    pool_pre_ping=True,\n)",
+   "l": "python"
+  },
+  {
+   "id": "banco-pool-esgotado",
+   "p": "Como resolver o erro QueuePool limit no SQLAlchemy?",
+   "v": [
+    "as conexões do pool esgotaram e a API dá timeout",
+    "connection pool timeout em produção, qual a causa"
+   ],
+   "r": "Esse erro significa que todas as conexões ficaram ocupadas até estourar a espera. Normalmente é sessão que não foi fechada, transação longa ou chamada externa feita com a conexão na mão. Use a sessão dentro de um with e encontre as consultas lentas antes de simplesmente aumentar o pool."
+  },
+  {
+   "id": "banco-alembic",
+   "p": "Para que serve o Alembic?",
+   "v": [
+    "como versionar mudanças de esquema com SQLAlchemy",
+    "o autogenerate de migrações do Alembic é confiável"
+   ],
+   "r": "O Alembic versiona o esquema em migrações ordenadas que você aplica em cada ambiente. O autogenerate compara os modelos com o banco e serve de rascunho, mas revise sempre: renomear coluna vira apagar e criar, o que perde dados. Rode a migração como um passo único do deploy, não em cada réplica."
+  },
+  {
+   "id": "banco-migracao-sem-parar",
+   "p": "Como fazer uma migração de banco sem parar o sistema?",
+   "v": [
+    "como renomear uma coluna em produção sem downtime",
+    "o que é a estratégia expandir e contrair em migrações"
+   ],
+   "r": "Use expandir e contrair: adicione o novo sem quebrar o antigo, publique código que grava nos dois, preencha os dados antigos em lotes, mude a leitura e só depois remova o velho. Cada passo precisa conviver com a versão anterior da aplicação. Renomear direto quebra as instâncias que ainda rodam."
+  },
+  {
+   "id": "banco-migracao-lock",
+   "p": "Como criar índice em produção sem travar a tabela?",
+   "v": [
+    "para que serve o CREATE INDEX CONCURRENTLY",
+    "migração com Alembic que bloqueia escrita na tabela, como evitar"
+   ],
+   "r": "Use a criação concorrente de índice, que permite escritas enquanto constrói, mas não pode rodar dentro de transação, então no Alembic use o bloco de autocommit. Se falhar, sobra um índice inválido que você precisa apagar. Defina também um limite de espera por lock para a migração não enfileirar todo mundo.",
+   "c": "from alembic import op\n\ndef upgrade() -> None:\n    with op.get_context().autocommit_block():\n        op.create_index(\n            \"idx_pedidos_data\", \"pedidos\", [\"criado_em\"],\n            postgresql_concurrently=True,\n        )",
+   "l": "python"
+  },
+  {
+   "id": "banco-session",
+   "p": "O que é a Session do SQLAlchemy?",
+   "v": [
+    "qual a diferença entre flush e commit",
+    "como funciona o ciclo de vida de uma sessão no SQLAlchemy"
+   ],
+   "r": "A Session é a unidade de trabalho: acompanha os objetos, envia as mudanças e controla a transação. O flush manda o SQL ao banco sem confirmar, e o commit confirma de vez. Use uma sessão por requisição ou tarefa, nunca global nem compartilhada entre threads, e faça rollback depois de um erro."
+  },
+  {
+   "id": "banco-detached",
+   "p": "Como evitar o erro DetachedInstanceError no SQLAlchemy?",
+   "v": [
+    "para que serve expire_on_commit",
+    "acessar atributo do objeto depois de fechar a sessão dá erro"
+   ],
+   "r": "O erro aparece quando você acessa um atributo não carregado ou expirado de um objeto que já saiu da sessão. Carregue o que precisa antes de fechar, converta para um esquema de saída ou desligue a expiração no commit. Essa última opção é o usual no modo assíncrono, sabendo que os dados podem ficar velhos."
+  },
+  {
+   "id": "banco-n-mais-1",
+   "p": "O que é o problema N+1?",
+   "v": [
+    "como resolver N mais um no SQLAlchemy",
+    "o ORM dispara uma consulta para cada item da lista"
+   ],
+   "r": "N mais um é buscar uma lista com uma consulta e depois fazer outra para cada item ao acessar o relacionamento. Passa despercebido com poucos dados e derruba a latência em produção. Resolva com carregamento antecipado, como selectinload ou joinedload, e confira o SQL emitido nos logs ou em testes.",
+   "c": "from sqlalchemy import select\nfrom sqlalchemy.orm import selectinload\n\nconsulta = select(Pedido).options(selectinload(Pedido.itens))\npedidos = sessao.scalars(consulta).all()",
+   "l": "python"
+  },
+  {
+   "id": "banco-selectinload",
+   "p": "Qual a diferença entre selectinload e joinedload?",
+   "v": [
+    "quando usar joinedload no SQLAlchemy",
+    "qual estratégia de eager loading escolher para uma coleção"
+   ],
+   "r": "O joinedload traz o relacionamento na mesma consulta por junção, bom para muitos para um. O selectinload faz uma segunda consulta filtrando pelos identificadores, melhor para coleções, sem multiplicar linhas. Com joinedload em coleção é preciso chamar unique no resultado, e várias coleções juntas explodem o volume."
+  },
+  {
+   "id": "banco-sqlalchemy-async",
+   "p": "Como usar o SQLAlchemy com async?",
+   "v": [
+    "o que causa o erro MissingGreenlet",
+    "para que serve a AsyncSession"
+   ],
+   "r": "Use o engine assíncrono com um driver como asyncpg e a AsyncSession, dando await nas operações. O carregamento preguiçoso não funciona implicitamente e costuma gerar o erro MissingGreenlet, então carregue os relacionamentos antes. Não compartilhe a mesma sessão entre tarefas rodando em paralelo no gather.",
+   "c": "from sqlalchemy import select\nfrom sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine\n\nengine = create_async_engine(\"postgresql+asyncpg://app@localhost/loja\")\nSessao = async_sessionmaker(engine, expire_on_commit=False)\n\nasync def listar(modelo):\n    async with Sessao() as s:\n        return (await s.scalars(select(modelo).limit(20))).all()",
+   "l": "python"
+  },
+  {
+   "id": "banco-upsert",
+   "p": "Como fazer um upsert no PostgreSQL?",
+   "v": [
+    "para que serve o ON CONFLICT DO UPDATE",
+    "inserir ou atualizar se o registro já existir"
+   ],
+   "r": "Use insert com on conflict para atualizar ou ignorar quando houver choque em um índice único, de forma atômica. Isso elimina a corrida entre consultar e inserir. É obrigatório existir a restrição de unicidade no alvo, e um mesmo comando não pode atingir a mesma linha duas vezes.",
+   "c": "INSERT INTO estoque (sku, quantidade)\nVALUES ('ABC', 5)\nON CONFLICT (sku)\nDO UPDATE SET quantidade = estoque.quantidade + EXCLUDED.quantidade\nRETURNING quantidade;",
+   "l": "sql"
+  },
+  {
+   "id": "banco-backup",
+   "p": "Como fazer backup de um banco PostgreSQL?",
+   "v": [
+    "diferença entre pg_dump e point in time recovery",
+    "como restaurar o PostgreSQL até antes de um delete errado"
+   ],
+   "r": "O pg dump gera uma cópia lógica, boa para bancos menores e migrações; para recuperar até um instante específico, use backup físico com arquivamento de WAL. Réplica não é backup, porque o delete errado é replicado na hora. E backup que nunca foi restaurado em teste não é garantia."
+  },
+  {
+   "id": "banco-savepoint",
+   "p": "Para que serve um SAVEPOINT no PostgreSQL?",
+   "v": [
+    "como desfazer só uma parte da transação",
+    "o que é begin_nested no SQLAlchemy"
+   ],
+   "r": "O savepoint marca um ponto dentro da transação para o qual você pode voltar sem perder o restante. Serve para tentar uma inserção que pode violar uma restrição e seguir em frente, e no SQLAlchemy isso é o begin nested. No PostgreSQL, sem ele qualquer erro aborta a transação inteira até o rollback."
+  }
+ ]
+}

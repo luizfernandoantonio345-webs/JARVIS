@@ -37,7 +37,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from core.identidade import FRIDAY, JARVIS, chamado
-from services import pilha_desfazer as pilha
+from services import fala, pilha_desfazer as pilha
 from utils.texto import plano
 
 log = logging.getLogger("jarvis.commands")
@@ -123,8 +123,8 @@ def _r_meu_nome(t: str) -> dict | None:
 # Hora e data de AGORA. A frase tem que terminar na pergunta: "que horas e o
 # jogo?", "a que horas abre o banco", "que dia e o natal?" e "em que dia caiu o
 # muro de Berlim?" sao perguntas de conhecimento e vao ao modelo.
-_FIM_HORA = r"(?: (?:agora|ai|ja|hoje|senhor|(?:friday|jarvis)|por favor))*$"
-_RE_HORA = re.compile(r"(?:^|\b(?:sabe|me diz|me fala|diz|fala|pode me dizer)\s)(?:que horas? (?:sao|e|eh)"
+_FIM_HORA = r"(?: (?:agora|ai|ja|hoje|mesmo|senhor|(?:friday|jarvis)|por favor))*$"
+_RE_HORA = re.compile(r"(?:^|\b(?:sabe|me diz|me fala|diz|fala|pode me dizer)\s)(?:que horas? (?:sao|e|eh)(?: essa)?"
                       r"|quantas horas (?:sao|tem)|horas sao|hora atual|tem horas|as horas)" + _FIM_HORA
                       + r"|^(?:que horas|horas|hora)" + _FIM_HORA)
 _RE_DATA = re.compile(r"(?:^|\b(?:sabe|me diz|me fala|diz|fala|pode me dizer)\s)(?:que dia (?:e|eh|sera)(?: hoje)?"
@@ -151,8 +151,19 @@ _MIDIA = [
 ]
 
 
+_SOM = r"(?:musica|som|video|faixa|spotify|playlist)"
+_CHATA = r"(?: (?:que )?(?:ta|esta|e|eh) (?:muito |bem |meio )?(?:chat[ao]|ruim|fei[ao]|enjoad[ao]|paia))?"
+_MIDIA_FALADA = [
+    (rf"^(?:da (?:um )?(?:pause|pausa)|(?:paus[ae]r?|par[ae]r?)(?: (?:um pouco|um instante|um minuto|(?:o|a|essa|esse) {_SOM}))?)(?: um pouco)?$", "pausar"),
+    (rf"^(?:da (?:um )?play|(?:volt[ae]r?|continu[ae]r?|pode voltar) (?:a tocar|tocando)(?: (?:o|a) {_SOM})?)$", "continuar"),
+    (rf"^(?:(?:pul[ae]r?|pass[ae]r?|avanc[ae]r?|troc[ae]r?)(?: (?:de|a|essa|esta|pra|para))*(?: (?:proxima|seguinte))?(?: {_SOM})?|"
+     rf"(?:toca|bota|coloca|poe|vai pra) (?:a )?(?:proxima|seguinte)(?: {_SOM})?|(?:toca|bota|coloca|poe) outra(?: {_SOM})?){_CHATA}$", "proxima"),
+    (rf"^(?:volt[ae]r?(?: (?:pra|para))? (?:(?:a|uma|essa) )?(?:(?:{_SOM} )?anterior|{_SOM})|(?:toca|bota|coloca|poe) (?:de novo )?a (?:{_SOM} )?anterior)$", "anterior"),
+]
+
+
 def _r_midia(t: str) -> dict | None:
-    for padrao, acao in _MIDIA:
+    for padrao, acao in (*_MIDIA, *_MIDIA_FALADA):
         if re.search(padrao, t):
             return {"intent": "midia", "acao": acao}
     return None
@@ -161,6 +172,15 @@ def _r_midia(t: str) -> dict | None:
 # ── Regras: volume ────────────────────────────────────────────────────────────
 
 def _r_volume(t: str) -> dict | None:
+    if re.search(r"^(?:mut[ae]r?|silenci[ae]r?)(?: (?:isso|tudo|o som|o volume))?$|^(?:poe|bota|coloca|deixa|fica) (?:isso |o som |tudo )?(?:no|em) (?:mudo|silencio)\b", t):
+        return {"intent": "volume", "mudo": True}
+    if re.search(r"^(?:tira|sai|volta) (?:isso |o som )?do (?:mudo|silencio)$", t):
+        return {"intent": "volume", "mudo": False}
+    if re.search(r"\b(?:volume|som)\b.*\bno (?:maximo|talo|ultimo)$", t):
+        return {"intent": "volume", "nivel": 100}
+    m = re.search(r"^(abaixa|diminui|baixa|aumenta|sobe)(?: (?:um pouco|um pouquinho|um tiquinho|isso|mais|ai))*(?: que (?:ta|esta) (?:muito |bem )?(?:alto|baixo))?$", t)
+    if m:
+        return {"intent": "volume", "delta": +10 if m.group(1) in ("aumenta", "sobe") else -10}
     m = re.search(r"\b(?:volume|vol|som) (?:no |em |para |pra |a )?(\d{1,3})\s*(?:%|por cento)?$", t)
     if m:
         return {"intent": "volume", "nivel": max(0, min(100, int(m.group(1))))}
@@ -181,7 +201,7 @@ _VERBOS_TOCAR = (
     r"toca|tocar|toque|toka|coloca|colocar|coloque|bota|botar|bote|poe|por|ponha|"
     r"solta|soltar|solte|soltamos|soltem|reproduz|reproduza|reproduzir|play|"
     r"manda|mande|mandar|mete|liga|quero ouvir|queria ouvir|quero escutar|deixa tocando|"
-    r"escutar|ouvir"
+    r"escutar|ouvir|(?:da|de|mete) (?:um )?play (?:em|no|na|nas|nos)"
 )
 _PLATAFORMA = r"\s*\b(?:no|na|pelo|pela|do|da|de|em|com o|com a|o|a)\s+(spotify|youtube|you tube|youtube music)\b"
 _GENERICO = r"(?:a |o |uma |um |as |os )?(?:musica|musicas|cancao|som|sons|faixa|music|playlist|album|algo|alguma coisa|qualquer coisa|uma boa)"
@@ -192,8 +212,13 @@ def _limpar_busca(b: str) -> str:
     "ver um rock ai" -> "rock". "um/uma" so sai antes de UMA palavra (genero),
     para nao estragar titulos como "Uma Noite e Meia"."""
     ant = None
+    b = re.sub(r"^(?:pra|para) (?:tocar|ouvir)\s+", "", b)
+    b = re.sub(r"\s+(?:pra|para) (?:tocar|ouvir|escutar|a gente|eu [a-zà-ú]+r)$", "", b)
+    b = re.sub(r"^(?:um |uns |o )?v[ií]deos? (?:de|do|da|sobre)\s+", "", b)
     while ant != b:
         ant = b
+        b = re.sub(r"^(?:aquela|essa) (?:m[uú]sica|faixa|can[cç][aã]o)\s+(?=\S)", "", b)
+        b = re.sub(r"\s+pra gente$", "", b)
         b = re.sub(r"^(?:ai|aí|ver|ae|agora|entao|então)\s+", "", b)
         b = re.sub(r"^(?:aquela|aquele|aquelas|essa|esse|uma daquelas|um daqueles)\s+(?:(?:do|da|de|dos|das)\s+)?", "", b)
         b = re.sub(r"\s+(?:ai|aí|ae|pra mim|para mim|agora|por favor)$", "", b)
@@ -238,13 +263,17 @@ _NAO_E_MUSICA = re.compile(
 _PARA_ALGUEM = re.compile(r"\b(?:pro|pra|para|ao) (?!mim\b|mi\b|gente\b|nos\b|tocar\b|ouvir\b|dormir\b|relaxar\b|animar\b|estudar\b|treinar\b)\w+")
 
 
+# "toca no assunto com calma", "toca a vida", "toca o coracao": nao e musica
+_TOCAR_FIGURADO = re.compile(r"\s*(?:n[oa]s?|nesse|nessa|naquele|naquela|[oa]) (?:assunto|tema|ponto|ferida|questao|coracao|alma|vida|barco|campainha|projeto|obra)\b")
+
+
 def _r_tocar(f: Frase) -> dict | None:
     if _PERGUNTA.match(f.a) and not re.search(r"\b(spotify|youtube|playlist)\b", f.a):
         return None
     m = re.match(rf"^\s*(?:me |pra mim |para mim |ai )?({_VERBOS_TOCAR})\b(?!\s+(?:que|qual|quanto|onde|isso)\b)", f.a)
     if not m:
         # "musica X no spotify" / "X no spotify" sem verbo ("abre o spotify" e abrir)
-        if re.match(r"^\s*(?:abre|abrir|abra|abri|inicia|executa|entra|vai)\b", f.a):
+        if re.match(r"^\s*(?:abre|abrir|abra|abri|inicia|executa|entra|vai|fech\w+|encerr\w+|mata|desinstal\w+|instal\w+|atualiz\w+|tira|sai)\b", f.a):
             return None
         if re.search(_PLATAFORMA + r"\s*$", f.a) or re.match(r"^\s*(?:a )?(?:musica|playlist)\b", f.a):
             busca, plat, tipo = _extrair_musica(f, 0)
@@ -253,6 +282,8 @@ def _r_tocar(f: Frase) -> dict | None:
         return None
     verbo = m.group(1)
     resto = f.a[m.end():]
+    if _TOCAR_FIGURADO.match(resto):
+        return None
     # "manda as manchetes", "coloca a previsao do tempo": e informacao, nao musica
     if re.search(r"\b(noticias|noticia|manchetes|previsao|clima|cotacao|dolar|euro|bitcoin)\b", resto):
         return None
@@ -342,6 +373,12 @@ _APPS = {
 }
 
 
+def _alvo_conhecido(alvo: str) -> bool:
+    """O microfone ouve "abri o spotify" quando ele diz "abre": vale se for app ou site de verdade."""
+    a = alvo.strip()
+    return a in _SITES or a in _APPS or any(a == _norm(n) for n, *_ in _apps_instalados())
+
+
 def _r_abrir(f: Frase) -> dict | None:
     m = re.match(r"^\s*(?:abre|abrir|abra|abri|abram|abrem|abro|inicia|iniciar|inicie|executa|executar|execute|"
                  r"liga|ligar|lanca|entra no|entra na|entra em|vai no|vai na|vai para o|vai para a|mostra|mostrar)\s+"
@@ -350,6 +387,15 @@ def _r_abrir(f: Frase) -> dict | None:
         return None
     if re.match(r"(?:pro|pra|para)\b", m.group(1)):
         return None                                  # "liga pro Joao" e telefonema
+    if re.match(r"(?:.*\b)?(?:notas|anotacoes)$", m.group(1)) and re.match(r"\s*mostra", f.t):
+        return None                                  # "mostra minhas notas": a memoria responde
+    if re.match(r"(?:jogo (?:com|comigo)|mao d)", m.group(1)):
+        return None                                  # "abre o jogo comigo": jeito de falar
+    dois = re.fullmatch(r"(.+?) e (?:o |a )?(.+)", m.group(1))
+    if dois and _alvo_conhecido(dois.group(1)) and _alvo_conhecido(dois.group(2)):
+        return None                                  # dois programas: as ferramentas abrem os dois
+    if re.match(r"\s*(?:abri|abro|abrem|abram)\b", f.t) and not _alvo_conhecido(m.group(1)):
+        return None                                  # "abri mao do emprego", "abri o jogo com ela": ele conta
     return {"intent": "abrir", "alvo": m.group(1).strip()}
 
 
@@ -379,7 +425,8 @@ _QUANTAS = {"duas": 2, "dois": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6,
 
 def _r_desfazer(t: str) -> dict | None:
     """"desfaz" (a mais recente), "desfaz as duas ultimas", "desfaz o lembrete"."""
-    m = re.match(r"^\s*(desfaz|desfazer|desfaca|volta como estava|volta como tava|cancela isso|anula|anular)\b(.*)$", t)
+    t = re.sub(r"^\s*(?:(?:nao(?: era isso)?|errado|errei|ops|opa|epa|era outra coisa)\s+)+(?=desfa)", "", t)
+    m = re.match(r"^\s*(desfaz|desfazer|desfaca|volta como estava|volta como tava|volta atras|volta tras|cancela isso|anula|anular)\b(.*)$", t)
     if not m:
         return None
     r: dict = {"intent": "desfazer"}
@@ -608,11 +655,15 @@ def entender(message: str, sessao: str = "default", usar_llm: bool = True) -> di
 
     from services import info_tempo_real as info
     from services import lembretes
-    original = re.sub(r"\s+", " ", f.o).strip()   # mesmas posicoes que t, com acento
     from services import ti
     from services import pentest_voz
-    intent = (_r_ajuda(t) or _r_meu_nome(t) or pentest_voz.entender(t, original=message) or ti.entender(t, original=message) or _r_desfazer(t) or _r_rotina(t) or _r_abrir_e_tocar(f) or lembretes.entender(t, original=original) or _r_hora(t) or _r_midia(t)
-              or _r_volume(t) or _r_tocar(f) or _r_abrir(f) or info.entender(t))
+    c = Frase(fala.comeco(message))               # sem "mano, voce pode..."
+    f = Frase(fala.enxuta(message))               # e sem o "aí, pra mim" do fim
+    e = f.t
+    original = re.sub(r"\s+", " ", c.o).strip()   # mesmas posicoes que c.t, com acento
+    intent = (_r_ajuda(t) or _r_meu_nome(t) or pentest_voz.entender(t, original=message) or ti.entender(t, original=message)
+              or _r_desfazer(t) or _r_desfazer(e) or _r_rotina(t) or _r_abrir_e_tocar(f) or lembretes.entender(c.t, original=original)
+              or _r_hora(t) or _r_hora(e) or _r_midia(t) or _r_midia(e) or _r_volume(e) or _r_tocar(f) or _r_abrir(f) or info.entender(e))
     if intent and intent["intent"] == "rotina" and intent["tipo"] == "manha":
         _PENDENTE[sessao] = {"intent": {"intent": "confirmar_musica",
                                         "busca": os.getenv("JARVIS_PLAYLIST_BOM_DIA") or "bom dia"},

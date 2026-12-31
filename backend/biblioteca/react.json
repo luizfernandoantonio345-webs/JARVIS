@@ -1,0 +1,300 @@
+{
+ "tema": "React",
+ "itens": [
+  {
+   "id": "react-render",
+   "p": "O que faz um componente React renderizar de novo?",
+   "v": [
+    "quando o React re-renderiza um componente",
+    "quais são os gatilhos de uma nova renderização no React"
+   ],
+   "r": "Um componente renderiza de novo quando o estado dele muda, quando o pai renderiza ou quando um contexto consumido muda de valor. Mudar props sem o pai renderizar não existe, e alterar um ref não dispara nada. Renderizar não significa mexer no DOM, então meça antes de otimizar."
+  },
+  {
+   "id": "react-virtual-dom",
+   "p": "O que é reconciliação e virtual DOM no React?",
+   "v": [
+    "como o React decide o que atualizar no DOM",
+    "para que serve o virtual DOM do React"
+   ],
+   "r": "A cada renderização o React monta uma árvore de elementos e compara com a anterior, processo chamado reconciliação, aplicando no DOM só o que mudou. A comparação usa o tipo e a key de cada nó. A pegadinha é declarar um componente dentro de outro: o tipo muda a cada render e o estado se perde."
+  },
+  {
+   "id": "react-estado-imutavel",
+   "p": "Por que não devo mutar o estado diretamente no React?",
+   "v": [
+    "por que alterar um array do useState com push não atualiza a tela no React",
+    "como atualizar objetos no estado do React sem mutação"
+   ],
+   "r": "O React compara a referência do estado para saber se houve mudança. Se você altera o mesmo objeto ou array e passa de volta, a referência é igual e a tela pode não atualizar. Crie uma cópia com spread, map ou filter, lembrando que o spread é raso e objetos aninhados também precisam de cópia.",
+   "c": "const [itens, setItens] = useState<Item[]>([]);\n\nsetItens(prev => [...prev, novo]);\nsetItens(prev => prev.map(i => i.id === id ? { ...i, feito: true } : i));\nsetItens(prev => prev.filter(i => i.id !== id));",
+   "l": "tsx"
+  },
+  {
+   "id": "react-atualizacao-funcional",
+   "p": "Quando usar a atualização funcional no setState do React?",
+   "v": [
+    "por que chamar setCount duas vezes só soma um no React",
+    "como atualizar o estado do React com base no valor anterior"
+   ],
+   "r": "Use a forma funcional quando o novo estado depende do anterior. Cada render enxerga uma foto fixa do estado, e as atualizações são agrupadas, então repetir a soma com o valor capturado aplica o mesmo resultado várias vezes. Passando uma função, o React entrega o valor mais recente da fila.",
+   "c": "setCount(count + 1);\nsetCount(count + 1); // soma só 1\n\nsetCount(c => c + 1);\nsetCount(c => c + 1); // soma 2",
+   "l": "tsx"
+  },
+  {
+   "id": "react-useeffect",
+   "p": "Para que serve o useEffect no React?",
+   "v": [
+    "quando devo usar useEffect",
+    "o que colocar dentro de um useEffect"
+   ],
+   "r": "O useEffect sincroniza o componente com algo fora do React, como uma conexão, um timer, um evento do navegador ou uma biblioteca externa. Não use para calcular dados derivados de props ou estado, nem para reagir a clique: calcule no render ou trate no próprio evento, senão você ganha renders extras e bugs."
+  },
+  {
+   "id": "react-cleanup",
+   "p": "Como fazer a limpeza de um useEffect no React?",
+   "v": [
+    "como evitar vazamento de memória com listeners e timers no React",
+    "para que serve a função retornada pelo useEffect"
+   ],
+   "r": "A função retornada pelo efeito roda antes da próxima execução e na desmontagem, e é onde você remove listeners, limpa timers, fecha conexões e cancela requisições. Em desenvolvimento, o modo estrito monta, desmonta e monta de novo de propósito, para denunciar limpeza esquecida.",
+   "c": "useEffect(() => {\n  const id = setInterval(tick, 1000);\n  window.addEventListener(\"resize\", onResize);\n  return () => {\n    clearInterval(id);\n    window.removeEventListener(\"resize\", onResize);\n  };\n}, [tick, onResize]);",
+   "l": "tsx"
+  },
+  {
+   "id": "react-dependencias",
+   "p": "Como funciona o array de dependências dos efeitos no React?",
+   "v": [
+    "por que um useEffect entra em loop infinito no React",
+    "qual a diferença entre useEffect com array vazio e sem array"
+   ],
+   "r": "Sem array, o efeito roda após toda renderização; vazio, roda na montagem; com valores, roda quando algum deles muda de referência. O loop aparece quando o efeito atualiza um estado que recria uma dependência, como um objeto ou função feitos no render. Mova a criação para dentro do efeito em vez de calar o linter."
+  },
+  {
+   "id": "react-stale-closure",
+   "p": "O que é stale closure em hooks do React?",
+   "v": [
+    "por que um setInterval enxerga valor antigo do estado no React",
+    "como resolver closure desatualizada no React"
+   ],
+   "r": "É quando uma função criada em um render antigo continua lendo os valores daquele render, comum em timers, listeners e callbacks memorizados. Resolva declarando as dependências certas, usando a atualização funcional ou guardando o valor mais recente em um ref. Omitir dependência para rodar uma vez é a causa clássica."
+  },
+  {
+   "id": "react-useref",
+   "p": "Qual a diferença entre useRef e useState no React?",
+   "v": [
+    "quando guardar um valor em ref em vez de estado no React",
+    "para que serve o useRef"
+   ],
+   "r": "O useState guarda um valor que aparece na tela, e mudar dispara nova renderização. O useRef guarda um valor mutável que sobrevive aos renders sem redesenhar nada, ideal para elemento do DOM, id de timer ou instância externa. A pegadinha é ler ou escrever ref durante o render e esperar que a tela acompanhe."
+  },
+  {
+   "id": "react-memo",
+   "p": "Para que serve o React.memo?",
+   "v": [
+    "como impedir um componente filho de renderizar à toa no React",
+    "quando envolver um componente React com memo"
+   ],
+   "r": "O memo faz o componente pular a renderização quando as props são iguais na comparação rasa. Vale para filhos caros que recebem as mesmas props com frequência. Ele não adianta nada se o pai cria objetos, arrays ou funções novos a cada render, porque a referência muda e a comparação sempre falha."
+  },
+  {
+   "id": "react-usememo-usecallback",
+   "p": "Qual a diferença entre useMemo e useCallback?",
+   "v": [
+    "quando usar useCallback em vez de useMemo no React",
+    "o que cada um memoriza, useMemo ou useCallback"
+   ],
+   "r": "O useMemo guarda o resultado de um cálculo, e o useCallback guarda a própria função, mantendo a mesma referência entre renders. Use para cálculo realmente caro ou para estabilizar props e dependências. Espalhar em tudo só adiciona custo e complexidade, e dependência esquecida entrega valor velho.",
+   "c": "const total = useMemo(\n  () => itens.reduce((s, i) => s + i.preco, 0),\n  [itens],\n);\n\nconst remover = useCallback(\n  (id: string) => setItens(p => p.filter(i => i.id !== id)),\n  [],\n);",
+   "l": "tsx"
+  },
+  {
+   "id": "react-keys",
+   "p": "Para que serve a prop key em listas no React?",
+   "v": [
+    "por que o React pede uma key única no map",
+    "como o React identifica cada item de uma lista",
+    "por que usar key em listas no React"
+   ],
+   "r": "A key diz ao React qual item é qual entre uma renderização e outra, para mover, criar ou destruir o componente certo e preservar o estado dele. Use um id estável vindo dos dados. Gerar a key com número aleatório no render remonta tudo a cada vez, perdendo foco e texto digitado."
+  },
+  {
+   "id": "react-key-index",
+   "p": "Por que usar o índice do array como key é um problema no React?",
+   "v": [
+    "quando o index como key causa bug no React",
+    "o que acontece ao reordenar uma lista React com key pelo índice"
+   ],
+   "r": "Com o índice como key, inserir, remover ou reordenar faz o React achar que o item de uma posição continua o mesmo. O estado interno, como o texto de um input ou um checkbox marcado, acaba na linha errada. Só é aceitável em lista fixa, que nunca muda de ordem nem recebe itens no meio."
+  },
+  {
+   "id": "react-contexto",
+   "p": "Quando usar Context API no React?",
+   "v": [
+    "para que serve o useContext",
+    "como evitar prop drilling no React"
+   ],
+   "r": "O contexto entrega um valor para toda uma subárvore sem passar props nível por nível, bom para tema, usuário logado e idioma. Todo consumidor renderiza quando o valor muda, e o memo não bloqueia essa atualização. Para estado que muda muito, separe os contextos ou use uma store com seletores.",
+   "c": "const TemaContext = createContext<\"claro\" | \"escuro\">(\"claro\");\n\nfunction App() {\n  return <TemaContext.Provider value=\"escuro\"><Pagina /></TemaContext.Provider>;\n}\nfunction Pagina() {\n  const tema = useContext(TemaContext);\n  return <main className={tema}>Olá</main>;\n}",
+   "l": "tsx"
+  },
+  {
+   "id": "react-contexto-desempenho",
+   "p": "Como evitar renderizações desnecessárias causadas pelo Context no React?",
+   "v": [
+    "por que todos os consumidores do contexto renderizam juntos no React",
+    "como otimizar um Provider de contexto no React"
+   ],
+   "r": "Se o value do Provider é um objeto criado no render, todos os consumidores atualizam a cada renderização do provedor. Memorize o valor com useMemo, estabilize as funções e divida estado e ações em contextos separados. Quando cada tela precisa de um pedaço diferente, uma store com seletor resolve melhor."
+  },
+  {
+   "id": "react-hook-proprio",
+   "p": "O que é um custom hook no React?",
+   "v": [
+    "como criar um hook próprio no React",
+    "como reaproveitar lógica com estado entre componentes React"
+   ],
+   "r": "É uma função cujo nome começa com use e que chama outros hooks, para reaproveitar lógica com estado e efeitos entre componentes. Cada componente que usa o hook tem o próprio estado; nada é compartilhado só por chamar a mesma função. Se precisa compartilhar, use contexto ou uma store.",
+   "c": "function useDebounce<T>(valor: T, ms = 300) {\n  const [atrasado, setAtrasado] = useState(valor);\n  useEffect(() => {\n    const id = setTimeout(() => setAtrasado(valor), ms);\n    return () => clearTimeout(id);\n  }, [valor, ms]);\n  return atrasado;\n}",
+   "l": "tsx"
+  },
+  {
+   "id": "react-regras-hooks",
+   "p": "Quais são as regras dos hooks no React?",
+   "v": [
+    "por que não posso chamar um hook dentro de um if no React",
+    "onde é permitido chamar hooks no React"
+   ],
+   "r": "Hooks devem ser chamados no topo de um componente ou de outro hook, sempre na mesma ordem, nunca dentro de if, laço, callback ou depois de um return antecipado. O React associa cada estado pela ordem das chamadas, e quebrar a ordem embaralha valores. Ative a regra de lint dos hooks."
+  },
+  {
+   "id": "react-usereducer",
+   "p": "Quando usar useReducer em vez de useState?",
+   "v": [
+    "para que serve o useReducer no React",
+    "como organizar estado complexo com reducer no React"
+   ],
+   "r": "O useReducer ajuda quando várias partes do estado mudam juntas ou quando há muitas transições, concentrando a lógica em uma função pura fácil de testar. Para um valor simples, o useState basta. A pegadinha é colocar requisição ou outro efeito dentro do reducer, que o modo estrito pode executar duas vezes."
+  },
+  {
+   "id": "react-form-controlado",
+   "p": "Qual a diferença entre formulário controlado e não controlado no React?",
+   "v": [
+    "quando usar input controlado no React",
+    "como ler os campos de um formulário React sem um estado para cada um"
+   ],
+   "r": "No controlado o valor do input vem do estado e cada tecla atualiza, o que facilita validar e formatar na hora. No não controlado o DOM guarda o valor, lido por ref ou FormData no envio, com menos renders. Trocar o value de indefinido para texto gera aviso, então inicie com string vazia.",
+   "c": "function Login() {\n  function enviar(e: React.FormEvent<HTMLFormElement>) {\n    e.preventDefault();\n    const dados = new FormData(e.currentTarget);\n    console.log(dados.get(\"email\"));\n  }\n  return (\n    <form onSubmit={enviar}>\n      <input name=\"email\" type=\"email\" required />\n      <button>Entrar</button>\n    </form>\n  );\n}",
+   "l": "tsx"
+  },
+  {
+   "id": "react-form-validacao",
+   "p": "Como validar formulários no React com boas práticas?",
+   "v": [
+    "por que usar React Hook Form com Zod",
+    "como tratar validação e envio duplicado de formulário no React"
+   ],
+   "r": "Uma biblioteca como React Hook Form com um schema em Zod reduz renders e concentra as regras, com os tipos inferidos do próprio schema. Desabilite o botão durante o envio para evitar clique duplo e mostre o erro junto do campo. A validação do front é só conforto: o servidor precisa validar tudo de novo."
+  },
+  {
+   "id": "react-fetch-corrida",
+   "p": "Como evitar condição de corrida ao buscar dados no useEffect do React?",
+   "v": [
+    "o que fazer quando a resposta antiga sobrescreve a nova no React",
+    "como cancelar um fetch no React com AbortController"
+   ],
+   "r": "Se a dependência muda rápido, uma resposta antiga pode chegar depois e sobrescrever a nova. Cancele a requisição anterior com AbortController na limpeza do efeito, ou ignore o resultado com uma flag. Lembre que o fetch só rejeita em falha de rede, então confira se a resposta veio ok.",
+   "c": "useEffect(() => {\n  const ctrl = new AbortController();\n  fetch(`/api/users/${id}`, { signal: ctrl.signal })\n    .then(r => {\n      if (!r.ok) throw new Error(String(r.status));\n      return r.json();\n    })\n    .then(setUser)\n    .catch(e => { if (e.name !== \"AbortError\") setErro(e); });\n  return () => ctrl.abort();\n}, [id]);",
+   "l": "tsx"
+  },
+  {
+   "id": "react-react-query",
+   "p": "Por que usar TanStack Query para buscar dados no React?",
+   "v": [
+    "qual a vantagem do React Query sobre fetch com useEffect",
+    "como fazer cache de requisições no React"
+   ],
+   "r": "O TanStack Query cuida de cache, estados de carregamento e erro, deduplicação, nova tentativa e revalidação, que na mão viram muito código frágil. Dado do servidor é cache, não estado global da aplicação. A pegadinha é a chave da consulta: todo parâmetro que muda o resultado precisa estar nela.",
+   "c": "const { data, isPending, error } = useQuery({\n  queryKey: [\"pedidos\", tenantId, pagina],\n  queryFn: () => listarPedidos(tenantId, pagina),\n  staleTime: 30_000,\n});",
+   "l": "tsx"
+  },
+  {
+   "id": "react-invalidar-cache",
+   "p": "Como invalidar o cache depois de uma mutação no React Query?",
+   "v": [
+    "como atualizar a lista após salvar usando useMutation",
+    "o que é atualização otimista no TanStack Query"
+   ],
+   "r": "Depois de salvar, invalide as chaves afetadas para o TanStack Query buscar de novo. Na atualização otimista você muda o cache antes da resposta, cancela consultas em andamento, guarda o valor anterior e desfaz se der erro. Sem esse retorno, a tela mostra um sucesso que o servidor recusou.",
+   "c": "const qc = useQueryClient();\nconst salvar = useMutation({\n  mutationFn: criarPedido,\n  onSuccess: () => qc.invalidateQueries({ queryKey: [\"pedidos\"] }),\n});",
+   "l": "tsx"
+  },
+  {
+   "id": "react-suspense",
+   "p": "O que é Suspense no React?",
+   "v": [
+    "para que serve o componente Suspense com fallback",
+    "como mostrar um carregando enquanto um componente React não está pronto"
+   ],
+   "r": "Suspense mostra um fallback enquanto algo abaixo dele ainda está carregando, como um componente carregado sob demanda ou uma fonte de dados compatível. Ele não detecta fetch feito dentro de useEffect. Posicione os limites por região da tela, para uma parte lenta não esconder a página inteira."
+  },
+  {
+   "id": "react-error-boundary",
+   "p": "O que é um Error Boundary no React?",
+   "v": [
+    "como capturar erro de renderização sem a tela ficar branca no React",
+    "para que serve o limite de erro no React"
+   ],
+   "r": "É um componente que captura erros de renderização dos filhos e mostra uma tela alternativa em vez de derrubar a árvore toda. Ainda precisa ser uma classe, ou uma biblioteca pronta. Ele não pega erro de clique, timer ou promise solta, que você trata com try e catch no próprio código."
+  },
+  {
+   "id": "react-lazy",
+   "p": "Como fazer code splitting no React com lazy?",
+   "v": [
+    "como reduzir o tamanho do bundle React carregando telas sob demanda",
+    "quando usar React.lazy"
+   ],
+   "r": "O lazy carrega o código de um componente só quando ele é exibido, dentro de um Suspense, o que alivia o carregamento inicial. Divida por rota e por recursos pesados, como editor ou gráfico. Declare o lazy fora do componente, e trate a falha ao baixar o arquivo, comum logo após um deploy.",
+   "c": "const Relatorios = lazy(() => import(\"./Relatorios\"));\n\n<Suspense fallback={<Spinner />}>\n  <Relatorios />\n</Suspense>",
+   "l": "tsx"
+  },
+  {
+   "id": "react-lista-grande",
+   "p": "Como melhorar o desempenho de uma lista muito grande no React?",
+   "v": [
+    "o que é virtualização de lista no React",
+    "como renderizar milhares de linhas sem travar no React"
+   ],
+   "r": "Virtualize: renderize só as linhas visíveis mais uma pequena folga, com bibliotecas como TanStack Virtual ou react-window, ou pagine no servidor. Memorizar cada linha não resolve o custo de ter milhares de nós no DOM. Antes de otimizar, use o Profiler para achar o gargalo de verdade."
+  },
+  {
+   "id": "react-transicoes",
+   "p": "Para que servem useTransition e useDeferredValue no React?",
+   "v": [
+    "como manter a digitação fluida durante um filtro pesado no React",
+    "o que é uma atualização não urgente no React"
+   ],
+   "r": "Os dois marcam uma atualização como não urgente, para o React responder à digitação e ao clique antes de redesenhar a parte pesada. O useTransition envolve a mudança de estado, e o useDeferredValue atrasa um valor que você recebe. Eles não reduzem requisições; para isso use debounce."
+  },
+  {
+   "id": "react-acessibilidade",
+   "p": "Como garantir acessibilidade em componentes React?",
+   "v": [
+    "quais cuidados de a11y ter em uma interface React",
+    "como deixar um modal React acessível por teclado"
+   ],
+   "r": "Comece pelo HTML semântico: botão é button, link é a, e todo campo tem um label ligado por htmlFor. Garanta uso por teclado, foco visível e, em modal, mova o foco para dentro e devolva ao fechar. A pegadinha é a div clicável, que leitor de tela e teclado simplesmente ignoram."
+  },
+  {
+   "id": "react-testes",
+   "p": "Como testar componentes React com Testing Library?",
+   "v": [
+    "qual o jeito certo de escrever testes de interface no React",
+    "como simular o clique do usuário em um teste React"
+   ],
+   "r": "Teste o comportamento como o usuário vê: busque elementos por papel e texto, interaja com userEvent e confira o que aparece. Use findBy para o que é assíncrono e simule a rede com algo como MSW. Testar estado interno ou nome de função quebra a cada refatoração sem pegar bug real.",
+   "c": "test(\"envia o formulário\", async () => {\n  const user = userEvent.setup();\n  render(<Login />);\n  await user.type(screen.getByLabelText(/e-mail/i), \"a@b.com\");\n  await user.click(screen.getByRole(\"button\", { name: /entrar/i }));\n  expect(await screen.findByText(/bem-vindo/i)).toBeInTheDocument();\n});",
+   "l": "tsx"
+  }
+ ]
+}

@@ -23,6 +23,16 @@ rodando no PC.
 Cada pergunta respondida pelas camadas B e C é uma pergunta a menos que
 depende de modelo. A camada D faz do modelo que sobra um modelo dele.
 
+### A biblioteca e a prova das frases
+
+- `backend/biblioteca/*.json`: mais de 300 perguntas de tecnologia (a stack do Senhor) com
+  resposta conferida. Pergunta igual é respondida na hora, sem modelo; pergunta parecida
+  leva o material para o modelo. O que o Senhor ensina vale mais, e "isso está errado" cala
+  a resposta. É consulta: **não entra no treino da camada D**. `JARVIS_BIBLIOTECA=0` desliga.
+- `backend/avaliacao/frases.json`: frases do dia a dia com a ação certa. O CI roda todas sem
+  modelo e sem executar nada; frase que ela entender errado entra aqui e nunca mais volta.
+  Para ver uma: `python -m avaliacao.frases "me lembra sexta às 9h"`.
+
 ### Quando o Claude for conectado: modo professor
 
 - O Claude responde só o que as camadas B e C não resolvem. Cada resposta boa
