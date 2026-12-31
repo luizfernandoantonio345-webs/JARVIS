@@ -2123,7 +2123,7 @@
    "cat": "lembrete",
    "acao": "lembrete_criar",
    "quando": "2027-01-14T18:00",
-   "texto": "tenho prova"
+   "texto": "prova"
   },
   {
    "f": "reunião com a Ana amanhã às 15h, me avisa 10 minutos antes",
@@ -2250,6 +2250,34 @@
    "f": "sexta, abre o youtube e o github",
    "cat": "abrir",
    "acao": "ferramentas"
+  },
+  {
+   "f": "quarta que vem tenho entrevista às 19h, me lembra uma hora antes",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-20T18:00",
+   "texto": "entrevista"
+  },
+  {
+   "f": "me lembra na próxima quarta às 9h de pagar o boleto",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-20T09:00",
+   "texto": "pagar o boleto"
+  },
+  {
+   "f": "me lembra quarta às 15h de ligar pro cliente",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-13T15:00",
+   "texto": "ligar pro cliente"
+  },
+  {
+   "f": "sexta que vem às 9h me lembra que tenho dentista",
+   "cat": "lembrete",
+   "acao": "lembrete_criar",
+   "quando": "2027-01-15T09:00",
+   "texto": "dentista"
   }
  ]
 }
