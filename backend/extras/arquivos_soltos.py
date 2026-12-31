@@ -12,13 +12,13 @@ from __future__ import annotations
 import asyncio
 import base64
 import logging
-import os
 import re
 import time
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 import extras
+from ai.modelos import visao_local
 from extras._arquivos_soltos import ArquivoRuim, guarda, leitura, planilha
 from services.base_pessoal import _LINHA_SECRETA, _raiz, _trechos, palavras
 from services.ferramentas import _MES, _norm, sem_ordens
@@ -354,28 +354,9 @@ def _mais_parecidos(texto: str, pergunta: str) -> str:
 
 # ── Ver imagem ───────────────────────────────────────────────────────────────
 
-_VISAO = re.compile(r"(?:llava|moondream|minicpm-v|vision|qwen[\d.]*-?vl|gemma3(?!n)|bakllava)", re.I)
-
-
-def modelo_visao() -> str:
-    """Modelo de visao instalado no Ollama deste PC, ou ''. Os "-cloud" rodam fora: nunca."""
-    import requests
-    from ai.client import ollama_url
-    try:
-        r = requests.get(f"{ollama_url()}/api/tags", timeout=(2, 5))
-        r.raise_for_status()
-        nomes = [x["name"] for x in r.json().get("models", []) if "cloud" not in x["name"] and not x.get("remote_host")]
-    except (requests.RequestException, ValueError, KeyError):
-        return ""
-    quero = os.getenv("JARVIS_MODELO_VISAO", "").strip()
-    if quero:
-        return next((n for n in nomes if n in (quero, f"{quero}:latest")), "")
-    return next((n for n in nomes if _VISAO.search(n) and not re.search(r"gemma3:(?:270m|1b)", n)), "")
-
-
 def _ver(c: dict, pergunta: str, bruto) -> tuple[str, str]:
     escrito = "\n".join(c["paginas"]).strip()
-    modelo = modelo_visao()
+    modelo = visao_local()
     if not modelo:
         falta = ("Para descrever a imagem falta um modelo de visão neste PC. Instale com: ollama pull qwen2.5vl:3b",
                  "Para descrever a imagem falta um modelo de visão neste PC, senhor.")

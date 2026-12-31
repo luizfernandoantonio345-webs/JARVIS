@@ -48,8 +48,6 @@ print("\n[2] Dependencias")
 deps = {"fastapi": "FastAPI", "uvicorn": "Uvicorn", "httpx": "httpx"}
 optional = {
     "sqlalchemy":           "SQLAlchemy",
-    "chromadb":             "ChromaDB (RAG)",
-    "sentence_transformers":"sentence-transformers (RAG embeddings)",
     "faster_whisper":       "faster-whisper (STT)",
     "edge_tts":             "edge-tts (TTS)",
     "sounddevice":          "sounddevice (microfone)",

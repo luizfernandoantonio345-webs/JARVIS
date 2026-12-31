@@ -233,13 +233,6 @@ class WakeWordEngine:
 _engine: Optional[WakeWordEngine] = None
 
 
-def get_wake_word_engine() -> WakeWordEngine:
-    global _engine
-    if _engine is None:
-        _engine = WakeWordEngine()
-    return _engine
-
-
 def start_wake_word(
     on_wake: Callable,
     loop: Optional[asyncio.AbstractEventLoop] = None,

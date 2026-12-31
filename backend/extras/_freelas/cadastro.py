@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from fractions import Fraction
 
-from extras._email_agenda.pedido import nfc, plano
+from extras._email_agenda.pedido import nfc
+from utils.texto import plano
 
 from . import dinheiro as din
 from .banco import Parcela

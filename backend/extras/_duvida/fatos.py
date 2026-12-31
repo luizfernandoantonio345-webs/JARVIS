@@ -6,15 +6,13 @@ So regras: o modelo de 7B diria que concordam. "1822" bate com "7 de setembro de
 from __future__ import annotations
 
 import re
-import unicodedata
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+from utils.texto import normal
 
 
 def norm(x: str) -> str:
-    x = "".join(c for c in unicodedata.normalize("NFKD", (x or "").replace("º", "").replace("ª", "").lower())
-                if not unicodedata.combining(c))
-    return re.sub(r"\s+", " ", x).strip()
+    return normal((x or "").replace("º", "").replace("ª", ""))
 
 
 # ── Datas ────────────────────────────────────────────────────────────────────

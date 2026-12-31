@@ -2,7 +2,6 @@
 Security headers middleware for Friday.
 Adds standard HTTP security headers to all responses.
 """
-from fastapi import FastAPI
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
@@ -60,8 +59,3 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         # response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
 
         return response
-
-
-def setup_security_headers(app: FastAPI) -> None:
-    """Setup security headers middleware on app."""
-    app.add_middleware(SecurityHeadersMiddleware)

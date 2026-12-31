@@ -14,10 +14,10 @@ import re
 import tempfile
 import threading
 import time
-import unicodedata
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, NamedTuple
+from utils.texto import normal
 
 log = logging.getLogger("jarvis.memoria")
 
@@ -87,11 +87,6 @@ _PARTES = re.compile(r"^(.+?)\s*(?:\b(?:é|são|eh|fica em|fica|agora é)\s|\be\
 # so nestes o segundo valor derruba o primeiro: "minha prima é alta" nao apaga "minha prima é a Gabriela"
 _UM_SO = re.compile(r"\b(?:favorit\w+|preferid\w+|nome|apelido|aniversario|nascimento|idade|endereco|cep|cidade|bairro|telefone|"
                     r"celular|e-?mail|time|cor|altura|peso|tamanho|numero|cargo|salario)\b")
-
-
-def normal(x: str) -> str:
-    x = "".join(c for c in unicodedata.normalize("NFKD", (x or "").lower()) if not unicodedata.combining(c))
-    return re.sub(r"\s+", " ", x).strip()
 
 
 def palavras(texto: str) -> frozenset[str]:
@@ -192,8 +187,3 @@ def load_user_memory() -> str:
             value = data.get("value", data) if isinstance(data, dict) else data
             lines.append(f"- {category}/{key}: {value}")
     return "\n".join(lines)
-
-
-def get_memory_summary() -> dict:
-    memory = _load_memory()
-    return {"categories": list(memory.keys()), "total_facts": sum(len(items) for items in memory.values()), "memory": memory}

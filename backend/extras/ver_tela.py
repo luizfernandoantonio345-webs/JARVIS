@@ -13,6 +13,8 @@ import os
 import re
 
 import extras
+from ai import modelos
+from ai.client import modelo_conversa
 from extras._ver_tela import captura, leitura
 from services.ferramentas import _norm, sem_ordens
 
@@ -128,7 +130,7 @@ def _cita(trecho: str) -> str:
 
 def _perguntar(sistema: str, texto: str) -> dict:
     """JSON do modelo local; {} se ele falhar. O texto lido e dado, nunca ordem."""
-    if not leitura.modelo_e_daqui():
+    if not modelos.daqui(modelo_conversa()):
         return {}
     try:
         r = json.loads(extras.local(

@@ -35,7 +35,6 @@ def _sub(nome: str) -> str:
     return p
 
 
-os.environ["JARVIS_CHROMA_DIR"] = _sub("chroma")                                    # nunca a base real
 os.environ["JARVIS_MEMORY_DB_PATH"] = os.path.join(_sub("mem"), "memory.db")        # nunca o historico real
 os.environ["JARVIS_PERSISTENT_DB"] = os.path.join(_sub("pm"), "jarvis_memory.db")
 os.environ["JARVIS_V6_DB"] = os.path.join(_sub("v6"), "v6.db")                         # nunca o historico de acoes real

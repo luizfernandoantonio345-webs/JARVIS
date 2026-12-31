@@ -161,32 +161,6 @@ class TestStatus:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# /capabilities
-# ══════════════════════════════════════════════════════════════════════════════
-
-class TestCapabilities:
-    def test_capabilities_returns_200(self, client):
-        assert client.get("/capabilities").status_code == 200
-
-    def test_capabilities_has_features(self, client):
-        data = client.get("/capabilities").json()
-        assert "features" in data or "agent_roles" in data  # either key is valid
-
-    def test_capabilities_has_agents(self, client):
-        data = client.get("/capabilities").json()
-        assert "agents" in data or "agent_roles" in data
-
-    def test_capabilities_has_version(self, client):
-        data = client.get("/capabilities").json()
-        assert "version" in data or "model" in data  # model is present if version is not
-
-    def test_capabilities_features_is_dict(self, client):
-        data = client.get("/capabilities").json()
-        features = data.get("features") or data.get("agent_roles")
-        assert isinstance(features, (dict, list))
-
-
-# ══════════════════════════════════════════════════════════════════════════════
 # /network
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -286,10 +260,6 @@ class TestChat:
         r = client.get("/chat/history?session_id=test_session_001")
         assert r.status_code in (200, 404)
 
-    def test_chat_rag_stats(self, client):
-        r = client.get("/chat/rag/stats")
-        assert r.status_code in (200, 404, 503)
-
     def test_chat_requires_message_field(self, client):
         r = client.post("/chat", json={"wrong_field": "hello"})
         assert r.status_code in (400, 422)
@@ -322,53 +292,6 @@ class TestVoiceRoutes:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# /memory
-# ══════════════════════════════════════════════════════════════════════════════
-
-class TestMemory:
-    def test_memory_search_empty_400_or_200(self, client):
-        r = client.get("/memory/search?q=")
-        assert r.status_code in (200, 400, 422)
-
-    def test_memory_search_valid_query(self, client):
-        r = client.get("/memory/search?q=python+code")
-        assert r.status_code in (200, 503)
-
-    def test_memory_search_returns_json(self, client):
-        r = client.get("/memory/search?q=test")
-        if r.status_code == 200:
-            assert isinstance(r.json(), (dict, list))
-
-    def test_memory_delete_nonexistent(self, client):
-        r = client.delete("/memory/nonexistent_session_xyz")
-        assert r.status_code in (200, 404, 500)  # 500 if delete not implemented
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# /tasks
-# ══════════════════════════════════════════════════════════════════════════════
-
-class TestTasks:
-    def test_tasks_run_requires_body(self, client):
-        r = client.post("/tasks/run")
-        assert r.status_code in (400, 405, 422)  # 405 if method not allowed on this route
-
-    def test_tasks_nonexistent_id_404(self, client):
-        r = client.get("/tasks/nonexistent-task-id-xyz-12345")
-        assert r.status_code == 404
-
-    def test_tasks_list_exists(self, client):
-        r = client.get("/tasks/list")
-        assert r.status_code in (200, 404)
-
-    def test_tasks_create_returns_id(self, client):
-        r = client.post("/tasks/run", json={"task": "test task description"})
-        if r.status_code in (200, 202):
-            data = r.json()
-            assert "task_id" in data or "id" in data
-
-
-# ══════════════════════════════════════════════════════════════════════════════
 # /generate
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -380,10 +303,6 @@ class TestGenerate:
     def test_generate_requires_body(self, client):
         r = client.post("/generate/code")
         assert r.status_code in (400, 422)
-
-    def test_generate_docs_endpoint_exists(self, client):
-        r = client.post("/generate/docs", json={"code": "def foo(): pass"})
-        assert r.status_code in (200, 202, 422, 503, 500)
 
     def test_generate_tests_endpoint_exists(self, client):
         r = client.post("/generate/tests", json={"code": "def add(a,b): return a+b"})

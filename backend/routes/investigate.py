@@ -456,16 +456,6 @@ _INVESTIGATION_HISTORY: list[dict] = []
 _MAX_HISTORY = 50
 
 
-def _save_to_history(target: str, inv_type: str, result: dict) -> None:
-    import time
-    _INVESTIGATION_HISTORY.insert(0, {
-        "target": target, "type": inv_type,
-        "ts": time.time(), "voice_response": result.get("voice_response", "")[:200],
-    })
-    if len(_INVESTIGATION_HISTORY) > _MAX_HISTORY:
-        _INVESTIGATION_HISTORY.pop()
-
-
 @router.get("/history")
 async def get_investigation_history(limit: int = 20):
     """Retorna histórico das últimas investigações OSINT."""

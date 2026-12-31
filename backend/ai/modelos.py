@@ -26,6 +26,7 @@ import threading
 import time
 from contextlib import contextmanager
 from typing import Callable, Iterator
+from urllib.parse import urlparse
 
 import requests
 
@@ -55,7 +56,8 @@ _cache: dict = {"lista": None, "em": 0.0}
 def anotar(lista: list[dict]) -> None:
     """Guarda o `models` de um /api/tags que alguem ja buscou."""
     _cache.update(lista=[{"nome": str(m.get("name") or m.get("model")), "gb": (m.get("size") or 0) / 1e9,
-                          "familias": (m.get("details") or {}).get("families") or []} for m in lista],
+                          "familias": (m.get("details") or {}).get("families") or [],
+                          "fora": bool(m.get("remote_host")) or str(m.get("name")).lower().endswith("cloud")} for m in lista],
                   em=time.monotonic())
 
 
@@ -65,7 +67,7 @@ def conhecidos() -> list[dict] | None:
 
 
 def instalados() -> list[dict] | None:
-    """[{"nome", "gb", "familias"}]. Ollama fora do ar: a ultima lista conhecida, ou None."""
+    """[{"nome", "gb", "familias", "fora"}] (fora = roda na nuvem). Ollama fora do ar: a ultima lista conhecida, ou None."""
     if _cache["em"] and time.monotonic() - _cache["em"] < VALIDADE_S:
         return _cache["lista"]
     from ai.client import ollama_url
@@ -96,7 +98,7 @@ FORCAR = {"conversa": "JARVIS_MODEL", "codigo": "JARVIS_MODEL_CODIGO", "visao": 
 # Do melhor para o pior em portugues, entre os que existem no Ollama.
 _ORDEM = {
     "codigo": (r"qwen2\.5-coder", r"qwen3-coder", r"devstral|codestral", r"deepseek-coder", r"codegemma", r"codellama", r"coder"),
-    "visao": (r"qwen[\d.]+-?vl", r"gemma3(?!.*(?:270m|1b))", r"minicpm-v", r"llama[\d.]+-vision", r"llava", r"vision", r"moondream"),
+    "visao": (r"qwen[\d.]+-?vl", r"gemma3(?!n|.*(?:270m|1b))", r"mistral-small3", r"minicpm-v", r"llama[\d.]+-vision", r"llava", r"vision", r"moondream"),
 }
 _EMBEDDING = re.compile(r"embed|bge-|minilm|e5-|gte-", re.I)
 _FAMILIA_VISAO = {"clip", "mllama", "qwen25vl", "qwen3vl"}
@@ -104,7 +106,8 @@ MIN_CODIGO_GB = 2.5
 
 
 def _forcado(tarefa: str) -> str:
-    return os.getenv(FORCAR[tarefa], "").strip()
+    antigo = os.getenv("JARVIS_MODELO_VISAO", "") if tarefa == "visao" else ""       # nome antigo da mesma variavel
+    return os.getenv(FORCAR[tarefa], "").strip() or antigo.strip()
 
 
 def _cabe(m: dict) -> bool:
@@ -178,6 +181,21 @@ def modelo_para(tarefa: str) -> str:
     if tarefa == "visao":
         raise SemModelo(f"Não tenho um modelo que enxerga imagens, senhor. Para instalar: {como_instalar('visao')}")
     return modelo_conversa()
+
+
+def daqui(modelo: str) -> bool:
+    """O modelo roda neste PC? O Ollama pode apontar para outra maquina, e os "-cloud" rodam fora."""
+    from ai.client import ollama_url
+    return urlparse(ollama_url()).hostname in ("127.0.0.1", "localhost", "::1") and not modelo.lower().endswith("cloud")
+
+
+def visao_local() -> str:
+    """O modelo que enxerga imagens SEM elas sairem deste PC, ou "". A tela e os
+    arquivos do Senhor so vao para ele."""
+    lista = [m for m in instalados() or [] if not m["fora"] and daqui(m["nome"])]
+    if (forcado := _forcado("visao")):
+        return next((m["nome"] for m in lista if _completo(m["nome"]) == _completo(forcado)), "")
+    return _melhor("visao", lista)
 
 
 def como_instalar(tarefa: str) -> str:

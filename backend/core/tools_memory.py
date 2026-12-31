@@ -174,10 +174,9 @@ def remember_preference(key: str, value: str) -> str:
 @tool(
     name="search_knowledge",
     description=(
-        "Busca na base de conhecimento indexada (documentos, código, notas que "
-        "foram adicionados ao RAG). Diferente de recall, que olha conversas; "
-        "isto olha material indexado. Use para consultar documentação do próprio "
-        "projeto."
+        "Busca nos documentos, anotações e projetos do dono que a Friday já leu. "
+        "Diferente de recall, que olha conversas; isto olha arquivos. Use para "
+        "consultar documentação do próprio projeto."
     ),
     parameters={
         "type": "object",
@@ -190,26 +189,15 @@ def remember_preference(key: str, value: str) -> str:
     read_only=True,
 )
 def search_knowledge(query: str) -> str:
+    from services import base_pessoal, blindagem
     try:
-        import asyncio
-        from services.rag_service import get_rag_context
-    except Exception as exc:
-        return f"ERRO: RAG indisponível: {exc}"
-
-    try:
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            resultado = asyncio.run(get_rag_context(query))
-        else:
-            # Já dentro de um loop: roda em thread separada para não travar.
-            import concurrent.futures
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-                resultado = pool.submit(asyncio.run, get_rag_context(query)).result(timeout=60)
+        achados = base_pessoal.buscar(query)
     except Exception as exc:
         return f"ERRO na busca: {exc}"
-
-    return truncate(resultado, 8_000) if resultado else f"Nada indexado sobre: {query}"
+    if not achados:
+        return f"Nada nos arquivos sobre: {query}"
+    texto = "\n\n".join(f"[{a['arquivo']}]\n{a['texto']}" for a in achados)
+    return truncate(blindagem.envolver(texto, "documentos"), 8_000)
 
 
 # ── Contexto automático ───────────────────────────────────────────────────────

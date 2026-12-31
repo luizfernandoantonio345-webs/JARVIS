@@ -36,13 +36,13 @@ import subprocess
 import tempfile
 import threading
 import time
-import unicodedata
 from datetime import datetime
 from pathlib import Path
 
 import httpx
 
 from ai import modelos
+from utils.texto import sem_acento as _sem_acento
 
 log = logging.getLogger("jarvis.construtor")
 
@@ -88,10 +88,6 @@ _RE_ABRIR = re.compile(r"^(?:(?:friday|jarvis)\s+)?(?:abre|abra|abrir|mostra|mos
 # Projeto em foco: o ultimo criado/aberto. "muda a cor" vale para ele.
 _atual: dict = {"slug": None, "ate": 0.0}
 _FOCO_S = 3 * 3600
-
-
-def _sem_acento(s: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
 
 
 def slug(texto: str) -> str:

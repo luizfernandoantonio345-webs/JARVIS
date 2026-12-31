@@ -65,13 +65,6 @@ class PersistentMemory:
         return [{"role": r[0], "content": r[1], "ts": r[2]}
                 for r in reversed(rows)]
 
-    def get_all_sessions(self) -> list[str]:
-        with sqlite3.connect(DB_PATH) as c:
-            rows = c.execute(
-                "SELECT DISTINCT session_id FROM memories"
-            ).fetchall()
-        return [r[0] for r in rows]
-
     def save_fact(self, fact: str, session_id: str = "global"):
         with sqlite3.connect(DB_PATH) as c:
             c.execute(
@@ -100,26 +93,4 @@ class PersistentMemory:
             ).fetchall()
         return {r[0]: r[1] for r in rows}
 
-    def build_context(self, session_id: str) -> str:
-        profile = self.get_profile()
-        facts = self.get_facts(10)
-        recent = self.get_recent(session_id, 6)
-
-        parts = []
-        if profile:
-            prof_str = ", ".join(f"{k}={v}" for k,v in profile.items())
-            parts.append(f"[Perfil do usuario] {prof_str}")
-        if facts:
-            parts.append("[Fatos conhecidos]\n" + "\n".join(f"- {f}" for f in facts))
-        if recent:
-            parts.append("[Conversa recente]")
-            for m in recent[-4:]:
-                parts.append(f"{m['role'].upper()}: {m['content'][:100]}")
-        return "\n\n".join(parts)
-
 _mem: PersistentMemory | None = None
-def get_persistent_memory() -> PersistentMemory:
-    global _mem
-    if _mem is None:
-        _mem = PersistentMemory()
-    return _mem

@@ -9,7 +9,7 @@ import pytest
 import extras
 from extras import segundo_plano as sp
 from extras._segundo_plano import servico, trabalhos
-from routes import tasks
+from services import fila_tarefas as tasks
 from services import chat_service as cs, construtor, internet
 
 S = "sp-teste"

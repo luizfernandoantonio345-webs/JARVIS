@@ -29,6 +29,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
+from utils.texto import sem_acento
 
 log = logging.getLogger("jarvis.ti")
 
@@ -60,8 +61,7 @@ _RE_ALVO = re.compile(r"\b((?:\d{1,3}\.){3}\d{1,3}|localhost|[a-z0-9-]+(?:\.[a-z
 def entender(t: str, original: str = "") -> dict | None:
     """t normalizado (minusculo, sem acento, sem pontuacao). O alvo (IP,
     site) sai do original: a normalizacao apaga os pontos."""
-    import unicodedata
-    o = "".join(ch for ch in unicodedata.normalize("NFKD", (original or t).lower()) if not unicodedata.combining(ch))
+    o = sem_acento((original or t).lower())
     if _RE_REDE.search(t):
         return {"intent": "ti_rede"}
     if _RE_PORTAS.search(t):

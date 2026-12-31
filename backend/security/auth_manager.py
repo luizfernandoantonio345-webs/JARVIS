@@ -23,7 +23,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
-import os
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -297,15 +296,3 @@ class AuthManager:
 # ── Singleton ──────────────────────────────────────────────────────────────────
 
 _manager: Optional[AuthManager] = None
-
-
-def get_auth_manager() -> AuthManager:
-    global _manager
-    if _manager is None:
-        from config import get_config
-        cfg = get_config()
-        secret = getattr(cfg, "secret_key", "") or os.getenv("JARVIS_SECRET_KEY", "")
-        if not secret:
-            raise RuntimeError("JARVIS_SECRET_KEY não configurada — execute setup_security.bat")
-        _manager = AuthManager(secret)
-    return _manager

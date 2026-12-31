@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 
 from agents.base_agent import BaseAgent, AgentResult
-from services.security_engine import scan_code, probe_endpoint, ScanResult
+from services.security_engine import scan_code, ScanResult
 
 log = logging.getLogger(__name__)
 
@@ -122,22 +122,6 @@ After all findings, provide a **Summary Table** ranked by risk and a **Priority 
             force_local=force_local,
             force_api=force_api,
         )
-
-    def run_static_only(self, code: str, filename: str = "<input>") -> str:
-        """
-        Run only the static engine — no LLM call.
-        Useful for quick scans from the API route.
-        """
-        scan: ScanResult = scan_code(code, filename=filename)
-        return scan.summary()
-
-    def probe_local(self, url: str) -> dict:
-        """
-        Probe a LOCAL endpoint for HTTP security misconfigurations.
-        Raises ValueError if the URL is not localhost.
-        """
-        return probe_endpoint(url)
-
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 

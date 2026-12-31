@@ -15,9 +15,6 @@ class RuntimeMetrics:
     def timing(self, key: str, seconds: float):
         self._timings[key].append(seconds)
 
-    def gauge(self, key: str, val):
-        self._gauges[key] = val
-
     def snapshot(self) -> dict:
         snap = {
             "uptime": int(time.time() - self._start),

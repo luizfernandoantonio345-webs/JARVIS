@@ -437,13 +437,6 @@ class ThreatDetector:
 _detector: Optional[ThreatDetector] = None
 
 
-def get_threat_detector() -> ThreatDetector:
-    global _detector
-    if _detector is None:
-        _detector = ThreatDetector()
-    return _detector
-
-
 def init_threat_detector(
     on_threat: Optional[Callable] = None,
     tailscale_only: bool = False,

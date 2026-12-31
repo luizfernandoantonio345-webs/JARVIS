@@ -60,7 +60,6 @@ def claude(monkeypatch, tmp_path):
     monkeypatch.setattr(ls, "get_ai_client", lambda: local)
     from actions import save_memory
     monkeypatch.setattr(save_memory, "load_user_memory", lambda: FATO)
-    monkeypatch.setattr(cs, "_documentos", lambda p: "")
     monkeypatch.setattr(cs, "save_memory", lambda *a, **k: None)
     return c
 

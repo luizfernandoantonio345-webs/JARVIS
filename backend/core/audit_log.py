@@ -48,30 +48,3 @@ def append_audit_event(
         except OSError:
             pass
     return event
-
-
-def list_audit_events(limit: int = 100, risk: str | None = None) -> list[dict[str, Any]]:
-    limit = max(1, min(limit, _MAX_EVENTS))
-    with _lock:
-        items = list(_events)
-    if risk:
-        items = [item for item in items if item.get("risk_level") == risk]
-    return items[:limit]
-
-
-def update_audit_decision(
-    audit_id: str,
-    *,
-    decision: str,
-    confirmed_by: str = "user",
-    result: str = "pending",
-) -> dict[str, Any] | None:
-    with _lock:
-        for item in _events:
-            if item.get("audit_id") == audit_id:
-                item["decision"] = decision
-                item["confirmed_by"] = confirmed_by
-                item["result"] = result
-                item["updated_at"] = datetime.now(timezone.utc).isoformat()
-                return dict(item)
-    return None

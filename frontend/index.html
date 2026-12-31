@@ -196,38 +196,14 @@
     <button class="sbtn" onclick="exportConversation()">EXPORTAR CHAT</button>
     <button class="sbtn" onclick="toggleSettings()">FECHAR</button>
     <button class="sbtn" onclick="openKbModal()">ATALHOS (F9)</button>
-    <button class="sbtn" onclick="openMemModal()">VER MEMÓRIAS</button>
     <button class="sbtn" onclick="mostrarHardware()">HARDWARE</button>
     <button class="sbtn" onclick="escanearRede()">ESCANEAR REDE</button>
-    <button class="sbtn" onclick="indexCurrentProject()">INDEXAR PROJETO (RAG)</button>
+    <button class="sbtn" onclick="atualizarBase()">RELER MEUS ARQUIVOS</button>
     <button class="sbtn danger" onclick="clearConversation()">LIMPAR CHAT</button>
   </div>
 </div>
 
-<!-- MEMORY MANAGEMENT MODAL -->
-<div id="memModal" onclick="if(event.target===this)closeMemModal()">
-  <div id="memBox">
-    <div class="mem-title">
-      <span>MEMÓRIAS DA FRIDAY</span>
-      <button class="sbtn" onclick="closeMemModal()">✕ FECHAR</button>
-    </div>
-    <div style="display:flex;gap:5px;flex-wrap:wrap">
-      <button class="sbtn" onclick="loadMemories()">↻ ATUALIZAR</button>
-      <button class="sbtn danger" onclick="clearAllMemories()">⚠ LIMPAR TODAS</button>
-      <button class="sbtn mem" onclick="openRagStats()" style="color:rgba(255,209,102,0.6);border-color:rgba(255,209,102,0.12)">BASE RAG</button>
-    </div>
-    <div id="memList" class="mem-list">
-      <div class="mem-empty">Carregando memórias...</div>
-    </div>
-    <div id="memStats" class="mem-stats">
-      <span id="memTotalCount">— entradas</span>
-      <span id="ragCount">RAG: — docs</span>
-    </div>
-  </div>
-</div>
 <div id="hint">[ ESPAÇO: VOZ &nbsp;|&nbsp; ENTER: TEXTO &nbsp;|&nbsp; ↑↓: HISTÓRICO &nbsp;|&nbsp; SHIFT+ENTER: NOVA LINHA &nbsp;|&nbsp; F1: STATUS &nbsp;|&nbsp; F2: OSINT &nbsp;|&nbsp; F3: ANALISAR &nbsp;|&nbsp; F4: ARQUITETAR &nbsp;|&nbsp; F5: GERAR CÓDIGO &nbsp;|&nbsp; F6: RESUMIR &nbsp;|&nbsp; F9: ATALHOS ]</div>
-<!-- TASK PROGRESS BAR -->
-<div id="taskProgress"><div id="taskProgressBar"></div></div>
 
 <!-- QUICK ACTIONS BAR -->
 <div id="quickBar">

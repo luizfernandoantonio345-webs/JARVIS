@@ -67,9 +67,6 @@ def idle_msg(message: str = "Pronto.", source: str = "system") -> dict:
 def thinking_msg(message: str, source: str = "system") -> dict:
     return JarvisWSMessage(status=OrbStatus.thinking, message=message, source=source).model_dump()
 
-def listening_msg(message: str, source: str = "system") -> dict:
-    return JarvisWSMessage(status=OrbStatus.listening, message=message, source=source).model_dump()
-
 def speaking_msg(message: str, audio_url: Optional[str] = None, source: str = "voice") -> dict:
     return JarvisWSMessage(
         status=OrbStatus.speaking, message=message,

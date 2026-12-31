@@ -24,7 +24,7 @@ def nova(monkeypatch, tmp_path):
     monkeypatch.setattr(pp, "_modelos", lambda: ["smollm2:135m"])
     monkeypatch.setattr(pp, "_tem_microfone", lambda: False)
     monkeypatch.setattr(pp, "find_spec", lambda n: object())
-    monkeypatch.setattr("extras._ver_tela.leitura.modelo_visao", lambda: "")
+    monkeypatch.setattr("ai.modelos.visao_local", lambda: "")
     monkeypatch.setenv("JARVIS_VOICE_ENABLED", "true")
     monkeypatch.setattr(pp.shutil, "which", lambda c: None)
 

@@ -23,7 +23,7 @@ from datetime import date
 import extras
 from services.ferramentas import _MES, Resultado, ferramenta
 
-from ._email_agenda.pedido import nfc, plano
+from ._email_agenda.pedido import nfc
 from ._freelas import banco as b
 from ._freelas import cadastro as cad
 from ._freelas import datas as dt
@@ -31,6 +31,7 @@ from ._freelas import dinheiro as din
 from ._freelas import textos as tx
 from ._freelas.banco import Freela
 from ._freelas.dinheiro import brl, falado
+from utils.texto import plano
 
 log = logging.getLogger("jarvis.freelas")
 

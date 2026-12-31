@@ -104,8 +104,8 @@ def _ocr() -> Achado:
 
 
 def _visao() -> Achado:
-    from extras._ver_tela.leitura import modelo_visao
-    m = modelo_visao()
+    from ai.modelos import visao_local
+    m = visao_local()
     return bool(m), m, "baixe um modelo de visão", "ollama pull qwen2.5vl:3b"
 
 

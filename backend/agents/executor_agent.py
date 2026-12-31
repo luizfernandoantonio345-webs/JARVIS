@@ -57,28 +57,6 @@ Always respond with:
 - Max 1 retry per command
 """
 
-    def execute_command(self, command: str) -> AgentResult:
-        """
-        Execute a command via shell_exec and return structured result.
-
-        Args:
-            command: Shell command to run (whitelist enforced).
-
-        Returns:
-            AgentResult with execution output.
-        """
-        from actions.shell_exec import run_process
-        proc = run_process(command)
-        output = proc.to_text()
-
-        # Build a context message for the LLM analysis
-        message = (
-            f"Command executed: `{command}`\n\n"
-            f"Raw output:\n{output}\n\n"
-            "Provide a structured execution report."
-        )
-        return self.run(message)
-
     def run_project(self, path: str) -> AgentResult:
         """
         Auto-detect and run a project, returning structured result.

@@ -15,7 +15,7 @@ Para outro extra usar:
     ident = segundo_plano.rodar("a organização das fotos", trabalho, sessao)
 
 O executor esta em _segundo_plano/servico.py (e por que ele usa a fila de
-routes/tasks.py); a pesquisa e o resumo, em _segundo_plano/trabalhos.py.
+services/fila_tarefas.py); a pesquisa e o resumo, em _segundo_plano/trabalhos.py.
 """
 from __future__ import annotations
 

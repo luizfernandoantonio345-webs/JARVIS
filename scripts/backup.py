@@ -21,10 +21,10 @@ RAIZ = Path(__file__).resolve().parents[1]
 DESTINO = Path.home() / ".local/share/jarvis/backups"
 MANTER = 14
 
-BANCOS = ["memory.db", "data/jarvis_memory.db", "backend/data/security.db", "backend/data/tasks.db",
-          "backend/data/lembretes.db"]
+BANCOS = ["memory.db", "data/jarvis_memory.db",
+          *sorted(p.relative_to(RAIZ).as_posix() for pasta in ("backend/data", "backend/data/extras")
+                  for p in (RAIZ / pasta).glob("*.db"))]      # um banco novo entra sozinho
 ARQUIVOS = [".env", "backend/data/jarvis_memory.json"]
-PASTAS = ["backend/data/chroma"]
 
 
 def fazer() -> Path:
@@ -47,7 +47,7 @@ def fazer() -> Path:
             for rel in BANCOS:
                 if (tmp / rel).exists():
                     tar.add(tmp / rel, arcname=rel)
-            for rel in ARQUIVOS + PASTAS:
+            for rel in ARQUIVOS:
                 if (RAIZ / rel).exists():
                     tar.add(RAIZ / rel, arcname=rel)
         os.chmod(parcial, 0o600)

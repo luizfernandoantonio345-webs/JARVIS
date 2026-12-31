@@ -383,7 +383,6 @@ def _mount_routers():
         ('routes.architect',    '/architect',     False),  # System architecture planner
         # ── Friday v8.0: Generation + Task queue ───────────────────────────
         ('routes.generate',     '/generate',      False),  # Code/docs/diagrams/tests generation
-        ('routes.tasks',        '/tasks',         False),  # Background task queue
         # ── Friday v9.0: Security dashboard ───────────────────────────────────
         ('routes.security',     '/security',      False),  # Auth tokens + threat dashboard
         ('routes.saude',        '/status',        False),  # Painel de saude da interface
@@ -468,7 +467,6 @@ async def startup():
         log.warning('[PENTEST] bancada nao subiu: %s', _pe)
 
     asyncio.create_task(_init_voice())
-    asyncio.create_task(_aquecer_rag())
     asyncio.create_task(_lembretes())
     if os.getenv('JARVIS_TEST_MODE') != '1' and os.getenv('JARVIS_NO_DESKTOP') != '1':
         from services import base_pessoal
@@ -523,26 +521,6 @@ async def _lembretes():
         return
 
     await lembretes.laco(_falar_ao_dono)
-
-
-async def _aquecer_rag():
-    """Abre a base de vetores em segundo plano: a primeira consulta levava ~5 s."""
-    if os.getenv('JARVIS_NO_DESKTOP') == '1':
-        return
-    await asyncio.sleep(3)
-    try:
-        # o modelo de embeddings (memoria, cache e RAG): ~9 s de carga que
-        # cairiam na primeira pergunta
-        from memory.embedding_service import modelo
-        await asyncio.to_thread(modelo)
-    except Exception as e:
-        log.debug('[EMBED] aquecimento: %s', e)
-    try:
-        from services.rag_service import _is_available, _get_collection
-        if _is_available():
-            await asyncio.to_thread(_get_collection)
-    except Exception as e:
-        log.debug('[RAG] aquecimento: %s', e)
 
 
 async def _init_voice():

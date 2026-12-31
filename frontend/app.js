@@ -26,12 +26,6 @@ if(!_sessionId){
 })();
 const _jarvisToken = ()=>localStorage.getItem('jarvis_token')||'';
 // Cabeçalhos padrão para todas as requisições (inclui Bearer token se existir)
-function _authHeaders(extra){
-  const h={'Content-Type':'application/json',...(extra||{})};
-  const tok=_jarvisToken();
-  if(tok)h['Authorization']='Bearer '+tok;
-  return h;
-}
 // Só o Bearer, SEM Content-Type: para upload de áudio (FormData/multipart) o
 // navegador precisa definir o boundary sozinho. Sem isto, /voice/transcribe
 // dava 403 no celular (Guardian sem token) e a escuta por voz não funcionava.
@@ -1220,11 +1214,6 @@ if(cmdText){
 }
 
 // ── MELHORIA 3: Indicador visual de escutando ──
-function setListeningVisual(on){
-  const ring=document.getElementById('lring');
-  if(ring){if(on)ring.classList.add('on');else ring.classList.remove('on');}
-}
-
 // ── F1 = status rápido ──
 document.addEventListener('keydown',e=>{
   if(e.key==='F1'){e.preventDefault();runCmd('status');}
@@ -1390,104 +1379,16 @@ clearResponse=function(){
   hideFeedback();
 };
 
-// ── MEMORY MODAL ─────────────────────────────────────────────────────────────
-function openMemModal(){
-  document.getElementById('memModal').classList.add('show');
-  toggleSettings();
-  loadMemories();
-}
-function closeMemModal(){document.getElementById('memModal').classList.remove('show');}
-async function loadMemories(){
-  const list=document.getElementById('memList');
-  if(!list)return;
-  list.innerHTML='<div class="mem-empty">Carregando...</div>';
+// ── BASE PESSOAL ─────────────────────────────────────────────────────────────
+// Relê as pastas de documentos e projetos (services/base_pessoal.py).
+async function atualizarBase(){
+  showToast('Lendo os seus arquivos...','info',8000);
   try{
-    // Carregar sessões
-    const r=await fetch(`${API_URL}/memory`,{signal:AbortSignal.timeout(3000)});
-    const d=await r.json();
-    const sessions=d.sessions||[];
-    if(!sessions.length){list.innerHTML='<div class="mem-empty">Nenhuma memória ainda.<br>Use a Friday para criar memórias.</div>';return;}
-
-    // Carregar memória da sessão atual
-    const mr=await fetch(`${API_URL}/memory/${_sessionId||'default'}`,{signal:AbortSignal.timeout(3000)});
-    const md=await mr.json();
-    const history=(md.episodic||[]).slice(-20);
-    const prefs=md.preferences||{};
-    const proj=md.project_context||{};
-
-    let html='';
-    // Episódic memory
-    if(history.length){
-      history.reverse().forEach((h,i)=>{
-        const msg=(h.message||'').substring(0,80);
-        const resp=(h.response||'').substring(0,60);
-        html+=`<div class="mem-item">
-          <div>
-            <div><strong>Q:</strong> ${escHtml(msg)}${msg.length<(h.message||'').length?'…':''}</div>
-            <div style="color:rgba(0,229,255,0.35);margin-top:2px"><strong>A:</strong> ${escHtml(resp)}${resp.length<(h.response||'').length?'…':''}</div>
-            <div class="mem-session">SESSÃO: ${escHtml(_sessionId||'?').substring(0,16)}</div>
-          </div>
-          <button class="mem-del" onclick="deleteMemoryEntry(${i})">✕</button>
-        </div>`;
-      });
-    }
-    // Preferences
-    if(Object.keys(prefs).length){
-      html+=`<div class="mem-item" style="border-color:rgba(255,209,102,0.12)">
-        <div><strong style="color:rgba(255,209,102,0.6)">PREFERÊNCIAS:</strong> ${escHtml(JSON.stringify(prefs).substring(0,120))}</div>
-        <div></div>
-      </div>`;
-    }
-    list.innerHTML=html||'<div class="mem-empty">Sem histórico nesta sessão.</div>';
-
-    // Stats
-    document.getElementById('memTotalCount').textContent=history.length+' mensagens';
-    // RAG stats
-    try{
-      const rs=await fetch(`${API_URL}/chat/rag/stats`,{signal:AbortSignal.timeout(2000)});
-      const rd=await rs.json();
-      document.getElementById('ragCount').textContent='RAG: '+(rd.count||0)+' docs';
-    }catch(e){document.getElementById('ragCount').textContent='RAG: —';}
-    // Sessions
-    document.getElementById('memTotalCount').textContent=sessions.length+' sessões | '+history.length+' msgs';
-  }catch(e){
-    list.innerHTML='<div class="mem-empty">Erro ao carregar memórias: '+escHtml(e.message)+'</div>';
-  }
-}
-async function deleteMemoryEntry(idx){
-  if(!confirm('Apagar esta entrada da memória?'))return;
-  try{
-    await fetch(`${API_URL}/memory/${_sessionId||'default'}`,{method:'DELETE',signal:AbortSignal.timeout(3000)});
-    showToast('Entrada apagada','warn');
-    loadMemories();
-  }catch(e){showToast('Erro ao apagar','error');}
-}
-async function clearAllMemories(){
-  if(!confirm('Apagar TODAS as memórias desta sessão? Esta ação não pode ser desfeita.'))return;
-  try{
-    await fetch(`${API_URL}/memory/${_sessionId||'default'}`,{method:'DELETE',signal:AbortSignal.timeout(3000)});
-    showToast('Memórias limpas','warn');
-    loadMemories();
-  }catch(e){showToast('Erro ao limpar','error');}
-}
-async function openRagStats(){
-  try{
-    const r=await fetch(`${API_URL}/chat/rag/stats`,{signal:AbortSignal.timeout(3000)});
-    const d=await r.json();
-    showToast(`RAG: ${d.count||0} docs indexados — ${d.available?'ATIVO':'INATIVO'}`,'info',4500);
-  }catch(e){showToast('RAG não disponível','warn');}
-}
-async function indexCurrentProject(){
-  showToast('Indexando... aguarde','info',8000);
-  try{
-    const r=await fetch(`${API_URL}/chat`,{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({message:'Indexe os arquivos do projeto atual na base RAG',session_id:_sessionId||'jarvis'})
-    });
-    const d=await r.json();
-    showToast('Projeto indexado no RAG!','success');
-  }catch(e){showToast('Erro ao indexar projeto','error');}
+    const r=await fetch(`${API_URL}/memory/base/atualizar`,{method:'POST',signal:AbortSignal.timeout(120000)});
+    if(!r.ok)throw new Error(r.status);
+    const d=await (await fetch(`${API_URL}/memory/base`)).json();
+    showToast(`Base atualizada: ${d.arquivos} arquivos e ${d.projetos.length} projetos.`,'success',4500);
+  }catch(e){showToast('Não consegui ler os arquivos agora.','error');}
 }
 
 // ── PWA: Service Worker Registration ─────────────────────────────────────────
@@ -2777,38 +2678,6 @@ document.addEventListener('drop',e=>{
   };
   reader.readAsText(file);
 });
-
-// ── #20: TASK PROGRESS BAR ────────────────────────────────────────────────────
-let _taskPollInterval=null;
-function setTaskProgress(pct,show=true){
-  const bar=document.getElementById('taskProgressBar');
-  if(bar)bar.style.width=(pct||0)+'%';
-  const container=document.getElementById('taskProgress');
-  if(container)container.style.background=show&&pct<100?'rgba(0,0,0,0.1)':'transparent';
-}
-async function pollTask(taskId,onDone){
-  let polls=0;
-  const poll=async()=>{
-    polls++;if(polls>120)return; // max 2 min polling
-    try{
-      const d=await fetch(`${API_URL}/tasks/${taskId}`,{signal:AbortSignal.timeout(3000)}).then(r=>r.json());
-      setTaskProgress(d.progress||0);
-      if(d.status==='completed'){setTaskProgress(100);setTimeout(()=>setTaskProgress(0,false),1500);onDone?.(d.result);}
-      else if(d.status==='failed'){setTaskProgress(0,false);addEvent('err','Tarefa falhou: '+(d.error||''));showToast('Tarefa falhou','error');}
-      else if(d.status==='cancelled'){setTaskProgress(0,false);addEvent('warn','Tarefa cancelada');}
-      else{setTimeout(poll,1000);}
-    }catch(e){setTimeout(poll,2000);}
-  };
-  setTaskProgress(5);
-  setTimeout(poll,500);
-}
-
-// ── #21: LATENCY DISPLAY PER-MESSAGE ─────────────────────────────────────────
-(()=>{
-  const origDone=window.appendResponse;
-  // Patch WS done message handler to show latency
-  const origConnectWS=window.connectWS;
-})();
 
 // ── #22: SETTINGS CONV COUNT UPDATE ──────────────────────────────────────────
 function updateSettingsConvCount(){

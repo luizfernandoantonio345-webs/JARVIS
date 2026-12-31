@@ -101,8 +101,8 @@ async function openPage(id) {
       const text = document.getElementById('cmdtext');
       if (input) input.classList.add('show');
       if (text) text.focus();
-    } else if (id === 'memory' && typeof window.openMemModal === 'function') {
-      window.openMemModal();
+    } else if (id === 'memory' && window.JarvisMemoria) {
+      window.JarvisMemoria.abrir();
     }
     return;
   }

@@ -82,13 +82,6 @@ def _fernet_decrypt(ciphertext: str) -> str:
 
 
 # ── Hash seguro (para session IDs, tokens) ───────────────────────────────────
-def secure_hash(value: str) -> str:
-    """HMAC-SHA256 de um valor com a chave do sistema."""
-    import hmac
-    key = _get_key()
-    return hmac.new(key, value.encode(), hashlib.sha256).hexdigest()
-
-
 def generate_token(length: int = 32) -> str:
     """Gera token aleatório URL-safe de comprimento especificado."""
     return base64.urlsafe_b64encode(os.urandom(length)).decode("ascii")[:length]

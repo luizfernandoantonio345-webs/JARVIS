@@ -30,7 +30,6 @@ def banco(tmp_path, monkeypatch):
     monkeypatch.setattr(cs, "call_llm_stream", lambda msgs: iter(["ok: ", msgs[-1]["content"]]))
     monkeypatch.setattr(cs, "save_memory", lambda *a, **k: None)
     monkeypatch.setattr(cs, "get_memory", lambda *a, **k: [("lembranca antiga", "x")])
-    monkeypatch.setattr(cs, "_documentos", lambda p: "")
     # "depois" na hora, sem thread
     monkeypatch.setattr(extras, "depois", mc.depois)
     return tmp_path / "memory.db"

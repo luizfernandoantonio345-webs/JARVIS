@@ -11,6 +11,8 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+from utils.texto import plano
+
 MAX_PEDIDOS = 8
 MAX_FRASE = 500
 
@@ -27,11 +29,6 @@ class Lida:
 
 class HoraInvalida(ValueError):
     pass
-
-
-def plano(o: str) -> str:
-    """Minusculo e sem acento, com as MESMAS posicoes do original."""
-    return "".join((unicodedata.normalize("NFKD", c)[:1] or c).lower()[:1] or c for c in o)
 
 
 _CHAMADO = re.compile(r"^(?:(?:ei|ok|oi|hey|entao)\s+)?(?:friday|jarvis)\b[\s,.:!-]*")

@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import time
+from utils.texto import sem_acento
 
 log = logging.getLogger("jarvis.spotify")
 
@@ -64,9 +65,7 @@ def _obter_token() -> str | None:
 
 
 def _norm(t: str) -> str:
-    import unicodedata
-    t = unicodedata.normalize("NFKD", t.lower())
-    return re.sub(r"[^a-z0-9 ]", " ", "".join(c for c in t if not unicodedata.combining(c))).strip()
+    return re.sub(r"[^a-z0-9 ]", " ", sem_acento(t.lower())).strip()
 
 
 def _parecido(a: str, b: str) -> float:

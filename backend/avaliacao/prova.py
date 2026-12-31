@@ -17,11 +17,12 @@ import json
 import re
 import sys
 import time
-import unicodedata
 import uuid
 from pathlib import Path
 
 import httpx
+
+from utils.texto import sem_acento
 
 AQUI = Path(__file__).resolve().parent
 PASTA = AQUI.parent / "data" / "provas"
@@ -29,8 +30,7 @@ _TIER = {"instant": "comando", "v6": "v6", "conhecimento": "conhecimento"}
 
 
 def normalizar(texto: str) -> str:
-    t = unicodedata.normalize("NFKD", (texto or "").lower())
-    return "".join(c for c in t if not unicodedata.combining(c))
+    return sem_acento((texto or "").lower())
 
 
 def perguntar(url: str, pergunta: str, timeout: float = 180) -> dict:

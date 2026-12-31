@@ -39,7 +39,9 @@ def pc(monkeypatch, tmp_path):
     """Um PC de mentira: `programas` instalados e `faz[nome](cmd, kw)` no lugar do subprocess."""
     e = SimpleNamespace(programas={"tesseract"}, faz={}, rodou=[], tmp=tmp_path, modelo=[], resposta=dict(EXPLICA), ocr=TRACE, tags=[])
     monkeypatch.delenv("JARVIS_NO_DESKTOP", raising=False)
-    monkeypatch.delenv("JARVIS_MODELO_VISAO", raising=False)
+    for nome in ("JARVIS_MODELO_VISAO", "JARVIS_MODEL_VISAO"):
+        monkeypatch.delenv(nome, raising=False)
+    monkeypatch.setattr("ai.modelos._cache", {"lista": None, "em": 0.0})
     for k in c._DA_SESSAO:
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
@@ -279,7 +281,7 @@ def test_modelo_de_visao(pc, monkeypatch):
     assert "ModuleNotFoundError" in v.responder("que erro é esse?", "s")[0]
     assert pedidos[0][1]["modelo"] == "llava:7b" and pedidos[0][0][0]["images"]
     monkeypatch.setenv("JARVIS_MODELO_VISAO", "moondream")
-    assert l.modelo_visao() == ""
+    assert l.visao_local() == ""
 
 
 def test_ollama_em_outra_maquina_nao_recebe_a_tela(pc, monkeypatch):
@@ -287,7 +289,7 @@ def test_ollama_em_outra_maquina_nao_recebe_a_tela(pc, monkeypatch):
     import ai.client as ai
     monkeypatch.setattr(ai, "ollama_url", lambda: "http://192.168.0.9:11434")
     pc.tags = [{"name": "llava:7b"}]
-    assert l.modelo_visao() == "" and "ModuleNotFoundError" in v.responder("que erro é esse?", "s")[0] and not pc.modelo
+    assert l.visao_local() == "" and "ModuleNotFoundError" in v.responder("que erro é esse?", "s")[0] and not pc.modelo
 
 
 def test_visao_so_quando_o_ocr_nao_ve_e_nunca_com_senha(pc, monkeypatch):

@@ -25,6 +25,8 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from utils.texto import normal
+
 log = logging.getLogger("jarvis.lembretes")
 
 DB = Path(os.getenv("JARVIS_LEMBRETES_DB") or Path(__file__).resolve().parents[1] / "data" / "lembretes.db")
@@ -351,25 +353,20 @@ def listar() -> str:
     return f"O senhor tem {len(rows)} lembrete{'s' if len(rows) > 1 else ''}: " + "; ".join(partes) + "." + mais
 
 
-def _sem_acento(x: str) -> str:
-    import unicodedata
-    return "".join(c for c in unicodedata.normalize("NFKD", x.lower()) if not unicodedata.combining(c))
-
-
 def cancelar(sobre: str | None, todos: bool = False) -> str:
     with _conn() as c:
         rows = c.execute("SELECT id, texto, quando FROM lembretes WHERE feito=0 ORDER BY quando").fetchall()
         if not rows:
             return "Não há lembretes para cancelar, senhor."
         hoje_ = datetime.now().date()
-        dia = {"amanha": hoje_ + timedelta(days=1), "hoje": hoje_}.get(_sem_acento(sobre or "").strip())
+        dia = {"amanha": hoje_ + timedelta(days=1), "hoje": hoje_}.get(normal(sobre or "").strip())
         if todos:
             alvo = rows
         elif dia:
             # "cancela o lembrete de amanha": pela data, nao pelo texto
             alvo = [r for r in rows if datetime.fromtimestamp(r[2]).date() == dia]
         elif sobre:
-            alvo = [r for r in rows if _sem_acento(sobre) in _sem_acento(r[1])]
+            alvo = [r for r in rows if normal(sobre) in normal(r[1])]
         else:
             alvo = rows[:1] if len(rows) == 1 else []
         if not alvo:
@@ -546,7 +543,7 @@ def mensagem_de_disparo(texto: str, quando: float, agora: float | None = None) -
         return "Senhor, o tempo do timer acabou."
     if atraso > 300:
         return f"Senhor, lembrete atrasado (era {_falar_quando(quando, quando - 1).split('às ')[-1]}): {texto}."
-    if "revis" in _norm_txt(texto):
+    if "revis" in normal(texto):
         return f"Senhor, lembrete: {texto}. Quando quiser, diga: começar revisão."
     return f"Senhor, lembrete: {texto}."
 
@@ -615,7 +612,7 @@ def responder_disparo(intent: dict, agora: float | None = None) -> str:
     if intent["intent"] == "lembrete_feito":
         _registrar(texto, "feito", agora)
         _disparado.clear()
-        n = _contar_semana("feito", "estud", agora) if "estud" in _norm_txt(texto) else 0
+        n = _contar_semana("feito", "estud", agora) if "estud" in normal(texto) else 0
         extra = f" É o {n}º estudo da semana." if n else ""
         return f"Registrado, senhor: {texto}, feito.{extra}"
     if intent["intent"] == "lembrete_pulado":
@@ -630,16 +627,10 @@ def responder_disparo(intent: dict, agora: float | None = None) -> str:
     return f"Adiado, senhor. Lembro de novo em {minutos} minuto{'s' if minutos != 1 else ''}: {texto}."
 
 
-def _norm_txt(t: str) -> str:
-    import unicodedata
-    t = unicodedata.normalize("NFKD", (t or "").lower())
-    return "".join(ch for ch in t if not unicodedata.combining(ch))
-
-
 def _contar_semana(estado: str, contem: str, agora: float) -> int:
     with _conn() as c:
         rows = c.execute("SELECT texto FROM historico WHERE estado = ? AND ts >= ?", (estado, agora - 7 * 86400)).fetchall()
-    return sum(1 for (t,) in rows if contem in _norm_txt(t))
+    return sum(1 for (t,) in rows if contem in normal(t))
 
 
 _HISTORICO = re.compile(r"\b(?:o que (?:eu )?(?:estudei|fiz|cumpri)|quanto (?:eu )?estudei|quantas vezes (?:eu )?"
@@ -664,14 +655,14 @@ def historico_da_semana(agora: float | None = None) -> str:
     for texto, estado in rows:
         if estado == "feito":
             feitos[texto] = feitos.get(texto, 0) + 1
-            if "estud" in _norm_txt(texto) and ":" in texto:
+            if "estud" in normal(texto) and ":" in texto:
                 estudos.append(texto.split(":", 1)[1].strip())
         elif estado == "pulado":
             pulados.append(texto)
     partes = []
     if estudos:
         partes.append(f"Estudou {len(estudos)} vez{'es' if len(estudos) != 1 else ''}: " + "; ".join(estudos) + ".")
-    outros = [f"{t} {n} vez{'es' if n != 1 else ''}" for t, n in feitos.items() if "estud" not in _norm_txt(t)]
+    outros = [f"{t} {n} vez{'es' if n != 1 else ''}" for t, n in feitos.items() if "estud" not in normal(t)]
     if outros:
         partes.append("Cumpriu: " + "; ".join(outros) + ".")
     if pulados:

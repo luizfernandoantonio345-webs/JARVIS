@@ -32,13 +32,13 @@ import subprocess
 import sys
 import time
 import types
-import unicodedata
 import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from core.identidade import FRIDAY, JARVIS
 from services import pilha_desfazer as pilha
+from utils.texto import plano
 
 log = logging.getLogger("jarvis.commands")
 
@@ -50,10 +50,6 @@ _MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
 
 # ── Texto ─────────────────────────────────────────────────────────────────────
 
-def _sem_acento(c: str) -> str:
-    return unicodedata.normalize("NFKD", c)[0]
-
-
 class Frase:
     """Frase em duas formas do MESMO tamanho: `a` (minuscula, sem acento, para
     as regras casarem) e `o` (minuscula com acento, para extrair o nome da
@@ -64,7 +60,7 @@ class Frase:
         o = re.sub(r"[!?.,;:\"“”]", " ", o)
         o = re.sub(r"\b(por favor|pfv|pf)\b", lambda m: " " * len(m.group()), o)
         self.o = o
-        self.a = "".join(_sem_acento(c) for c in o)
+        self.a = plano(o)
         # "Friday," / "Ja" / "Jair" no comeco: o Whisper troca o chamado.
         m = re.match(r"^\s*(?:(?:ei|hey|ok|oi)\s+)?(?:" + FRIDAY + "|" + JARVIS + r"|jarbas|jair|ja|charles|alexa)\b\s*", self.a)
         if m and len(self.a) > m.end():

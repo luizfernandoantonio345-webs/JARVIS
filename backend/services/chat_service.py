@@ -132,25 +132,6 @@ def _modo(pedido: str) -> tuple[str, str]:
     return (acao, conteudo) if acao in _MODOS else ("", pedido)
 
 
-def _documentos(pergunta: str) -> str:
-    """Documentos indexados (/chat/rag/index) relevantes para a pergunta."""
-    try:
-        from services.rag_service import _is_available, _query_sync
-        if not _is_available():
-            return ""
-        achados = _query_sync(pergunta, 2)
-    except Exception as exc:
-        log.debug("[RAG] indisponivel: %s", exc)
-        return ""
-    if not achados:
-        return ""
-    linhas = ["[CONTEXTO RELEVANTE DA BASE DE CONHECIMENTO]"]
-    for i, (doc, meta, _score) in enumerate(achados, 1):
-        linhas.append(f"--- Fonte {i}: {meta.get('source', 'desconhecido')} ---\n{doc[:600]}")
-    from services import blindagem
-    return blindagem.envolver("\n".join(linhas), "documentos")
-
-
 def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
     """Conversa que vai ao modelo: persona + fatos do Senhor, modo, dica do
     conhecimento, documentos relevantes, historico recente e o pedido."""
@@ -174,9 +155,6 @@ def _build_direct_chat_messages(message: str, session_id: str) -> list[dict]:
         dica = ""
     if dica:
         messages.append({"role": "system", "content": dica})
-    docs = _documentos(pedido) if len(pedido) >= 12 else ""
-    if docs:
-        messages.append({"role": "system", "content": docs})
     try:
         import extras
         extra = extras.contexto(pedido, session_id)
@@ -782,8 +760,3 @@ def coletar(evs: Iterable[Evento]) -> dict:
 def responder_texto(message: str, session_id: str = "default") -> str:
     """Resposta completa em texto (voz sem janela, WebSocket, /chat)."""
     return coletar(eventos(message, session_id))["response"]
-
-
-def process_message(message: str, session_id: str) -> str:
-    """So a parte do modelo, em texto (compatibilidade)."""
-    return coletar(process_message_stream(message, session_id))["response"]

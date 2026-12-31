@@ -18,7 +18,7 @@ COPY frontend/ ./frontend/
 COPY .env.example ./.env.example
 
 # Criar dirs de dados
-RUN mkdir -p backend/data/tts backend/data/chroma backend/logs backend/memory
+RUN mkdir -p backend/data/tts backend/logs backend/memory
 
 # Variáveis de ambiente padrão (sobrescritas pelo docker-compose ou .env)
 ENV JARVIS_HOST=0.0.0.0

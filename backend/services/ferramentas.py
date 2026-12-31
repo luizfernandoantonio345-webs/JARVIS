@@ -14,14 +14,13 @@ import logging
 import os
 import re
 import subprocess
-import time
-import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
 from services import permissoes
+from utils.texto import normal as _norm
 
 log = logging.getLogger("jarvis.ferramentas")
 
@@ -88,11 +87,6 @@ def especiais(pedido: str) -> list[Ferramenta]:
 
 def schemas(pedido: str = "") -> list[dict]:
     return [f.schema() for f in [*especiais(pedido), *(f for f in CATALOGO.values() if not f.quando and f.disponivel())]]
-
-
-def _norm(x: str) -> str:
-    x = "".join(c for c in unicodedata.normalize("NFKD", (x or "").lower()) if not unicodedata.combining(c))
-    return re.sub(r"\s+", " ", x).strip()
 
 
 def sem_ordens(texto: str, origem: str = "") -> str:

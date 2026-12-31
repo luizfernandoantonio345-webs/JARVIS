@@ -14,8 +14,9 @@ import asyncio
 import logging
 import re
 
-from extras._navegador import formulario, liso, paginas, precos
+from extras._navegador import formulario, paginas, precos
 from services.ferramentas import Resultado, ferramenta
+from utils.texto import plano
 
 NOME = "navegador"
 PASSO = "Consultando a internet"
@@ -79,7 +80,7 @@ def ler_pedido(texto: str) -> dict | None:
         return None
     links = _links(texto)
     orig = re.sub(r"\s+", " ", _LINK.sub(f" {_L} ", texto)).strip(" .!?")
-    t = liso(orig)
+    t = plano(orig)
     link = links[0] if len(links) == 1 else ""
 
     if (m := _PARAR.match(t)):
@@ -137,7 +138,7 @@ def traduzir(pergunta: str, sessao: str) -> str | None:
         o_que = {"preco": "o preço de", "vaga": "a vaga", "pagina": "a página"}[p["tipo"]]
         return (f"acompanha {o_que} {p['url']}" + (f" abaixo de {precos.reais(p['alvo'])}" if p["alvo"] else "") +
                 (f" a cada {p['minutos']} minutos" if p["minutos"] else ""))
-    if p["faz"] == "formulario" and not _FORM.match(liso(re.sub(r"\s+", " ", pergunta).strip())):
+    if p["faz"] == "formulario" and not _FORM.match(plano(re.sub(r"\s+", " ", pergunta).strip())):
         return f"preenche o formulário {p['url']} {p['resto'].strip()}".strip()
     return None
 
