@@ -342,3 +342,7 @@ def test_depois_de_amanha_com_lembrete_tocando_nao_e_adiar():
         assert lb.resposta_ao_disparo("depois")["intent"] == "lembrete_adiar"
     finally:
         lb._disparado.clear()
+
+
+def test_mensal_diz_o_dia():
+    assert lb._falar_quando(datetime(2027, 1, 5, 9).timestamp(), dias=lb.MENSAL) == "todo dia 5 às 9h"

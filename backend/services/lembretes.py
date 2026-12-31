@@ -193,6 +193,8 @@ def _data(t: str, agora: datetime) -> tuple[datetime, bool, int, int] | None:
         return base + timedelta(days=int(_valor(m["em"]) * (7 if m["un"].startswith("semana") else 1))), False, m.start(), m.end()
     if m["sem"]:
         dias = (_DIA[re.match(r"[a-z]+", m["sem"]).group()] - agora.weekday()) % 7
+        if not dias and re.search(r"\bque vem\b|\bproxim[ao]\b", m.group()):
+            dias = 7                              # "quinta que vem", dito numa quinta: nao e hoje
         return base + timedelta(days=dias), True, m.start(), m.end()
     d = int(m["d"] or m["dd"])
     mes = int(m["m"] or m["mm"] or 0) or (_MESES.index(m["mes"]) + 1 if m["mes"] else 0)
@@ -287,6 +289,7 @@ _TODO_MES = re.compile(r"\b(?:todo (?:santo )?dia (?P<a>\d{1,2})(?!\s*(?:h|:|hor
 
 def _aparar(x: str) -> str:
     x = re.sub(r"\s+", " ", re.sub(r"\b(?:amanha|hoje)\b", " ", x)).strip(" ,.")
+    x = re.sub(r"^(?:que )?(?:eu )?(?:tenho|vou ter|vai ter|tem)\s+(?:(?:que|de|um|uma)\s+)?(?=\w)", "", x)   # "lembrar de tenho prova"
     x = re.sub(r"^(?:(?:de|que|para|pra|pro|do|da|sobre)(?:\s+eu)?(?:\s+|$))+", "", x)     # "para amanha" sobrava "para"
     return re.sub(r"\s+(?:de|que|para|pra|do|da|sobre|e)$", "", x).strip(" ,.")
 
@@ -466,6 +469,8 @@ def _hora(ts: float) -> str:
 
 
 def _falar_quando(ts: float, agora: float | None = None, dias: str = "") -> str:
+    if dias == MENSAL:
+        return f"todo dia {datetime.fromtimestamp(ts).day} às {_hora(ts)}"
     if dias:
         return f"{_falar_dias(dias)} às {_hora(ts)}"
     agora = agora or time.time()
