@@ -1,4 +1,4 @@
-"""Histórico do que a Friday fez: registra tudo uma vez, conta e desfaz só o que dá."""
+"""Histórico do que a Sexta-Feira fez: registra tudo uma vez, conta e desfaz só o que dá."""
 import time
 from datetime import datetime, timedelta
 

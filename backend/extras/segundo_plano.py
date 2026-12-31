@@ -26,6 +26,7 @@ import time
 
 from fastapi import APIRouter, HTTPException
 
+from core.identidade import chamado
 from extras._segundo_plano import servico, trabalhos
 from extras._segundo_plano.servico import Cancelada, Falha, FilaCheia, Tarefa, cancelar, rodar
 from services.ferramentas import Resultado, _norm, ferramenta
@@ -91,6 +92,7 @@ def ler(pergunta: str) -> tuple[str, str] | None:
     longa ("a fundo", "em segundo plano", "me avisa"): "pesquisa X" segue na conversa."""
     if not pergunta or len(pergunta) > 500 or "```" in pergunta:
         return None
+    pergunta = chamado(pergunta)
     corpo, longa = _AVISO.subn("", pergunta)
     if (m := _PESQUISA.match(corpo)):
         tema = m["resto"]

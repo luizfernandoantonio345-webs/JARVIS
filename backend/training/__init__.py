@@ -1,2 +1,2 @@
-"""Local LoRA fine-tuning pipeline for Friday."""
+"""Local LoRA fine-tuning pipeline for Sexta-Feira."""
 

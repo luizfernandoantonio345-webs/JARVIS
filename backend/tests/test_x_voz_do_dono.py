@@ -205,8 +205,8 @@ def test_conversa_inteira(aprendida):
     assert "não fiz nada" in cs.coletar(cs.eventos("não", "janela"))["response"] and vd.cadastrado()
     cs.coletar(cs.eventos("esquece a minha voz", "janela"))
     assert "Esqueci" in cs.coletar(cs.eventos("sim", "janela"))["response"] and not vd.cadastrado()
-    assert "Ainda não" in cs.coletar(cs.eventos("Friday, você reconhece minha voz?", "janela"))["response"]
-    assert "cinco frases" in cs.coletar(cs.eventos("Friday, aprende a minha voz", "janela"))["fala"]
+    assert "Ainda não" in cs.coletar(cs.eventos("Sexta-Feira, você reconhece minha voz?", "janela"))["response"]
+    assert "cinco frases" in cs.coletar(cs.eventos("Sexta-Feira, aprende a minha voz", "janela"))["fala"]
 
 
 @pytest.mark.parametrize("frase", [
@@ -219,7 +219,7 @@ def test_nao_rouba_a_conversa(aprendida, frase):
 
 # ── o que cada voz pode ──────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("frase", ["manda um e-mail para o Miguel", "Friday, apaga a gravação", "apaga todos os arquivos",
+@pytest.mark.parametrize("frase", ["manda um e-mail para o Miguel", "Sexta-Feira, apaga a gravação", "apaga todos os arquivos",
                                    "esquece a minha voz", "aprende a minha voz", "autorizo", "sim, eu confirmo"])
 def test_e_sensivel(frase):
     assert vd.sensivel(frase)
@@ -314,19 +314,19 @@ def test_escuta_conversa_sem_o_nome_ignora_outra_voz(aprendida, monkeypatch):
 
 
 def test_escuta_outra_voz_com_o_nome_pede_o_comum(aprendida, monkeypatch):
-    feitos, ditos = _escutar(monkeypatch, [(z.MULHER, "Friday, que horas são?"), (z.MULHER, "Friday, apaga a gravação")])
+    feitos, ditos = _escutar(monkeypatch, [(z.MULHER, "Sexta-Feira, que horas são?"), (z.MULHER, "Sexta-Feira, apaga a gravação")])
     assert feitos == ["que horas são"] and len(ditos) == 1 and "na tela" in ditos[0]
 
 
 def test_escuta_sim_so_com_a_voz_dele(aprendida, monkeypatch):
     _pendente()
-    feitos, ditos = _escutar(monkeypatch, [(z.MULHER, "Friday, sim"), (z.DONO, "Friday, sim, eu confirmo")])
+    feitos, ditos = _escutar(monkeypatch, [(z.MULHER, "Sexta-Feira, sim"), (z.DONO, "Sexta-Feira, sim, eu confirmo")])
     assert feitos == ["confirmo"] and len(ditos) == 1
     assert "voz_local" in agir._pendentes                    # recusar nao perde o pedido
 
 
 def test_escuta_sem_cadastro_e_com_erro_fica_como_antes(escuta, monkeypatch):
-    falas = [(z.MULHER, "Friday, apaga a gravação")]
+    falas = [(z.MULHER, "Sexta-Feira, apaga a gravação")]
     assert _escutar(monkeypatch, falas) == (["apaga a gravação"], [])
     vd.direto("aprende a minha voz", "janela")
     [_ler(i=i) for i in range(5)]

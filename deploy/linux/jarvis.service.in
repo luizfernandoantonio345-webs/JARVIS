@@ -1,9 +1,9 @@
-# Friday como servico do usuario (instalado por scripts/instalar_servico.sh).
+# Sexta-Feira como servico do usuario (instalado por scripts/instalar_servico.sh).
 # Roda na sessao grafica: tem DISPLAY e D-Bus para abrir apps, controlar o
 # volume e o Spotify. Sem o rotulo "vscode" do AppArmor, o Spotify (snap)
 # aceita os comandos de midia.
 [Unit]
-Description=F.R.I.D.A.Y. — assistente pessoal (backend)
+Description=SEXTA-FEIRA — assistente pessoal (backend)
 After=graphical-session.target network-online.target
 PartOf=graphical-session.target
 

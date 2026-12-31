@@ -178,7 +178,7 @@ def aviso(reg: dict) -> str:
 
 
 def _contar(reg: dict, texto: str) -> None:
-    """Fala uma vez so. Ninguem para ouvir: fica para quando a Friday voltar."""
+    """Fala uma vez so. Ninguem para ouvir: fica para quando a Sexta-Feira voltar."""
     with _trava:
         if reg["payload"].get("contado"):
             return

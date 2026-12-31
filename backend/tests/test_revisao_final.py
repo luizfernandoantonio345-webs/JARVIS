@@ -90,7 +90,7 @@ def test_privada_vale_para_todos_os_aparelhos_e_para_o_log(monkeypatch, caplog):
     try:
         assert ms.privada("iphone") and ms.privada("voz_local") and not ms.privada("outra")
         from extras import memoria_editavel  # noqa: F401  (instala o filtro)
-        for nome in ("Friday", "jarvis.escuta", "jarvis.stt", "voice_v2.pipeline"):
+        for nome in ("Sexta-Feira", "jarvis.escuta", "jarvis.stt", "voice_v2.pipeline"):
             log = logging.getLogger(nome)
             assert not all(f.filter(log.makeRecord(nome, logging.INFO, "", 0, "segredo", (), None)) for f in log.filters if hasattr(f, "filter")) and log.filters
         ms.mudar_privada("iphone", False)

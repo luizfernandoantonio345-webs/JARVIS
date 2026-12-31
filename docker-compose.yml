@@ -1,4 +1,4 @@
-# Friday v10.0 — Docker Compose
+# Sexta-Feira v10.0 — Docker Compose
 # Uso: docker compose up -d
 #
 # Serviços:
@@ -28,7 +28,7 @@ services:
       retries: 5
       start_period: 30s
 
-  # ── Friday Backend + Frontend ──────────────────────────────────────────────
+  # ── Sexta-Feira Backend + Frontend ──────────────────────────────────────────────
   jarvis:
     build:
       context: .

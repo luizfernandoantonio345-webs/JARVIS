@@ -44,7 +44,7 @@ def test_reducao_de_ruido_baixa_o_ruido_e_preserva_o_tom():
 def test_alucinacoes_classicas_do_whisper():
     assert st._ALUCINACOES.search("Legendas pela comunidade Amara.org")
     assert st._ALUCINACOES.search("Obrigado por assistir!")
-    assert not st._ALUCINACOES.search("Friday, o que é Python?")
+    assert not st._ALUCINACOES.search("Sexta-Feira, o que é Python?")
 
 
 class _Seg:
@@ -67,9 +67,9 @@ def _voz():
 
 
 def test_aceita_transcricao_confiante(monkeypatch):
-    monkeypatch.setattr(st, "_carregar", lambda: _Modelo([_Seg(" Friday, o que é Python?", -0.2)]))
+    monkeypatch.setattr(st, "_carregar", lambda: _Modelo([_Seg(" Sexta-Feira, o que é Python?", -0.2)]))
     r = st.transcrever(_voz())
-    assert r["accepted"] and r["text"] == "Friday, o que é Python?"
+    assert r["accepted"] and r["text"] == "Sexta-Feira, o que é Python?"
 
 
 def test_recusa_baixa_confianca(monkeypatch):
@@ -84,7 +84,7 @@ def test_rota_transcribe_recusa_audio_vazio(client):
 
 
 def test_eco_do_prompt_e_recusado(monkeypatch):
-    monkeypatch.setattr(st, "_carregar", lambda: _Modelo([_Seg(" Friday, Friday, Friday, Friday.", -0.6, 0.67)]))
+    monkeypatch.setattr(st, "_carregar", lambda: _Modelo([_Seg(" Sexta-Feira, Sexta-Feira, Sexta-Feira, Sexta-Feira.", -0.6, 0.67)]))
     r = st.transcrever(_voz())
     assert not r["accepted"] and r["reason"] == "eco_do_prompt"
 
@@ -95,7 +95,7 @@ def test_lista_do_prompt_repetida_e_recusada(monkeypatch):
 
 
 def test_comando_real_com_termos_do_prompt_passa(monkeypatch):
-    monkeypatch.setattr(st, "_carregar", lambda: _Modelo([_Seg(" Friday, abre o GitHub.", -0.3)]))
+    monkeypatch.setattr(st, "_carregar", lambda: _Modelo([_Seg(" Sexta-Feira, abre o GitHub.", -0.3)]))
     assert st.transcrever(_voz())["accepted"]
 
 
@@ -104,9 +104,9 @@ def test_gpu_sem_memoria_cai_para_cpu(monkeypatch):
         def transcribe(self, *a, **k):
             raise RuntimeError("CUDA failed with error out of memory")
     monkeypatch.setattr(st, "_carregar", lambda: _GpuCheia())
-    monkeypatch.setattr(st, "_modelo_cpu", lambda: _Modelo([_Seg(" Friday, pausa.", -0.2)]))
+    monkeypatch.setattr(st, "_modelo_cpu", lambda: _Modelo([_Seg(" Sexta-Feira, pausa.", -0.2)]))
     r = st.transcrever(_voz())
-    assert r["accepted"] and r["text"] == "Friday, pausa."
+    assert r["accepted"] and r["text"] == "Sexta-Feira, pausa."
 
 
 def test_trabalho_de_codigo_tira_o_whisper_da_gpu_e_devolve(monkeypatch):

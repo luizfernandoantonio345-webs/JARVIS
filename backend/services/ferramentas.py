@@ -1,4 +1,4 @@
-"""Ferramentas da conversa: o que a Friday pode FAZER quando o modelo decide.
+"""Ferramentas da conversa: o que a Sexta-Feira pode FAZER quando o modelo decide.
 
 Diferente de core/tool_registry (agente de programacao: arquivos e shell), aqui
 so ha acoes do dia a dia, reversiveis ou de leitura. Quem escolhe e o modelo;
@@ -19,8 +19,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
+from core.identidade import chamado
 from services import permissoes
-from utils.texto import normal as _norm
+from utils.texto import normal
 
 log = logging.getLogger("jarvis.ferramentas")
 
@@ -105,6 +106,11 @@ def _produtividade() -> bool:
         return enabled("productivity")
     except Exception:
         return False
+
+
+def _norm(x: str) -> str:
+    """O texto como as regras comparam, com o nome dela no rotulo interno (core.identidade)."""
+    return normal(chamado(x or ""))
 
 
 # ── Quando? ──────────────────────────────────────────────────────────────────

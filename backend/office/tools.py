@@ -9,7 +9,7 @@ from .state import office
 
 
 @tool(name="agents_status", read_only=True,
-      description="Estado atual de cada agente da Friday (livre, pensando, trabalhando, aguardando) e a tarefa.",
+      description="Estado atual de cada agente da Sexta-Feira (livre, pensando, trabalhando, aguardando) e a tarefa.",
       parameters={"type": "object", "properties": {}})
 def agents_status() -> str:
     return json.dumps([{k: a[k] for k in ("id", "nome", "status_pt", "tarefa", "ferramenta", "concluidas")}

@@ -1,4 +1,4 @@
-"""O que a Friday fez: "o que você fez hoje?", o painel na tela e o Desfazer.
+"""O que a Sexta-Feira fez: "o que você fez hoje?", o painel na tela e o Desfazer.
 
 Quem grava é features/actionlog (ferramentas e regras fixas); quem desfaz é
 services/command_agent. Aqui só se lê, se conta e se mostra, sem modelo.

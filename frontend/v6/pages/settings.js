@@ -32,7 +32,7 @@ export function mount(el, ctx) {
           <button class="v6-btn" id="v6-perm-btn" type="button" ${perm === 'granted' || perm === 'indisponível' ? 'disabled' : ''}>Permitir</button></div>
       </section>
       <section class="v6-card">
-        <h2>Friday (v5)</h2>
+        <h2>Sexta-Feira (v5)</h2>
         <div class="v6-row"><button class="v6-btn" id="v6-open-v5" type="button">Abrir painel de configurações</button></div>
       </section>
     </div>`;

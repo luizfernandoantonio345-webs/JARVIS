@@ -71,7 +71,7 @@ def test_nota_vem_da_regra(pid, resposta, de, ate):
 
 @pytest.mark.parametrize("frase, temas, n, lingua", [
     ("faz uma entrevista comigo", [], 0, "pt"),
-    ("Friday, vamos fazer uma entrevista técnica?", None, 0, "pt"),
+    ("Sexta-Feira, vamos fazer uma entrevista técnica?", None, 0, "pt"),
     ("entrevista de backend", None, 0, "pt"),
     ("entrevista sobre Docker, 5 perguntas", ["docker"], 5, "pt"),
     ("entrevista em inglês", [], 0, "en"),

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Abre a interface da Friday numa janela propria do Chrome.
+# Abre a interface da Sexta-Feira numa janela propria do Chrome.
 # Se o servico (systemd --user) nao estiver rodando, inicia e espera ficar pronto.
 # Usado pelo icone do menu e pelo autostart (--ao-entrar).
 set -uo pipefail
@@ -9,7 +9,7 @@ PORTA="$(grep -E '^JARVIS_PORT=' "$RAIZ/.env" 2>/dev/null | tail -n1 | cut -d= -
 URL="http://localhost:${PORTA:-8000}"
 AO_ENTRAR=0; [[ "${1:-}" == "--ao-entrar" ]] && AO_ENTRAR=1
 
-avisar() { command -v notify-send >/dev/null && notify-send -i "$RAIZ/deploy/linux/jarvis.svg" "Friday" "$1"; }
+avisar() { command -v notify-send >/dev/null && notify-send -i "$RAIZ/deploy/linux/jarvis.svg" "Sexta-Feira" "$1"; }
 online() { curl -s --connect-timeout 2 "$URL/health" >/dev/null; }
 
 if ! online; then
@@ -31,6 +31,9 @@ fi
 #    apertado com outra janela na frente nao funcionava.
 # Na 1a vez o Chrome pergunta se o localhost pode usar o microfone.
 # ?v=: pagina sempre nova, nunca uma copia antiga do cache do Chrome.
+# Uma janela so: cada clique no icone abria outra, e as duas desenhavam o rosto e
+# ouviam o microfone. A antiga fecha e a nova ja vem com a versao atual da tela.
+curl -s --max-time 3 -X POST "$URL/voice/janela_nova" >/dev/null || true
 PERFIL="$HOME/.local/share/jarvis/chrome"
 mkdir -p "$PERFIL"
 for nav in google-chrome google-chrome-stable chromium chromium-browser; do

@@ -149,7 +149,7 @@ async def _resposta_sem_rede(original: str, texto: str, perfil: str | None) -> R
     if mp3 := _pronta(original, perfil):
         return Response(content=mp3, media_type="audio/mpeg",
                         headers={"Cache-Control": "no-cache", "X-JARVIS-TTS": "disco"})
-    # em outra thread: o Piper segurava a Friday inteira enquanto sintetizava
+    # em outra thread: o Piper segurava a Sexta-Feira inteira enquanto sintetizava
     dados = await asyncio.to_thread(_sintetizar_piper, texto)
     if not dados:
         raise HTTPException(503, "Nenhuma voz disponivel (edge-tts fora do ar e Piper ausente)")
@@ -210,20 +210,20 @@ async def tts(
     profile: str | None = Query(None, description="Perfil de voz: jarvis, ultron, operacional, neutro"),
     stream: bool = Query(False, description="Envia o audio conforme e gerado"),
 ):
-    """Voz Friday Iron Man - PT-BR, grave."""
+    """Voz Sexta-Feira Iron Man - PT-BR, grave."""
     if not text or not text.strip():
         raise HTTPException(400, "text obrigatorio")
 
     import extras
     original = text.strip()
-    text = extras.ao_falar(original.replace("FRIDAY", "Friday"))[:500]   # em maiusculas pode sair soletrado
+    text = extras.ao_falar(original.replace("SEXTA-FEIRA", "Sexta-Feira"))[:500]   # em maiusculas pode sair soletrado
     if not text:
         # modo silencioso: audio mudo, porque resposta vazia viraria "VOZ FALHOU" na tela
         return Response(content=_mudo(), media_type="audio/wav",
                         headers={"Cache-Control": "no-store", "X-JARVIS-TTS": "silencio"})
 
     # O edge-tts e um servico online da Microsoft: travou varias vezes com
-    # 20-40 s de espera e 500 -> Friday mudo. Prazo curto e voz local (Piper)
+    # 20-40 s de espera e 500 -> Sexta-Feira mudo. Prazo curto e voz local (Piper)
     # de reserva; depois de uma falha, 60 s direto no Piper.
     global _edge_falhou_em
     if time.time() - _edge_falhou_em < 60 or reserva.pedida(original):

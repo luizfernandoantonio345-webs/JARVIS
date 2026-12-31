@@ -279,7 +279,7 @@ def test_validacao_de_passos(prod):
 
 def test_gatilho_nao_colide_com_a_v5(prod):
     from productivity.routines import RoutineError, validate_triggers
-    assert validate_triggers(["Friday, Modo Foco!", "modo foco"]) == ["modo foco"]
+    assert validate_triggers(["Sexta-Feira, Modo Foco!", "modo foco"]) == ["modo foco"]
     for bad in ("mostrar codigo agora", "modo alerta", "fechar tudo"):
         with pytest.raises(RoutineError):
             validate_triggers([bad])
@@ -313,7 +313,7 @@ def test_rotina_recursiva_tem_limite(prod):
 # ── voz ──────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("frase,nome", [
-    ("Friday, iniciar timer de 5 minutos", "timer_iniciar"),
+    ("Sexta-Feira, iniciar timer de 5 minutos", "timer_iniciar"),
     ("timer de dez minutos para o cafe", "timer_iniciar"),
     ("começar pomodoro", "pomodoro"),
     ("cancelar timer", "timer_cancelar"),
@@ -348,7 +348,7 @@ def test_frases_da_v5_e_conversa_seguem_para_o_llm(prod):
 
 def test_gatilho_de_rotina_por_voz(prod):
     prod.routine_save("bom dia", ["bom dia jarvis"], [{"type": "say", "text": "Bom dia, senhor."}])
-    r = commands.interceptar("Bom dia, Friday!")
+    r = commands.interceptar("Bom dia, Sexta-Feira!")
     assert r is not None and r.comando == "rotina:bom dia" and r.texto == "Bom dia, senhor."
 
 
@@ -437,7 +437,7 @@ def test_rotas_so_com_flag(prod, monkeypatch):
 
 
 def test_voz_preserva_acentos_e_maiusculas(prod):
-    commands.interceptar("Friday, adicionar tarefa ligar pra Conceição")
+    commands.interceptar("Sexta-Feira, adicionar tarefa ligar pra Conceição")
     commands.interceptar("me lembra de comprar pão em 10 minutos")
     commands.interceptar("timer de 5 minutos para o café")
     assert prod.todo_list()[0]["title"] == "Ligar pra Conceição"
@@ -453,7 +453,7 @@ def test_habito_e_rotina_achados_sem_acento(prod):
     assert prod.routine_find("manha")["name"] == "Manhã"
 
 
-@pytest.mark.parametrize("texto", ["Friday, Adicionar tarefa comprar Pão!", "  Ei Friday: às 15h.  ",
+@pytest.mark.parametrize("texto", ["Sexta-Feira, Adicionar tarefa comprar Pão!", "  Ei Sexta-Feira: às 15h.  ",
                                    "timer de 1,5 minutos", "İstanbul ﬁ", ""])
 def test_normalizacao_mantem_original_alinhado(texto):
     frase, orig = commands.normalizar_par(texto)

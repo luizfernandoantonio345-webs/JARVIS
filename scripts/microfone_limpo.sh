@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Microfone limpo para a Friday: supressao de ruido + cancelamento de eco
+# Microfone limpo para a Sexta-Feira: supressao de ruido + cancelamento de eco
 # (WebRTC, modulo que ja vem no PipeWire do Ubuntu; nada para instalar).
 #
 #   ./scripts/microfone_limpo.sh            explica, pergunta e liga
@@ -9,7 +9,7 @@
 #
 # Por que: o microfone digital do notebook tem chiado constante (~-34 dBFS,
 # medido em 28/11) e a voz baixa some no chiado -- nem o Whisper entende.
-# E a voz da Friday pela caixa de som volta pelo microfone.
+# E a voz da Sexta-Feira pela caixa de som volta pelo microfone.
 set -euo pipefail
 NO="jarvis_mic_limpo"
 CONF="$HOME/.config/pipewire/pipewire.conf.d/60-jarvis-mic-limpo.conf"
@@ -20,10 +20,10 @@ explicar() {
     cat <<TXT
   O que este script faz (so no seu usuario, sem sudo e sem instalar nada):
     1. cria o arquivo $CONF
-       com um microfone virtual, "Microfone limpo (Friday)": o som do seu microfone
+       com um microfone virtual, "Microfone limpo (Sexta-Feira)": o som do seu microfone
        passa pelo filtro WebRTC do PipeWire, que tira ruido e o eco da caixa de som;
     2. reinicia o som (pipewire e wireplumber): musica e chamadas param por uns 3 s;
-    3. faz do microfone limpo o padrao e reinicia a Friday, se ela estiver no ar.
+    3. faz do microfone limpo o padrao e reinicia a Sexta-Feira, se ela estiver no ar.
   Nao mexe na saida de som nem no arquivo principal do PipeWire. Se algo falhar, desfaz sozinho.
   Para desfazer quando quiser:  ./scripts/microfone_limpo.sh desligar
 TXT
@@ -36,7 +36,7 @@ reiniciar_audio() {
 reiniciar_friday() {
     if systemctl --user is-active --quiet jarvis.service; then
         systemctl --user restart jarvis.service
-        echo "  ✔ Friday reiniciada"
+        echo "  ✔ Sexta-Feira reiniciada"
     fi
 }
 
@@ -127,7 +127,7 @@ fi
 trap 'echo "  ✘ algo falhou; desfazendo" >&2; trap - ERR INT TERM; desfazer; exit 1' ERR INT TERM
 mkdir -p "$(dirname "$CONF")"
 cat > "$CONF" <<'CONFIG'
-# Friday: microfone com supressao de ruido + cancelamento de eco (WebRTC).
+# Sexta-Feira: microfone com supressao de ruido + cancelamento de eco (WebRTC).
 # monitor.mode: usa o que toca na saida padrao como referencia do eco, sem
 # trocar a saida de som do sistema. Desfazer: scripts/microfone_limpo.sh desligar
 context.modules = [
@@ -142,7 +142,7 @@ context.modules = [
         webrtc.gain_control = false
       }
       capture.props = { node.name = "capture.jarvis_ec" node.passive = true }
-      source.props  = { node.name = "jarvis_mic_limpo" node.description = "Microfone limpo (Friday)" }
+      source.props  = { node.name = "jarvis_mic_limpo" node.description = "Microfone limpo (Sexta-Feira)" }
     }
     flags = [ nofail ]
   }
@@ -152,6 +152,6 @@ reiniciar_audio
 ID="$(esperar_no "$NO")"
 wpctl set-default "$ID"
 trap - ERR INT TERM
-echo "  ✔ 'Microfone limpo (Friday)' e agora o microfone padrao"
+echo "  ✔ 'Microfone limpo (Sexta-Feira)' e agora o microfone padrao"
 reiniciar_friday
 echo "  Se piorar algo (chamadas, gravacoes):  ./scripts/microfone_limpo.sh desligar"

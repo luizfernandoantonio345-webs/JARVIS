@@ -2,7 +2,7 @@
 
 Quem atualiza e scripts/atualizar.sh, que tambem volta sozinho se a versao nova
 nao subir. Aqui so se pergunta, pede o "sim" e solta o script FORA do servico
-(systemd-run): ele reinicia a Friday no meio do caminho. O resultado fica em
+(systemd-run): ele reinicia a Sexta-Feira no meio do caminho. O resultado fica em
 <dados>/atualizacao/resultado.json e ela conta uma vez, quando volta.
 """
 from __future__ import annotations
@@ -136,7 +136,7 @@ def direto(pergunta: str, sessao: str) -> tuple[str, str] | None:
                             "Baixo a versão nova e reinicio: fico fora por alguns minutos. Se algo der errado, volto para a de agora. Posso?")
 
 
-@ferramenta("atualizar_friday", "Atualiza a propria Friday com a versao nova do GitHub e a reinicia.", {},
+@ferramenta("atualizar_friday", "Atualiza a propria Sexta-Feira com a versao nova do GitHub e a reinicia.", {},
             acao=True, rotulo="Começando a atualização", confirma=True, disponivel=lambda: not _impede(),
             quando=r"\bse atualiz(?:a|e|ar)\b|\batualiz(?:a|e|ar) (?:a |o )?(?:friday|jarvis)\b")
 def atualizar_friday() -> Resultado:

@@ -10,7 +10,7 @@ import pytest
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Friday PERSONA
+# Sexta-Feira PERSONA
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestJarvisPersona:
@@ -38,7 +38,7 @@ class TestJarvisPersona:
     def test_system_prompt_mentions_jarvis(self):
         try:
             from core.jarvis_persona import MAIN_SYSTEM_PROMPT
-            assert "Friday" in MAIN_SYSTEM_PROMPT or "jarvis" in MAIN_SYSTEM_PROMPT.lower()
+            assert "Sexta-Feira" in MAIN_SYSTEM_PROMPT or "jarvis" in MAIN_SYSTEM_PROMPT.lower()
         except ImportError:
             pytest.skip()
 

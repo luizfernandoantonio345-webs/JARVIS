@@ -1,4 +1,4 @@
-"""Outros sites nao comandam a Friday: WebSocket e POST cross-site recusados."""
+"""Outros sites nao comandam a Sexta-Feira: WebSocket e POST cross-site recusados."""
 from __future__ import annotations
 
 import pytest

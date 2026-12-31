@@ -26,7 +26,7 @@ from config import get_config
 
 log = logging.getLogger("jarvis.sessao")
 
-SYSTEM_PROMPT = "You are Friday, a personal AI assistant. Be helpful, concise, and professional."
+SYSTEM_PROMPT = "You are Sexta-Feira, a personal AI assistant. Be helpful, concise, and professional."
 
 _SESSION_HISTORY_CAP = int(os.getenv("SESSION_HISTORY_CAP", "40"))
 _DONO_CAP = max(200, int(os.getenv("JARVIS_CONVERSA_MAX", "2000") or 2000))   # todas as conversas do dono

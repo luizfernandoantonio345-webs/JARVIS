@@ -1,5 +1,5 @@
 """
-Friday Crypto — Criptografia AES-256-GCM para memória em repouso.
+Sexta-Feira Crypto — Criptografia AES-256-GCM para memória em repouso.
 Usa Fernet (AES-128-CBC + HMAC-SHA256) ou AES-256-GCM via cryptography.
 Chave derivada de JARVIS_SECRET_KEY via PBKDF2-SHA256.
 """

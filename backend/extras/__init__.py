@@ -1,4 +1,4 @@
-"""Extras: cada melhoria da Friday num arquivo so, ligada por este encaixe.
+"""Extras: cada melhoria da Sexta-Feira num arquivo so, ligada por este encaixe.
 
 Um extra e um modulo backend/extras/<nome>.py. Tudo e opcional; ele so define o
 que usa, e um extra com erro nunca derruba a conversa nem os outros:
@@ -16,7 +16,7 @@ que usa, e um extra com erro nunca derruba a conversa nem os outros:
     def ao_falar(texto) -> str                muda o texto antes da voz ("" = nao fala)
     def voz(perfil: dict) -> dict             muda ritmo/volume/voz antes de sintetizar
     router = APIRouter()                      vira /x/<nome>/...
-    async def laco()                          tarefa de fundo, iniciada com a Friday
+    async def laco()                          tarefa de fundo, iniciada com a Sexta-Feira
     @ferramenta(..., quando=r"regex")         ferramenta do modelo, oferecida so quando o pedido casa
 
 Tela: frontend/extras/<nome>.js (e .css) entra na pagina sozinho.
@@ -165,7 +165,7 @@ def montar(app) -> None:
 
 def iniciar(loop: asyncio.AbstractEventLoop, falar: Callable[..., Awaitable] | None = None,
             lacos: bool = True) -> None:
-    """Liga os lacos de fundo. `falar(texto)` = a voz e o aviso da Friday."""
+    """Liga os lacos de fundo. `falar(texto)` = a voz e o aviso da Sexta-Feira."""
     global _loop, _falar
     _loop, _falar = loop, falar
     if os.getenv("JARVIS_TEST_MODE") == "1" or not lacos:
@@ -216,7 +216,7 @@ def local(msgs: list[dict], *, json_mode: bool = False, num_predict: int = 500, 
 
 
 def avisar(texto: str) -> bool:
-    """A Friday fala e mostra (tela e celular). De qualquer thread. False = ninguem para ouvir."""
+    """A Sexta-Feira fala e mostra (tela e celular). De qualquer thread. False = ninguem para ouvir."""
     if _loop is None or _falar is None or _loop.is_closed():
         log.info("[EXTRA] aviso sem voz: %s", texto[:120])
         return False

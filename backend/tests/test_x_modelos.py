@@ -255,10 +255,10 @@ def test_passo_fora_de_tarefa_nao_faz_nada(ollama):
 # ── O que o Senhor diz ───────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("frase,p", [
-    ("Qual modelo você está usando?", "qual"), ("Friday, que modelo você usa?", "qual"), ("qual é o seu modelo?", "qual"),
+    ("Qual modelo você está usando?", "qual"), ("Sexta-Feira, que modelo você usa?", "qual"), ("qual é o seu modelo?", "qual"),
     ("qual modelo de IA você está usando agora?", "qual"), ("que modelo está na GPU?", "qual"),
     ("Quais modelos você tem?", "quais"), ("quais são os seus modelos?", "quais"), ("lista os modelos instalados", "quais"),
-    ("usa o modelo de código", "usar:codigo"), ("Friday, muda para o modelo de programação, por favor", "usar:codigo"),
+    ("usa o modelo de código", "usar:codigo"), ("Sexta-Feira, muda para o modelo de programação, por favor", "usar:codigo"),
     ("troca pro modelo de código", "usar:codigo"), ("volta para o modelo normal", "usar:conversa"),
     ("volta pro modelo de conversa", "usar:conversa"), ("para de usar o modelo de código", "usar:conversa"),
     ("usa o modelo de imagem", "usar:visao"),

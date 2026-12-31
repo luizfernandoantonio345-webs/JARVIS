@@ -25,7 +25,7 @@ def _i(msg):
 
 
 @pytest.mark.parametrize("msg,tipo,nome", [
-    ("Friday, cria um site para a barbearia Navalha de Ouro com serviços e preços", "site", "barbearia-navalha-de-ouro"),
+    ("Sexta-Feira, cria um site para a barbearia Navalha de Ouro com serviços e preços", "site", "barbearia-navalha-de-ouro"),
     ("faz um app de lista de tarefas", "app", "lista-de-tarefas"),
     ("crie um site para uma pizzaria chamada Forno Bom", "site", "forno-bom"),
     ("quero um jogo da velha", "app", "jogo-da-velha"),

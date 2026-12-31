@@ -1,5 +1,5 @@
 """
-F.R.I.D.A.Y. Complete Voice Pipeline v3
+SEXTA-FEIRA Complete Voice Pipeline v3
 Headset → STT → Orchestrator → TTS
 """
 import asyncio

@@ -11,6 +11,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+from core.identidade import chamado
 from utils.texto import plano
 
 MAX_PEDIDOS = 8
@@ -39,7 +40,7 @@ _FIM = re.compile(r"(?:[\s,.!;]+(?:por favor|pfv|friday|jarvis|senhora|(?:pra|pa
 
 def limpar(texto: str) -> tuple[str, str, bool]:
     """(original, plano, pedido educado?) sem o nome dela, o "por favor" e o ponto final."""
-    o = re.sub(r"\s+", " ", unicodedata.normalize("NFC", texto or "")).strip()
+    o = re.sub(r"\s+", " ", unicodedata.normalize("NFC", chamado(texto or ""))).strip()
     pergunta = o.endswith("?")
     o = o.rstrip("?")
     educado = False

@@ -88,12 +88,12 @@ def _microfone() -> Resultado:
         return Resultado(OK, "a escuta deste PC está desligada na configuração.")
     e = instancia()
     if e is None or not e.ativo:
-        return Resultado(ATENCAO, "a escuta deste PC não está ligada: \"Friday\" depende da janela aberta.",
+        return Resultado(ATENCAO, "a escuta deste PC não está ligada: \"Sexta-Feira\" depende da janela aberta.",
                          f"Se era para estar, reinicie: `{versao.reiniciar()}`.")
     viva = any(t.name == "escuta-local" and t.is_alive() for t in threading.enumerate())
     hist = list(getattr(e.seg, "hist", []))
     if not viva or not hist:
-        return Resultado(ERRO, "o microfone não abriu ou parou de mandar som: não ouço \"Friday\".",
+        return Resultado(ERRO, "o microfone não abriu ou parou de mandar som: não ouço \"Sexta-Feira\".",
                          f"Confira se ele está ligado e em Configurações > Som; depois `{versao.reiniciar()}`.")
     if len(hist) >= 50 and max(hist) < 1e-5:
         return Resultado(ERRO, "o microfone só manda silêncio: deve estar mudo.", "Tire do mudo em Configurações > Som > Entrada.")

@@ -1,5 +1,5 @@
 # ==============================================================================
-# Friday v6.0 — DEVELOPMENT & TEST DEPENDENCIES
+# Sexta-Feira v6.0 — DEVELOPMENT & TEST DEPENDENCIES
 # ==============================================================================
 # Install with: pip install -r requirements-dev.txt
 

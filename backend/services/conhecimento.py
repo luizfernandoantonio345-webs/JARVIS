@@ -68,7 +68,7 @@ _CORTESIA = set("ai ja agora ne senhor senhora favor por entao o a os as um uma 
 
 @lru_cache(maxsize=4096)
 def forma(texto: str) -> str:
-    """A frase sem o que nao muda o pedido: "Friday, botar o som ai, por favor"
+    """A frase sem o que nao muda o pedido: "Sexta-Feira, botar o som ai, por favor"
     = "bota som". A ordem e as outras palavras (inclusive "nao") contam: frase
     so parecida tem outra forma."""
     t = re.sub(r"\bpor favor\b|\b(?:pra|para) mim\b", " ", caderno._norm(texto))

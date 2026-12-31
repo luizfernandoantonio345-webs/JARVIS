@@ -1,4 +1,4 @@
-# Friday v6 — Análise do projeto (Etapa 1)
+# Sexta-Feira v6 — Análise do projeto (Etapa 1)
 
 Data: 2026-12-10 · Commit analisado: `44db668` (main, árvore limpa) · Só leitura: nenhum arquivo do projeto foi alterado.
 

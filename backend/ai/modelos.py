@@ -200,7 +200,7 @@ def visao_local() -> str:
 
 def como_instalar(tarefa: str) -> str:
     """O comando que falta para `tarefa` ter o modelo dela; "" = nao falta nada (ou nao
-    da para saber). A Friday nunca baixa sozinha: sao gigabytes."""
+    da para saber). A Sexta-Feira nunca baixa sozinha: sao gigabytes."""
     from ai.client import padrao_conversa
     lista = instalados()
     forcado = _forcado(tarefa) or (padrao_conversa() if tarefa == "conversa" else "")
@@ -408,7 +408,7 @@ def pesado(tarefa: str, oque: str = "", *, espera: float = 60, longa: bool = Fal
            modelo: str | None = None, aviso: Callable[[str], object] | None = None) -> Iterator[str]:
     """Uma tarefa por vez na GPU, com o modelo certo carregavel; devolve o nome dele.
 
-    oque     gerundio que a Friday diz a quem esperar ("montando o site")
+    oque     gerundio que a Sexta-Feira diz a quem esperar ("montando o site")
     espera   segundos na fila antes de desistir com GpuOcupada
     longa    minutos de trabalho: libera a GPU inteira (Whisper na CPU) e deixa a
              conversa entrar entre um passo() e outro

@@ -174,7 +174,7 @@ def remember_preference(key: str, value: str) -> str:
 @tool(
     name="search_knowledge",
     description=(
-        "Busca nos documentos, anotações e projetos do dono que a Friday já leu. "
+        "Busca nos documentos, anotações e projetos do dono que a Sexta-Feira já leu. "
         "Diferente de recall, que olha conversas; isto olha arquivos. Use para "
         "consultar documentação do próprio projeto."
     ),

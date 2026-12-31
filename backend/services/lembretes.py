@@ -678,7 +678,7 @@ async def laco(falar) -> None:
                 marcar_disparo(texto)
                 msg = mensagem_de_disparo(texto, quando)
                 log.info("[LEMBRETE] %s", msg)
-                _notificar("Friday — lembrete", msg)
+                _notificar("Sexta-Feira — lembrete", msg)
                 await falar(msg)
         except Exception as e:
             log.warning("[LEMBRETE] falha no disparo: %s", e)

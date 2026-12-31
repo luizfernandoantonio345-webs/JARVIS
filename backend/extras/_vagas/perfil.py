@@ -1,6 +1,6 @@
 """O perfil dele mora num arquivo de texto que ele edita; nada disso fica no codigo.
 
-    Notas da Friday/Perfil profissional.md
+    Notas da Sexta-Feira/Perfil profissional.md
 """
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ _AREA = re.compile(r"\b(?:back-?end|front-?end|full-?stack|dados|devops|mobile|q
 
 
 def limpar(frase: str) -> tuple[str, str]:
-    """(sem acento, original) do mesmo tamanho, sem 'Friday,' e pontuacao final."""
+    """(sem acento, original) do mesmo tamanho, sem 'Sexta-Feira,' e pontuacao final."""
     from features.commands import normalizar_par
     t, o = normalizar_par(frase)
     m = re.match(r"^(?:(?:ei|ok|oi) )?(?:friday|jarvis)\b[ ,.:!]*", t)

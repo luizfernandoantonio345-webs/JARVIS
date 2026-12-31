@@ -5,6 +5,7 @@ consegue dizer que esta desconectada.
 """
 from __future__ import annotations
 
+import logging
 import re
 import sys
 import threading
@@ -13,6 +14,8 @@ from collections import deque
 from pathlib import Path
 
 from .base import ATENCAO, ERRO, OK, Resultado
+
+log = logging.getLogger("jarvis.tela")
 
 FRENTE = Path(__file__).resolve().parents[3] / "frontend"
 VIVA_S = 150                     # o Chrome segura o relogio de janela escondida em 1 min
@@ -23,6 +26,7 @@ EDITANDO_S = 120
 MAX_JANELAS = 20
 _VERSAO = re.compile(r"/static/([\w./-]+\.(?:js|css))\?v=(\d+)")
 
+TRAVOU_MS = 2000
 _janelas: dict[str, dict] = {}
 _forcar: set[str] = set()
 _trava = threading.Lock()
@@ -66,6 +70,11 @@ def batida(d: dict, ip: str, agora: float | None = None) -> dict:
         j = _janelas.setdefault(d["id"], {"falas": deque(maxlen=20)})
         j.update(visto=agora, pc=deste_pc(ip), endereco=d["endereco"], ws=d["ws"], mic=d["mic"],
                  bloqueada=d["bloqueada"], velhos=sorted(antigos))
+        rosto = d.get("rosto") or {}
+        if rosto.get("pior", 0) >= TRAVOU_MS:
+            j["travou"] = (agora, rosto["pior"] / 1000)
+            log.warning("[TELA] o rosto parou %.1f s (%.0f quadros por segundo, microfone %s)",
+                        rosto["pior"] / 1000, rosto.get("fps", 0), "ligado" if d["mic"] else "desligado")
         for ini, fim in d["falas"]:
             trecho = (agora - ini / 1000, agora - fim / 1000)
             if j["falas"] and abs(j["falas"][-1][0] - trecho[0]) < 1:
@@ -85,7 +94,7 @@ def vivas(agora: float | None = None) -> list[dict]:
 
 def gerente():
     """O ConnectionManager em uso. O servico sobe como backend.main; importar `main`
-    daqui criaria uma segunda Friday dentro do processo."""
+    daqui criaria uma segunda Sexta-Feira dentro do processo."""
     for n in ("backend.main", "main", "__main__"):
         g = getattr(sys.modules.get(n), "manager", None)
         if g is not None:
@@ -121,6 +130,11 @@ def checar() -> Resultado:
                          "Feche e abra a janela de novo, ou use Ctrl+Shift+R.")
     if any(j["bloqueada"] for j in lista):
         return Resultado(ATENCAO, "o navegador segurou o som da janela até alguém clicar nela.", "Clique uma vez na janela.")
+    travou = [j["travou"] for j in lista if j.get("travou") and time.time() - j["travou"][0] < 1800]
+    if travou:
+        quando, s = max(travou)
+        return Resultado(ATENCAO, f"o rosto parou por {s:.0f} segundos às {time.strftime('%Hh%M', time.localtime(quando))}.",
+                         "Se repetir, recarregue a janela.", "janelas")
     if not lista:
         return Resultado(OK, "nenhuma janela aberta neste PC; falo pela caixa de som.")
     return Resultado(OK, _s(len(lista), "uma janela aberta e conectada.", "janelas conectadas; só uma delas fala."))

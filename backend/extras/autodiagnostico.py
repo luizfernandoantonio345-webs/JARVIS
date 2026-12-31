@@ -150,7 +150,7 @@ _OFERTAS = {"modelo": "Quer que eu recarregue o modelo agora, senhor?",
             "janelas": "Quer que eu recarregue as janelas deste PC, senhor?"}
 
 
-@ferramenta("consertar_friday", "Conserta algo na própria Friday: recarregar o modelo ou as janelas.",
+@ferramenta("consertar_friday", "Conserta algo na própria Sexta-Feira: recarregar o modelo ou as janelas.",
             {"conserto": {"type": "string", "enum": list(_OFERTAS)}}, acao=True, rotulo="Consertando",
             obrigatorios=("conserto",), quando=r"\bse consert\w+|\bconserta (?:voce|a friday)\b", confirma=True)
 def consertar(conserto: str) -> Feito:
@@ -297,6 +297,7 @@ class Batida(BaseModel):
     ws: bool = False
     mic: bool = False
     bloqueada: bool = False
+    rosto: dict[str, float] | None = None           # {fps, pior}: quadros por segundo e a maior parada (ms)
     versoes: list[str] = Field(default_factory=list, max_length=80)
     falas: list[tuple[float, float]] = Field(default_factory=list, max_length=10)     # ha quantos ms: inicio e fim
 

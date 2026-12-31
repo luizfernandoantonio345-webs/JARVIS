@@ -1,5 +1,5 @@
 """
-Testes de integração das rotas HTTP da Friday — 120+ casos.
+Testes de integração das rotas HTTP da Sexta-Feira — 120+ casos.
 """
 from __future__ import annotations
 import sys, os
@@ -44,7 +44,7 @@ class TestHealth:
 
     def test_health_service_contains_jarvis(self, client):
         data = client.get("/health").json()
-        assert "Friday" in data.get("service", "")
+        assert "Sexta-Feira" in data.get("service", "")
 
     def test_health_has_models_field(self, client):
         data = client.get("/health").json()

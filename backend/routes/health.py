@@ -1,4 +1,4 @@
-"""Rotas de health check, métricas e capacidades — Friday v8.0."""
+"""Rotas de health check, métricas e capacidades — Sexta-Feira v8.0."""
 import logging
 import time
 
@@ -51,7 +51,7 @@ async def health_check():
 
     return {
         "status":   "ok" if not degraded else "degraded",
-        "service":  "Friday API",
+        "service":  "Sexta-Feira API",
         "version":  "6.0",
         "uptime":   f"{h:02d}:{m:02d}:{s:02d}",
         "uptime_seconds": uptime_s,
@@ -334,7 +334,7 @@ async def top_processes(limit: int = 10):
 
 @router.get("/env")
 async def safe_env():
-    """Variáveis de ambiente Friday (sem secrets) — para diagnóstico."""
+    """Variáveis de ambiente Sexta-Feira (sem secrets) — para diagnóstico."""
     import os
     safe_keys = [
         "JARVIS_MODEL", "JARVIS_OLLAMA_URL", "JARVIS_HOST", "JARVIS_PORT",

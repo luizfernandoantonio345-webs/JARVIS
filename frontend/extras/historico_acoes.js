@@ -1,5 +1,5 @@
 /*
- * Histórico do que a Friday fez, com "Desfazer" (backend/extras/historico_acoes.py).
+ * Histórico do que a Sexta-Feira fez, com "Desfazer" (backend/extras/historico_acoes.py).
  * Abre por "abre o histórico", pelo botão da barra de cima (telas largas) e
  * pelas configurações (celular e visual clássico). Tudo que vem do servidor
  * entra com textContent.
@@ -56,7 +56,7 @@
       lista.replaceChildren(...d.itens.map(linha));
       if (!d.itens.length) lista.append(el('li', 'ha-vazio', 'Nenhuma ação registrada neste período.'));
     } catch (_) {
-      if (meu === pedido) lista.replaceChildren(el('li', 'ha-vazio', 'Não consegui carregar o histórico. Confira se a Friday está ligada.'));
+      if (meu === pedido) lista.replaceChildren(el('li', 'ha-vazio', 'Não consegui carregar o histórico. Confira se a Sexta-Feira está ligada.'));
     } finally {
       if (meu === pedido) lista.removeAttribute('aria-busy');
     }
@@ -141,7 +141,7 @@
     const topo = document.getElementById('nv-acoes');
     if (topo) {
       const b = el('button', 'ha-abrir', 'HISTÓRICO');
-      b.title = 'O que a Friday fez';
+      b.title = 'O que a Sexta-Feira fez';
       b.addEventListener('click', abrir);
       topo.append(b);
     }

@@ -115,13 +115,13 @@ def test_lista_sem_numero_tambem_encurta(monkeypatch):
 # ── pedidos ──────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("q,qual", [
-    ("fala mais baixo", "baixo"), ("Friday, fala um pouco mais baixo, por favor.", "baixo"), ("abaixa a sua voz", "baixo"),
+    ("fala mais baixo", "baixo"), ("Sexta-Feira, fala um pouco mais baixo, por favor.", "baixo"), ("abaixa a sua voz", "baixo"),
     ("fala baixo que o neném está dormindo", "baixo"), ("você pode falar mais baixinho?", "baixo"), ("fala mais alto", "alto"),
     ("fala mais devagar", "devagar"), ("Fale bem mais devagar", "devagar"), ("fala mais rápido", "rapido"), ("sussurra", "sussurro"),
     ("fala sussurrando", "sussurro"), ("voz normal", "normal"), ("volta pra voz normal", "normal"), ("volta com a sua voz normal", "normal"),
     ("fala normal", "normal"), ("voz automática", "automatico"), ("modo silencioso", "silencio"), ("ativa o modo silencioso", "silencio"),
     ("entra no modo silencioso", "silencio"), ("fica quieta", "silencio"), ("responde só na tela", "silencio"), ("pode falar", "falar"),
-    ("pode voltar a falar, Friday", "falar"), ("sai do modo silencioso", "falar"), ("desliga o modo silencioso", "falar")])
+    ("pode voltar a falar, Sexta-Feira", "falar"), ("sai do modo silencioso", "falar"), ("desliga o modo silencioso", "falar")])
 def test_entende(q, qual):
     assert tom.pedido(q) == qual
 

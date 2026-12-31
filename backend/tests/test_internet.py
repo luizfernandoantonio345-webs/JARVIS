@@ -67,7 +67,7 @@ def test_reconhece_recusa():
 
 
 def test_consulta_tira_ruido():
-    c = internet.consulta_de("Friday, pesquise na internet o preço do bitcoin")
+    c = internet.consulta_de("Sexta-Feira, pesquise na internet o preço do bitcoin")
     assert "jarvis" not in c.lower() and "bitcoin" in c
 
 

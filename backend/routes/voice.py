@@ -77,10 +77,10 @@ async def voice_transcribe(request: Request, audio: UploadFile = File(..., descr
                            esperando: str = Form("0", description="1 = fala esperada (bipe/botao)"),
                            previa: str = Form("0", description="1 = a pessoa ainda pode continuar falando"),
                            conversa: str = Form("0", description="1 = dita sem o nome, logo depois de uma resposta"),
-                           ultima: str = Form("", description="o que a Friday acabou de falar")):
+                           ultima: str = Form("", description="o que a Sexta-Feira acabou de falar")):
     """So transcreve (Whisper local + reducao de ruido + filtro de confianca).
 
-    Usado pela interface depois do "Friday": o texto volta para o navegador,
+    Usado pela interface depois do "Sexta-Feira": o texto volta para o navegador,
     que envia ao /chat/stream como se tivesse sido digitado.
 
     previa=1: chamado durante a pausa. Com `encerrar_ms`, a tela pode encerrar

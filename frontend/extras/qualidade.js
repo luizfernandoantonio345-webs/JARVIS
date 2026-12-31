@@ -200,9 +200,9 @@
       const d = await api('');
       if (meu !== pedido) return;
       dados = d;
-      if (!d.caderno) return mostrar(el('p', 'ql-vazio', 'O caderno de conversas está desligado, então não há números. Para ligar, ponha JARVIS_CADERNO=1 no arquivo .env e reinicie a Friday.'));
+      if (!d.caderno) return mostrar(el('p', 'ql-vazio', 'O caderno de conversas está desligado, então não há números. Para ligar, ponha JARVIS_CADERNO=1 no arquivo .env e reinicie a Sexta-Feira.'));
       if (!d.semanas.some((s) => s.conversas) && !d.atual.acoes.total && !d.prova.valendo && !d.prova.revisar) {
-        return mostrar(el('p', 'ql-vazio', 'Ainda não há conversas registradas. Use a Friday por alguns dias e volte aqui.'));
+        return mostrar(el('p', 'ql-vazio', 'Ainda não há conversas registradas. Use a Sexta-Feira por alguns dias e volte aqui.'));
       }
       const g = grafico(), filhos = [el('p', 'ql-nota', 'Últimos 7 dias, comparados com os 7 dias antes deles.'), cartoes(d)];
       if (d.fazer.length) {
@@ -214,7 +214,7 @@
       mostrar(...filhos, g, tempos(d));
       g.mudar();                                  // só depois de estar na tela: precisa da largura
     } catch (_) {
-      if (meu === pedido) mostrar(el('p', 'ql-vazio', 'Não consegui carregar os números. Confira se a Friday está ligada.'));
+      if (meu === pedido) mostrar(el('p', 'ql-vazio', 'Não consegui carregar os números. Confira se a Sexta-Feira está ligada.'));
     }
   }
 
@@ -282,7 +282,7 @@
       mostrar(...filhos);
     } catch (e) {
       if (meu === pedido) {
-        mostrar(volta, el('p', 'ql-vazio', e.status === 403 ? 'As perguntas da prova só abrem no PC da Friday.' : 'Não consegui carregar a prova. Confira se a Friday está ligada.'));
+        mostrar(volta, el('p', 'ql-vazio', e.status === 403 ? 'As perguntas da prova só abrem no PC da Sexta-Feira.' : 'Não consegui carregar a prova. Confira se a Sexta-Feira está ligada.'));
       }
     }
     if (meu === pedido) painel.focus();
@@ -299,7 +299,7 @@
     painel.setAttribute('role', 'dialog');
     painel.setAttribute('aria-modal', 'true');
     painel.setAttribute('aria-labelledby', 'qlTitulo');
-    const topo = el('header', 'ql-topo'), titulo = el('h2', '', 'Como a Friday está indo'), x = el('button', 'ql-fechar', '✕');
+    const topo = el('header', 'ql-topo'), titulo = el('h2', '', 'Como a Sexta-Feira está indo'), x = el('button', 'ql-fechar', '✕');
     titulo.id = 'qlTitulo';
     x.setAttribute('aria-label', 'Fechar o painel de qualidade');
     x.addEventListener('click', fechar);
@@ -348,7 +348,7 @@
     const topo = document.getElementById('nv-acoes');
     if (topo) {
       const b = el('button', 'ql-abrir', 'QUALIDADE');
-      b.title = 'Como a Friday está indo';
+      b.title = 'Como a Sexta-Feira está indo';
       b.addEventListener('click', abrir);
       topo.append(b);
     }

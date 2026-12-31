@@ -29,7 +29,7 @@ def ligado(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("frase,pagina", [
     ("Abra Globo", "globe"), ("Abra Globo.", "globe"), ("abra o globo", "globe"), ("abrir globo", "globe"),
-    ("Friday, abre o globo terrestre", "globe"),
+    ("Sexta-Feira, abre o globo terrestre", "globe"),
     ("abra tarefas", "todos"), ("abre a lista de tarefas", "todos"), ("abrir os lembretes", "reminders"),
     ("abra a aba de hábitos", "habits"), ("abre os timers", "timers"), ("abre as rotinas", "routines"),
     ("vai para o escritório", "office"), ("abra as conexões", "connections"),

@@ -15,6 +15,7 @@ import re
 import threading
 import time
 
+from core.identidade import chamado
 import extras
 from extras._entrevistadora import memoria
 from extras._entrevistadora.correcao import Correcao, banco, corrigir, norm, pergunta as achar, temas_em
@@ -81,7 +82,7 @@ def _pedido(texto: str) -> dict | None:
     """{'acao': iniciar | preparar | evolucao, ...} ou None. Barato: roda em toda mensagem."""
     if len(texto) > 200:
         return None
-    t = norm(texto)
+    t = norm(chamado(texto))
     if "entrevist" not in t and "interview" not in t:
         return None
     if _COMO_ESTOU.match(t):

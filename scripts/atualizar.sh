@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Atualiza a Friday pelo GitHub. Se a versao nova nao subir, volta sozinha.
+# Atualiza a Sexta-Feira pelo GitHub. Se a versao nova nao subir, volta sozinha.
 #
 #   ./scripts/atualizar.sh [ramo]          atualiza (padrao: main)
 #   ./scripts/atualizar.sh --ver [ramo]    so mostra o que mudaria
@@ -30,7 +30,7 @@ ESPERA="$(ler_env JARVIS_ATUALIZAR_ESPERA 90)"
 ESPACO_MB="$(ler_env JARVIS_ATUALIZAR_ESPACO_MB 1024)"
 SAUDE="http://127.0.0.1:$(ler_env JARVIS_PORT 8000)/health"
 ESTADO="$(ler_env JARVIS_EXTRAS_DIR "$RAIZ/backend/data/extras")/atualizacao"
-NO_AR="$ESTADO/no_ar"                    # a Friday escreve aqui, ao subir, a versao que carregou
+NO_AR="$ESTADO/no_ar"                    # a Sexta-Feira escreve aqui, ao subir, a versao que carregou
 ANTERIOR="$ESTADO/anterior"              # versao, ramo e versao nova da ultima atualizacao
 PENDENTE="$ESTADO/dependencias_pendentes" # existe = instalacao cortada no meio
 
@@ -66,7 +66,7 @@ nome_de_copia() {
 guardar_mudancas() {
     if g diff --quiet HEAD --; then return 0; fi
     local arvore sha quem=()
-    git config user.email >/dev/null || quem=(-c user.name=Friday -c user.email=friday@localhost)
+    git config user.email >/dev/null || quem=(-c user.name=Sexta-Feira -c user.email=friday@localhost)
     cp "$(git rev-parse --git-path index)" "$TMP/indice"
     GIT_INDEX_FILE="$TMP/indice" g add -u
     arvore="$(GIT_INDEX_FILE="$TMP/indice" g write-tree)"
@@ -132,7 +132,7 @@ conferir_pc() {
     local p
     for p in curl systemctl timeout; do command -v "$p" >/dev/null || falhar "falta o programa $p"; done
     systemctl --user cat "$SERVICO" >/dev/null 2>&1 \
-        || falhar "o serviço da Friday não está instalado; rode ./scripts/instalar_servico.sh"
+        || falhar "o serviço da Sexta-Feira não está instalado; rode ./scripts/instalar_servico.sh"
     if systemctl --user is-active --quiet "$SERVICO"; then LIGADO=1; else LIGADO=0; fi
     local livre bancos
     livre="$(df -Pm "$RAIZ" | awk 'NR==2 {print $4}')"
@@ -196,7 +196,7 @@ pacotes() {
     if [[ -n "$UV" ]]; then "$UV" pip "$acao" --python "$PY" "$@"; else "$PY" -m pip "$acao" "$@"; fi
 }
 
-# Antes de trocar o codigo: a Friday no ar continua com os arquivos dela.
+# Antes de trocar o codigo: a Sexta-Feira no ar continua com os arquivos dela.
 instalar_deps() {
     g cat-file -e "$NOVO:$REQ" 2>/dev/null || return 0
     if ! muda_deps; then ok "dependências iguais"; return 0; fi
@@ -260,7 +260,7 @@ subir() {
     local pid reinicios fim no_ar
     pid="$(do_servico MainPID)"
     rm -f "$NO_AR"
-    info "reiniciando a Friday (até ${ESPERA} s)..."
+    info "reiniciando a Sexta-Feira (até ${ESPERA} s)..."
     timeout 120 systemctl --user restart "$SERVICO" || { PORQUE="o serviço não reiniciou"; return 1; }
     reinicios="$(do_servico NRestarts)"; reinicios="${reinicios:-0}"
     fim=$((SECONDS + ESPERA))
@@ -307,7 +307,7 @@ desfazer() {
     if ((MEXEU_DEPS)); then voltar_deps || certo=0; fi
     if ((MEXEU_CODIGO)); then
         if ((!LIGADO)); then systemctl --user stop "$SERVICO"
-        elif subir "$ANTES"; then ok "Friday no ar na versão ${ANTES:0:7}"
+        elif subir "$ANTES"; then ok "Sexta-Feira no ar na versão ${ANTES:0:7}"
         else erro "a versão anterior também não subiu: $PORQUE"; certo=0; fi
     fi
     if ((certo)); then MENSAGEM="A atualização não deu certo: $MOTIVO. Voltei para a versão anterior."
@@ -367,7 +367,7 @@ principal() {
             --ver) MODO=ver ;;
             --voltar) MODO=voltar ;;
             --trocar) TROCAR=1 ;;
-            --avisar) AVISAR=1 ;;         # pedido na conversa: a Friday conta o resultado
+            --avisar) AVISAR=1 ;;         # pedido na conversa: a Sexta-Feira conta o resultado
             -h|--ajuda|--help) sed -n '2,11s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;;
             -*) falhar "opção desconhecida: $1 (veja --ajuda)" ;;
             *) RAMO="$1" ;;

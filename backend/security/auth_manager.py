@@ -1,5 +1,5 @@
 """
-Friday Auth Manager — Autenticação criptografada com tokens HMAC-SHA256.
+Sexta-Feira Auth Manager — Autenticação criptografada com tokens HMAC-SHA256.
 
 Sistema de token único por dispositivo:
 - Token gerado a partir da JARVIS_SECRET_KEY (AES-256 seed)
@@ -47,7 +47,7 @@ class TokenInfo:
 
 
 class AuthManager:
-    """Gerencia tokens de acesso criptografados da Friday."""
+    """Gerencia tokens de acesso criptografados da Sexta-Feira."""
 
     def __init__(self, secret_key: str):
         if not secret_key or len(secret_key) < 16:

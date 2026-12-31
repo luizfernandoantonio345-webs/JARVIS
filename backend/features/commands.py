@@ -27,7 +27,7 @@ from typing import Callable
 
 from . import enabled
 
-from core.identidade import FRIDAY
+from core.identidade import FRIDAY, chamado
 
 log = logging.getLogger("jarvis.features.commands")
 
@@ -46,7 +46,7 @@ SAUDACOES_V5: tuple[str, ...] = ("oi", "ola", "bom dia", "boa tarde", "boa noite
 
 @dataclass
 class Resposta:
-    texto: str                       # o que a Friday fala/escreve
+    texto: str                       # o que a Sexta-Feira fala/escreve
     ui: dict | None = None           # comando para a interface (via /ws/v6)
     comando: str = ""                # nome do comando que atendeu
 
@@ -96,7 +96,7 @@ def normalizar_par(texto: str) -> tuple[str, str]:
     maiusculas). As duas tem o mesmo tamanho, entao um trecho casado na
     primeira (m.span) recorta o original na segunda.
     """
-    orig = (texto or "").strip()
+    orig = chamado((texto or "").strip())
     t = "".join(_sem_acento(_lower1(c)) for c in orig)
     t, orig = _sub2(rf"^(?:hey|ei|oi|ok)?\s*(?:{FRIDAY}|jarvis)\b[\s,:!.-]*", "", t, orig)
     t, orig = _sub2(r"[\s.!?;,]+$", "", t, orig)
@@ -209,7 +209,7 @@ def entregar(resposta: Resposta) -> None:
             log.debug("[V6-CMD] ui nao entregue: %s", exc)
 
 
-# Comandos que os pontos de entrada deixam para o entendedor da Friday
+# Comandos que os pontos de entrada deixam para o entendedor da Sexta-Feira
 # (services.command_agent): os lembretes de la mandam push para o celular e
 # entram na rotina de bom dia. Pela pagina de Lembretes a v6 continua igual.
 # Eles sao pulados ANTES de rodar: descartar so a resposta criava dois lembretes.

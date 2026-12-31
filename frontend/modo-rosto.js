@@ -1,5 +1,5 @@
 /*
- * Modo "so o rosto" (visual novo): a tela mostra so o rosto da Friday, a
+ * Modo "so o rosto" (visual novo): a tela mostra so o rosto da Sexta-Feira, a
  * legenda do que ele fala e o microfone. Cards, barra superior, menu e
  * rodape so aparecem quando o usuario pede, por voz ou texto:
  *
@@ -78,8 +78,8 @@
       faz: () => window.JarvisDetalhes?.fechar() },
   ];
   function normalizar(raw) {
-    return String(raw || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/^(jarvis[\s,]+)/, '').replace(/[.!?,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return window._nomeDela(raw).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/^((?:friday|jarvis)[\s,]+)/, '').replace(/[.!?,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
   }
   window.runCmd = function (raw) {
     const chave = normalizar(raw);

@@ -1,4 +1,4 @@
-// Teste de ponta a ponta da interface da Friday (docs/v6/ROADMAP.md, item 11).
+// Teste de ponta a ponta da interface da Sexta-Feira (docs/v6/ROADMAP.md, item 11).
 //
 // Abre todas as abas do menu, cria/conclui/apaga itens "teste-e2e" em Tarefas,
 // Lembretes, Habitos e Timers (e apaga o que criou), e conversa digitando como

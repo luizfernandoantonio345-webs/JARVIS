@@ -24,7 +24,7 @@ async def inscrever(request: Request):
     if not await asyncio.to_thread(notificacoes.inscrever, corpo.get("subscription") or {}, nome):
         raise HTTPException(400, "Inscrição inválida")
     # confirma na hora: o dono ve que funcionou
-    await asyncio.to_thread(notificacoes.enviar, "Friday", "Avisos ativados neste aparelho, senhor.", "/", "jarvis-ok")
+    await asyncio.to_thread(notificacoes.enviar, "Sexta-Feira", "Avisos ativados neste aparelho, senhor.", "/", "jarvis-ok")
     return {"ok": True, "aparelhos": len(notificacoes.aparelhos())}
 
 
@@ -37,5 +37,5 @@ async def remover(request: Request):
 
 @router.post("/teste")
 async def teste():
-    n = await asyncio.to_thread(notificacoes.enviar, "Friday", "Teste de aviso: está funcionando, senhor.", "/", "jarvis-teste")
+    n = await asyncio.to_thread(notificacoes.enviar, "Sexta-Feira", "Teste de aviso: está funcionando, senhor.", "/", "jarvis-teste")
     return {"entregues": n, "aparelhos": len(notificacoes.aparelhos())}

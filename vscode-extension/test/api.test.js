@@ -1,5 +1,5 @@
 // node --test vscode-extension/test
-// Sobe um servidor falso que imita o /health e o /chat/stream da Friday.
+// Sobe um servidor falso que imita o /health e o /chat/stream da Sexta-Feira.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');

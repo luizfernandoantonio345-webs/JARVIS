@@ -23,6 +23,7 @@ from datetime import datetime
 from typing import Any, Iterator
 
 from services import blindagem, ferramentas as fx, permissoes
+from core.identidade import chamado
 from services.fidelidade import (  # noqa: F401  (outros modulos e testes usam por aqui)
     _DIA_DITO, _HORA_DITA, _HORARIO, _assunto, _bonito, _numeros, _so_o_pedido, trechos_com_hora)
 
@@ -69,7 +70,7 @@ _GRUPOS = (
 
 
 def _sem_nome(t: str) -> str:
-    return re.sub(r"^(?:(?:ei|ok|oi|hey) )?(?:friday|jarvis)\b[ ,.:!]*", "", t)
+    return re.sub(r"^(?:(?:ei|ok|oi|hey) )?(?:friday|jarvis)\b[ ,.:!]*", "", chamado(t))
 
 
 def quer_acao(mensagem: str) -> bool:
@@ -108,7 +109,7 @@ def composto(mensagem: str) -> bool:
 
 def _sistema() -> str:
     a = datetime.now()
-    return (f"Você é a Friday, assistente do Senhor, e controla o computador dele por ferramentas. "
+    return (f"Você é a Sexta-Feira, assistente do Senhor, e controla o computador dele por ferramentas. "
             f"Agora: {_DIAS[a.weekday()]}, {a:%d/%m/%Y %H:%M}.\n"
             "Se o pedido precisa de uma ação ou de dados do Senhor, CHAME a ferramenta. "
             "Pedido com várias partes: chame todas as ferramentas necessárias, sem esquecer nenhuma parte. "

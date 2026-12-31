@@ -12,7 +12,7 @@ if(!_sessionId){
   try{localStorage.setItem('jarvis_session',_sessionId);}catch(e){}
 }
 
-// ── TOKEN DE AUTENTICAÇÃO FRIDAY ──────────────────────────────────────────────
+// ── TOKEN DE AUTENTICAÇÃO SEXTA-FEIRA ──────────────────────────────────────────────
 // Salva token se vier na URL (?auth=TOKEN) — ex: link gerado por generate_token.bat
 (()=>{
   const usp=new URLSearchParams(window.location.search);
@@ -154,7 +154,7 @@ const ckt=[[-0.31,-0.19,0.13,-0.19],[0.13,-0.19,0.13,0.07],[-0.19,0.13,0.23,0.13
 function drawOrb(){
   cxO.clearRect(0,0,W,H);
   const m=getMic();
-  // Prioridade: microfone (usuario falando) > voz real da Friday > nada.
+  // Prioridade: microfone (usuario falando) > voz real da Sexta-Feira > nada.
   // A senoide falsa que ficava aqui pulsava em ritmo fixo, sem relacao com
   // as palavras, porque o TTS tocava no backend e o navegador nunca via o
   // audio. Agora tts-voice.js toca no navegador e devolve o nivel real.
@@ -294,7 +294,7 @@ function renderConvPanel(){
     const isUser=e.role==='user';
     const txt=e.thinking?`<div class="conv-thinking"><div class="think-dot"></div><div class="think-dot"></div><div class="think-dot"></div></div>`:
       `<span class="${isUser?'conv-txt-user':'conv-txt-jarvis'}">${escHtml((e.text||'').substring(0,140)+(e.text&&e.text.length>140?'…':''))}</span>`;
-    return`<div class="conv-entry" id="${e.id}"><span class="conv-ts">${e.ts}</span><span class="${isUser?'conv-who-user':'conv-who-jarvis'}">${isUser?'VOCÊ':'JAR'}</span>${txt}</div>`;
+    return`<div class="conv-entry" id="${e.id}"><span class="conv-ts">${e.ts}</span><span class="${isUser?'conv-who-user':'conv-who-jarvis'}">${isUser?'VOCÊ':'SEXTA'}</span>${txt}</div>`;
   }).join('');
   el.scrollTop=el.scrollHeight;
 }
@@ -365,7 +365,7 @@ function sendMessage(msg){
   startElapsed();
   // Add user entry to conv log
   addConvEntry('user',msg);window.JarvisConversa?.enviei(msg);
-  // Add thinking dots for Friday
+  // Add thinking dots for Sexta-Feira
   const thinkId='ce_think_'+Date.now();
   convHistory.push({id:thinkId,role:'jarvis',text:'',thinking:true,ts:tsNow()});
   _thinkingEntryId=thinkId;renderConvPanel();
@@ -398,7 +398,7 @@ function sendMessage(msg){
             window.JarvisDetalhes?.fim(ev.response,{forcar:!!(ev.fala&&ev.fala!==ev.response)});
             addConvEntry('jarvis',ev.response);_falarResposta(_fala,ev.tier==='instant'||ev.tier==='acao');spoke=true;
             // Pergunta de volta ("Qual musica, senhor?"): ouve a resposta sem
-            // precisar de "Friday" de novo, como a Alexa.
+            // precisar de "Sexta-Feira" de novo, como a Alexa.
             if(porVoz&&(ev.tier==='instant'||ev.tier==='acao')&&/\?\s*$/.test(_fala)&&_ouvirResposta())_conv.turno='';
             addEvent('ok',`RESP [${ev.tier||'turbo'}]: ${_fala.substring(0,60)}…`);
           }else if(ev.type==='step'){
@@ -467,13 +467,21 @@ function connectWS(){
       try{
         const m=JSON.parse(ev.data);
         if(m.type==='ping'){ws.send(JSON.stringify({type:'pong'}));return;}
+        // O icone abriu uma janela nova: esta sai de cena (duas desenhavam o rosto em dobro)
+        if(m.type==='substituida'){
+          ws.onclose=ws.onerror=null;ws.close();wsRetry=_wsMaxRetry+1;
+          window.JarvisTTS?.calar();window.JarvisIntro?.parar();window.JarvisRosto?.desligar();
+          window.close();
+          setTimeout(()=>{document.body.innerHTML='<p style="color:#9fdcf0;font:18px sans-serif;text-align:center;margin-top:40vh">A Sexta-Feira está aberta em outra janela. Pode fechar esta.</p>';},400);
+          return;
+        }
         // Duas janelas abertas no PC: so a que o dono usa fala (ver ConnectionManager)
         if(m.type==='voz'){
           window._outraJanelaFala=!m.principal;
           if(m.principal)_convAvisar('sessao');else _convMostrar(null);
           if(!m.principal){
             window.JarvisTTS?.calar();window.JarvisIntro?.parar();
-            addEvent('info','VOZ: outra janela da Friday está falando');
+            addEvent('info','VOZ: outra janela da Sexta-Feira está falando');
           }
           return;
         }
@@ -624,8 +632,8 @@ function runCmd(raw){
   let ran=false;
   // Comando de tela so quando a frase E o comando ("fechar", "mostrar tudo").
   // Antes bastava CONTER a palavra: "e normal o PC esquentar?" ou "como
-  // fechar um processo" nunca chegavam à Friday.
-  const chave=cmd.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^(jarvis[\s,]+)/,'').replace(/[.!?,;:]+/g,' ').replace(/\s+/g,' ').trim();
+  // fechar um processo" nunca chegavam à Sexta-Feira.
+  const chave=_nomeDela(cmd).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^((?:friday|jarvis)[\s,]+)/,'').replace(/[.!?,;:]+/g,' ').replace(/\s+/g,' ').trim();
   if(Object.prototype.hasOwnProperty.call(CMDS,chave)){CMDS[chave]();addConvEntry('user',raw);addEvent('info','CMD: '+chave);ran=true;}
   if(!ran&&cmd.length>2){sendMessage(raw);showAll();}
 }
@@ -708,7 +716,7 @@ window.addEventListener('jarvis-tts',e=>{
 });
 
 // ── CONVERSA CONTINUA ──
-// Depois da resposta falada a proxima frase vale sem "Friday" por alguns
+// Depois da resposta falada a proxima frase vale sem "Sexta-Feira" por alguns
 // segundos. No PC quem ouve e decide e a escuta local; a janela principal so
 // avisa quando a voz ACABOU (fila vazia, nada mais chegando) e quando ela mesma
 // vai gravar -- a mesma fala nunca vale nos dois. No iPhone quem ouve e a pagina.
@@ -757,22 +765,57 @@ function _executarFalado(cmd,evento){
   setTimeout(()=>cmdInput.classList.remove('show'),1600);
 }
 
+// ── O NOME DELA ──
+// "Sexta-feira" tambem e dia da semana. Quando e ELA que esta sendo chamada, o nome vira
+// o rotulo interno "Friday", que as regras daqui conhecem ao lado de "Jarvis". Mesma regra
+// de backend/core/identidade.py (chamado); os casos estao em backend/tests/nome_casos.json.
+const _nomeDela=(()=>{
+  const L='\\p{L}\\d_',b=`(?![${L}])`,B=`(?<![${L}])`;
+  const SEXTA='(?:sexta|sesta|cesta|6[ªa])[ -]?feira';
+  const SAUDA='(?:ei|hey|oi|ol[aá]|ok|al[oô]|opa|e a[ií]|bom dia|boa tarde|boa noite|obrigad[oa]|valeu|tchau|at[eé] (?:logo|amanh[aã]))';
+  const DATA=new RegExp(`^(?:às${b}|as (?:\\d|uma|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze)|à (?:tarde|noite)|de (?:manh[aã]|tarde|noite|[${L}]+eiro${b}|mar[cç]o|abril|maio|jun|jul|agosto|setembro|outubro|[${L}]+embro)|dia \\d|\\d|que vem|passad[ao]|retrasada|meio[- ]dia)`,'iu');
+  const SUJEITO=new RegExp(`^(?:pr[oó]xim[ao]|santa|pela|no fi(?:m|nal)|eu|a gente|n[oó]s|ele|ela|eles|elas|voc[eê]s|a|o|os|as|um|uma|meu|minha|tem|tenho|temos|vai|vou|vamos|foi|era|[eé]|n[aã]o|j[aá]|com|sem|para|pra|por|e|ou|mas|porque|quando|se|cheg[${L}]+|combinad[${L}])${b}`,'iu');
+  const INICIO=new RegExp(`^([^${L}]*(?:${SAUDA}[^${L}]+)?)${SEXTA}${b}([^${L}]*)([\\s\\S]*)$`,'iu');
+  const FIM=new RegExp(`(^|[,;.!?]\\s*|${B}${SAUDA}\\s+|^[^${L}]*(?:j[aá] )?(?:feito|fiz|pronto|terminei|sim|n[aã]o|pausa|continua)\\s+)${SEXTA}(?=[^${L}]*$)`,'iu');
+  const SECO=new RegExp(`(${B}(?:horas s[aã]o|por favor|tudo (?:bem|certo)|(?:est[aá]|t[aá]) (?:bem|a[ií])|me ouv[${L}]+|falar|obrigad[oa]))\\s+${SEXTA}(?=[^${L}]*$)`,'iu');
+  const DIAS=new RegExp(`${B}(?:segunda|ter[cç]a|quarta|quinta|s[aá]bado|domingo)(?:-feira)?[^${L}]*$`,'iu');
+  const MARCA=new RegExp(`${B}(?:lembr|marc|remarc|agend|adia|tenho|tem|prazo|entreg|prova)[${L}]*`,'iu');
+  const SOBRE=new RegExp(`(${B}(?:atualiz[${L}]+|reinici[${L}]+|configur[${L}]+|us(?:ar|o)|(?:quem|o que) (?:[eé]|eh)|nome|permiss(?:[aã]o|[oõ]es)|mem[oó]ria|voz|rosto|janela|vers[aã]o|c[oó]digo|instal[${L}]+|falar com|conversar com|funciona|cri(?:ou|a))\\s+(?:(?:d|n)?a\\s+)?)${SEXTA}(?=[^${L}]*$|[^${L}]+por favor)`,'iu');
+  const SO=new RegExp(`^[^${L}]*${SEXTA}[^${L}]*$`,'iu');
+  // chamando=true: na escuta, so "Sexta-feira" ja e um chamado
+  return(texto,chamando)=>{
+    const t=String(texto||'');
+    if(!/feira/i.test(t))return t;
+    if(SO.test(t))return chamando?'Friday':t;
+    let n=t.replace(INICIO,(tudo,antes,pausa,resto)=>{
+      if(/^(?:para|pare|chega)[^\p{L}\d_]*$/iu.test(resto))return`${antes}Friday${pausa}${resto}`;
+      const semVirgula=!/[,.;:!?]/.test(pausa)&&!/[\p{L}\d_]/u.test(antes);
+      if(resto&&(DATA.test(resto)||(semVirgula&&SUJEITO.test(resto))))return tudo;
+      return`${antes}Friday${pausa}${resto}`;
+    });
+    const m=n.match(FIM);
+    if(m&&!(m[1].startsWith(',')&&(DIAS.test(n.slice(0,m.index))||MARCA.test(n))))n=n.slice(0,m.index)+m[1]+'Friday'+n.slice(m.index+m[0].length);
+    return n.replace(SECO,'$1 Friday').replace(SOBRE,'$1Friday');
+  };
+})();
+window._nomeDela=_nomeDela;
 // ── PALAVRA DE ATIVACAO ──
 // O reconhecimento fica ouvindo sempre, mas so envia o que vier depois de
-// "Friday". "FRIDAY, que horas sao?" envia "que horas sao?". So "Friday"
-// arma por 8 s e a proxima frase e o comando. Enquanto a Friday fala, tudo
+// "Sexta-Feira". "SEXTA-FEIRA, que horas sao?" envia "que horas sao?". So "Sexta-Feira"
+// arma por 8 s e a proxima frase e o comando. Enquanto a Sexta-Feira fala, tudo
 // e ignorado (senao ele ouve a propria voz pela caixa de som).
 // So no INICIO da frase (ate 2 palavras antes: "ei", "ok", "oi"...). Antes
 // valia em qualquer posicao, e falas de TV/conversa que passavam pelo
 // reconhecimento viravam pergunta. "jarbas" saiu: e nome comum.
-// Variantes de como o Chrome escreve "Friday". Pode ser permissivo: o
-// Whisper precisa confirmar o "Friday" no audio antes de qualquer comando.
+// Variantes de como o Chrome escreve "Sexta-Feira". Pode ser permissivo: o
+// Whisper precisa confirmar o "Sexta-Feira" no audio antes de qualquer comando.
 const _WAKE_RE=/^\s*(?:\S+\s+){0,2}?(friday|fridai|fridei|fridey|fraidei|fraidey|fraiday|fraidai|fraide|fraidi|freidei|freiday|freide|frai dei|frei dei|fry day|fried day|free day|jarvis|javas|jarves|jarvas|jarvi|javis|jervis|djarvis|jar vis|jarbis|jarbas|garvis|charvis|harvis|já vis|já vi|travis|davis)\b[\s,.:!?-]*/i;
 const _WAKE_JANELA_MS=8000;
 let _wakeArmadoAte=0;
 // a musica de abertura (intro.js) tambem segura a escuta: nao vira comando
 function _jarvisFalando(){return !!((window.JarvisTTS&&window.JarvisTTS.estaFalando())||(window.JarvisIntro&&window.JarvisIntro.tocando()));}
 function _extrairComandoVoz(transcript){
+  transcript=_nomeDela(transcript,true);
   const m=transcript.match(_WAKE_RE);
   if(m)return{wake:true,cmd:transcript.slice(m.index+m[0].length).trim()};
   return{wake:false,cmd:transcript.trim()};
@@ -780,23 +823,23 @@ function _extrairComandoVoz(transcript){
 function _armarWake(){
   _wakeArmadoAte=Date.now()+_WAKE_JANELA_MS;
   if(typeof setWakeWordVisual==='function'){setWakeWordVisual(true);setTimeout(()=>{if(Date.now()>=_wakeArmadoAte)setWakeWordVisual(false);},_WAKE_JANELA_MS);}
-  const h=document.getElementById('hint');if(h)h.textContent='[ ◉ Friday: PODE FALAR ]';
+  const h=document.getElementById('hint');if(h)h.textContent='[ ◉ Sexta-Feira: PODE FALAR ]';
 }
 function _desarmarWake(){
   _wakeArmadoAte=0;
   if(typeof setWakeWordVisual==='function')setWakeWordVisual(false);
-  const h=document.getElementById('hint');if(h)h.textContent='[ ◉ DIGA "FRIDAY" ]';
+  const h=document.getElementById('hint');if(h)h.textContent='[ ◉ DIGA "SEXTA-FEIRA" ]';
 }
 // ── COMANDO POR WHISPER LOCAL ──
-// O Chrome so detecta "Friday" (rapido, continuo). O comando em si e gravado
+// O Chrome so detecta "Sexta-Feira" (rapido, continuo). O comando em si e gravado
 // (voice-capture.js, com supressao de ruido do WebRTC) e transcrito no PC
 // pelo Whisper com vocabulario tecnico — o Chrome trocava "Python" por "pai".
 // Protecoes contra entender errado:
-//  - o Whisper tambem precisa ouvir "Friday" (falso disparo por TV/conversa
+//  - o Whisper tambem precisa ouvir "Sexta-Feira" (falso disparo por TV/conversa
 //    e descartado em silencio);
 //  - transcricao de baixa confianca -> "Nao entendi, pode repetir?";
-//  - nada e ouvido enquanto a Friday fala.
-// "JavaScript"/"Jax" no comeco = Whisper ouvindo "Friday" (visto na voz real)
+//  - nada e ouvido enquanto a Sexta-Feira fala.
+// "JavaScript"/"Jax" no comeco = Whisper ouvindo "Sexta-Feira" (visto na voz real)
 const _WAKE_QQ=/\b(friday|fridai|fridei|fridey|fraidei|fraidey|fraiday|fraidai|fraide|fraidi|freidei|freiday|freide|frai dei|frei dei|fry day|fried day|free day|jarvis|javas|jarves|jarvas|jervis|javis|djarvis|jarvi|jarbis|garvis|charvis|harvis)\b[\s,.:!?-]*|^\s*(javascript|jax)\b[\s,.:!?-]*/i;
 let _whisperOk=false,_vozOcupada=false,_srSess=0,_capturaFimEm=0;
 const _STOP_RE=/\b(friday|fridai|fridei|fridey|fraidei|fraidey|fraiday|fraidai|fraide|fraidi|freidei|freiday|freide|frai dei|frei dei|fry day|fried day|free day|jarvis|javas|jarves|javis|jervis)\b[\s,.!]*(para|pare|parar|chega|silencio|silêncio|cala|calado|stop|ok obrigado|obrigado|ja chega|já chega)\b|\b(para|chega|silencio|silêncio)[\s,.!]+(friday|fridai|fridei|fridey|fraidei|fraidey|fraiday|fraidai|fraide|fraidi|freidei|freiday|freide|frai dei|frei dei|fry day|fried day|free day|jarvis|javas|jarves|javis)\b/i;
@@ -807,7 +850,9 @@ async function _transcrever(wav,esperando,previa){
   if(previa)fd.append('previa','1');         // a pessoa ainda pode continuar falando
   if(!_JANELA_DO_PC&&!esperando){fd.append('conversa','1');fd.append('ultima',_conv.fala);}
   const resp=await fetch(`${API_URL}/voice/transcribe`,{method:'POST',body:fd,headers:_bearerHeaders()});
-  return resp.ok?resp.json():null;
+  const j=resp.ok?await resp.json():null;
+  if(j&&j.text)j.text=_nomeDela(j.text,!esperando);   // depois de uma pergunta, pode ser o dia
+  return j;
 }
 // O que foi gravado, em texto: a previa feita durante a pausa ou uma transcricao nova.
 async function _textoDaCaptura(r,esperando){
@@ -817,8 +862,8 @@ async function _textoDaCaptura(r,esperando){
   fetch(`${API_URL}/voice/retomar`,{method:'POST',headers:_bearerHeaders()}).catch(()=>{});
   return previa;
 }
-// modo: 'wake' (Chrome ouviu Friday), 'armado' (frase depois de Friday) ou
-// 'ptt' (botao do microfone / barra de espaco: nao precisa dizer Friday).
+// modo: 'wake' (Chrome ouviu Sexta-Feira), 'armado' (frase depois de Sexta-Feira) ou
+// 'ptt' (botao do microfone / barra de espaco: nao precisa dizer Sexta-Feira).
 async function _comandoPorWhisper(armado,chave,modo){
   modo=modo||(armado?'armado':'wake');
   _vozOcupada=true;
@@ -827,20 +872,20 @@ async function _comandoPorWhisper(armado,chave,modo){
   if(typeof setWakeWordVisual==='function')setWakeWordVisual(true);
   const h=document.getElementById('hint');
   if(h)h.textContent='[ ◉ OUVINDO... ]';
-  const ouvindo=()=>{window.JarvisMic.bipe();if(h)h.textContent='[ ◉ PODE FALAR, SENHOR ]';addEvent('voice','Friday: ouvindo…');};
+  const ouvindo=()=>{window.JarvisMic.bipe();if(h)h.textContent='[ ◉ PODE FALAR, SENHOR ]';addEvent('voice','Sexta-Feira: ouvindo…');};
   const ehResposta=modo==='resposta';if(ehResposta)modo='ptt';
   if(modo==='ptt')ouvindo();
   try{
     const aoPausar=async(wav,estendida)=>{
       const j=await _transcrever(wav,armado||modo==='ptt'||estendida,true);
-      // so "Friday" ate agora: o comando ainda vem, a pausa inteira continua valendo
+      // so "Sexta-Feira" ate agora: o comando ainda vem, a pausa inteira continua valendo
       if(j&&!/[\p{L}\d]/u.test((j.text||'').replace(_WAKE_QQ,'')))delete j.encerrar_ms;
       return j;
     };
     const r=await window.JarvisMic.capturar(modo==='ptt'
       ?{preRollMs:300,jaFalando:false,esperaFalaMs:6000,aoPausar}
       :{preRollMs:modo==='armado'?1200:2500,jaFalando:true,
-        // so "Friday" ate agora (pelo que o Chrome ouviu): bipe e continua gravando
+        // so "Sexta-Feira" ate agora (pelo que o Chrome ouviu): bipe e continua gravando
         soWake:modo==='wake'?()=>{const t=_segTexto.get(chave)||'';const x=_extrairComandoVoz(t);return x.wake&&!x.cmd;}:null,
         aoSoWake:ouvindo,aoPausar});
     armado=armado||modo==='ptt';
@@ -863,15 +908,15 @@ async function _comandoPorWhisper(armado,chave,modo){
       _falarResposta('Não entendi, senhor. Pode repetir?');_armarWake();
       return;
     }
-    // Resposta a uma pergunta ("Qual musica?"): ouvir sem "Friday" pega a TV.
+    // Resposta a uma pergunta ("Qual musica?"): ouvir sem "Sexta-Feira" pega a TV.
     // Com confianca baixa ("Obrigado a todos", 41%) pede de novo em vez de tocar.
     if(ehResposta&&j.confidence!=null&&j.confidence<0.5){
       addEvent('voice',`RESPOSTA INCERTA (${Math.round(j.confidence*100)}%): ${j.text.substring(0,40)}`);
       _falarResposta('Não entendi o nome, senhor. Pode repetir?');_ouvirResposta();return;
     }
-    // Frase mal ouvida ("Friday, vai te pegar o meu?", 43%) ia ao modelo e
+    // Frase mal ouvida ("Sexta-Feira, vai te pegar o meu?", 43%) ia ao modelo e
     // voltava uma recusa sem sentido. Abaixo de 45%: pede para repetir e
-    // ja escuta de novo (sem precisar dizer "Friday").
+    // ja escuta de novo (sem precisar dizer "Sexta-Feira").
     if(!ehResposta&&j.confidence!=null&&j.confidence<0.45){
       addEvent('voice',`VOZ INCERTA (${Math.round(j.confidence*100)}%): ${j.text.substring(0,50)}`);
       _falarResposta('Não entendi bem, senhor. Pode repetir?');_ouvirResposta();return;
@@ -881,9 +926,9 @@ async function _comandoPorWhisper(armado,chave,modo){
     if(m)cmd=j.text.slice(m.index+m[0].length);
     // depois do bipe a pessoa respondeu: o chamado ja foi confirmado
     else if(armado||r.estendida)cmd=j.text;
-    else{addEvent('voice','IGNORADO (sem "Friday" no áudio): '+j.text.substring(0,50));return;}
+    else{addEvent('voice','IGNORADO (sem "Sexta-Feira" no áudio): '+j.text.substring(0,50));return;}
     cmd=cmd.replace(/^[\s,.:;!?-]+/,'').trim();
-    if(!cmd){addEvent('voice','Friday: chamado, mas nenhum comando depois');_desarmarWake();return;}
+    if(!cmd){addEvent('voice','Sexta-Feira: chamado, mas nenhum comando depois');_desarmarWake();return;}
     _desarmarWake();
     dito=cmd;
     // responder a pergunta dela nao renova o teto de 2 min; o nome ou o botao, sim
@@ -896,7 +941,7 @@ async function _comandoPorWhisper(armado,chave,modo){
     if(Date.now()>=_wakeArmadoAte)_desarmarWake();
   }
 }
-// Depois que a Friday termina de fazer a pergunta, bipe e escuta a resposta.
+// Depois que a Sexta-Feira termina de fazer a pergunta, bipe e escuta a resposta.
 function _ouvirResposta(){
   if(!_whisperOk||!window.JarvisMic)return false;
   _convAvisar('tela_ouve');                   // ja: no modo conversa o PC ouviria a mesma resposta
@@ -911,7 +956,7 @@ function _ouvirResposta(){
 }
 // Janela aberta no proprio PC (localhost) ou em outro aparelho (iPhone pelo
 // Tailscale). A escuta local do backend usa o microfone DO PC: no iPhone ela
-// nao ouve nada, entao la o "Friday" e ouvido pela propria pagina.
+// nao ouve nada, entao la o "Sexta-Feira" e ouvido pela propria pagina.
 const _JANELA_DO_PC=['localhost','127.0.0.1','::1','[::1]'].includes(location.hostname);
 function initSpeech(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -926,25 +971,25 @@ function initSpeech(){
   fetch(`${API_URL}/status/saude`,{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).then(d=>{
     const local=(d.itens||[]).find(i=>i.nome==='Escuta local');
     if(local&&local.ok){
-      addEvent('ok','"Friday" ouvido no PC (escuta local, sem Google)');
-      document.getElementById('hint').textContent='[ ◉ DIGA "FRIDAY" ]';
+      addEvent('ok','"Sexta-Feira" ouvido no PC (escuta local, sem Google)');
+      document.getElementById('hint').textContent='[ ◉ DIGA "SEXTA-FEIRA" ]';
     }else{_iniciarSRChrome(SR);}
   }).catch(()=>_iniciarSRChrome(SR));
 }
-// ── "FRIDAY" NO IPHONE / OUTRO APARELHO ──
+// ── "SEXTA-FEIRA" NO IPHONE / OUTRO APARELHO ──
 // O Safari nao tem reconhecimento continuo confiavel (e mandaria o audio a
 // Apple). Aqui cada trecho de fala vai ao Whisper do PC pelo Tailscale, e so
-// vira comando se comecar com "Friday" -- igual a escuta local do PC.
+// vira comando se comecar com "Sexta-Feira" -- igual a escuta local do PC.
 // Limite do iOS: so ouve com o app aberto na tela (tela bloqueada = mudo).
 const _ESCUTA_CONF_MIN=0.5;
 async function _escutaContinua(){
-  addEvent('ok','"Friday" ouvido neste aparelho (Whisper do PC, sem Google/Apple)');
-  document.getElementById('hint').textContent='[ ◉ DIGA "FRIDAY" ]';
+  addEvent('ok','"Sexta-Feira" ouvido neste aparelho (Whisper do PC, sem Google/Apple)');
+  document.getElementById('hint').textContent='[ ◉ DIGA "SEXTA-FEIRA" ]';
   const espera=ms=>new Promise(r=>setTimeout(r,ms));
   for(;;){
     try{
       if(_vozOcupada||_jarvisFalando()||document.hidden||window.JarvisMic.capturando()){await espera(250);continue;}
-      // fala da propria Friday no meio do trecho: descarta (ouviria a si mesmo)
+      // fala da propria Sexta-Feira no meio do trecho: descarta (ouviria a si mesmo)
       const vigia=setInterval(()=>{if(_jarvisFalando()||_vozOcupada)window.JarvisMic.cancelar();},150);
       let r;
       try{r=await window.JarvisMic.capturar({preRollMs:400,jaFalando:false,esperaFalaMs:20000,aparar:true,aoPausar:wav=>_transcrever(wav,false,true)});}
@@ -956,13 +1001,13 @@ async function _escutaContinua(){
       if(!j||!j.accepted||(j.confidence||0)<_ESCUTA_CONF_MIN||_vozOcupada)continue;
       const m=j.text.match(_WAKE_QQ);
       const chamou=!!m&&m.index<=12;
-      // sem "Friday" no comeco: so em conversa
+      // sem "Sexta-Feira" no comeco: so em conversa
       if(!chamou&&(!_conv.desde||r.falaEm<_conv.desde||r.falaEm>_conv.ate))continue;
       if(chamou)_conv.nomeEm=performance.now();
       if(j.encerra){_convFecharAqui();_conv.nomeEm=-1e9;}
       if(!chamou&&!j.dirigida)continue;
       const cmd=j.text.slice(chamou?m.index+m[0].length:0).replace(/^[\s,.:;!?-]+/,'').trim();
-      if(!cmd){                                 // so "Friday": bipe e escuta o comando
+      if(!cmd){                                 // so "Sexta-Feira": bipe e escuta o comando
         if(window.JarvisTTS)window.JarvisTTS.calar();
         await _comandoPorWhisper(true,null,'ptt');continue;
       }
@@ -974,16 +1019,16 @@ async function _escutaContinua(){
 function _iniciarSRChrome(SR){
   addEvent('warn','Escuta local indisponível: usando o reconhecimento do Chrome');
   const recognition=new SR();recognition.lang='pt-BR';recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=1;
-  recognition.onstart=()=>{_srSess++;_segTratado.clear();_segTexto.clear();document.getElementById('hint').textContent='[ ◉ DIGA "FRIDAY" ]';};
+  recognition.onstart=()=>{_srSess++;_segTratado.clear();_segTexto.clear();document.getElementById('hint').textContent='[ ◉ DIGA "SEXTA-FEIRA" ]';};
   recognition.onresult=(e)=>{for(let i=e.resultIndex;i<e.results.length;i++){
     const chave=_srSess+':'+i;
     const transcript=e.results[i][0].transcript;
     _segTexto.set(chave,transcript);
     if(_segTratado.has(chave)||_vozOcupada)continue;
     if(_jarvisFalando()){
-      // "Friday, para" / "chega" / "silencio" corta a fala no meio. Exige o
-      // "Friday" junto: "para" sozinho aparece na propria fala dele.
-      if(_STOP_RE.test(transcript)){
+      // "Sexta-Feira, para" / "chega" / "silencio" corta a fala no meio. Exige o
+      // "Sexta-Feira" junto: "para" sozinho aparece na propria fala dele.
+      if(_STOP_RE.test(_nomeDela(transcript,true))){
         window.JarvisTTS.calar();_segTratado.add(chave);
         addEvent('voice','FALA INTERROMPIDA');_capturaFimEm=Date.now();
       }
@@ -994,7 +1039,7 @@ function _iniciarSRChrome(SR){
     if(!wake&&!armado)continue;               // conversa ambiente: ignora
     if(_whisperOk){                           // dispara ja no resultado parcial
       _segTratado.add(chave);
-      // A mesma fala ja foi capturada (Super+J + "Friday" falado): sem isso
+      // A mesma fala ja foi capturada (Super+J + "Sexta-Feira" falado): sem isso
       // "o que e Python" era respondido duas vezes.
       if(Date.now()-_capturaFimEm<2500)continue;
       _comandoPorWhisper(armado&&!wake,chave);
@@ -1018,7 +1063,7 @@ let _pttWhisper=false;
 async function startRecording(){
   // Botao/espaco pelo mesmo caminho preciso (Whisper + ruido + confianca).
   // O caminho antigo gravava 12 s fixos sem vocabulario e mandava direto a
-  // um agente: "Friday, toca musica do Spotify" virou "Ja, so ta a musica".
+  // um agente: "Sexta-Feira, toca musica do Spotify" virou "Ja, so ta a musica".
   if(_whisperOk&&window.JarvisMic){
     if(_vozOcupada)return;
     if(window.JarvisTTS)window.JarvisTTS.calar();
@@ -1167,11 +1212,11 @@ function updateMetrics(ts){
   drawCharts();
 }
 function loop(now){
+  requestAnimationFrame(loop);   // primeiro: um erro no desenho nao para a tela
   const dt=Math.min((now-lastT)/1000,0.05);lastT=now;t+=dt;
   const OR=R*(1+(0.5+0.5*Math.sin(t*1.78))*0.022+al*0.32);
   drawStars();drawRings(OR);drawOrb();drawFx(OR);updateMetrics(now);
   if(isRecording)drawWaveform();
-  requestAnimationFrame(loop);
 }
 resize();initMic();initSpeech();connectWS();setTimeout(initAvisosIphone,1500);
 lastT=performance.now();requestAnimationFrame(loop);
@@ -1320,7 +1365,7 @@ setTimeout(fetchAgentStatus,3000);
 
 // ── BOOT EVENTS ───────────────────────────────────────────────────────────────
 setTimeout(()=>{
-  addEvent('ok','Friday online');
+  addEvent('ok','Sexta-Feira online');
   addEvent('ok','Segurança: InputGuard + AuditLog + RateLimit + WSGuard');
   addEvent('info','Backend: '+API_URL);
   addEvent('info','Sessão: '+(_sessionId.substring(0,16)||'nova'));
@@ -1426,7 +1471,7 @@ initSpeech=function(){
 };
 
 // ══════════════════════════════════════════════════════════════════════════════
-// Friday v7.0 — RICH PANEL SYSTEM
+// Sexta-Feira v7.0 — RICH PANEL SYSTEM
 // OSINT Investigation | Code Analysis | System Architect
 // ══════════════════════════════════════════════════════════════════════════════
 
@@ -1888,7 +1933,7 @@ setTimeout(()=>{
 },1200);
 
 // ══════════════════════════════════════════════════════════════════════════════
-// Friday v8.0 — BLUETOOTH HEADSET + MOBILE SUPPORT
+// Sexta-Feira v8.0 — BLUETOOTH HEADSET + MOBILE SUPPORT
 // ══════════════════════════════════════════════════════════════════════════════
 
 // ── SILENT AUDIO KEEP-ALIVE (obrigatório para MediaSession funcionar) ────────
@@ -1965,7 +2010,7 @@ function initHeadsetSupport(){
   if('mediaSession' in navigator){
     try{
       navigator.mediaSession.metadata=new MediaMetadata({
-        title:'F.R.I.D.A.Y.',
+        title:'SEXTA-FEIRA',
         artist:'Assistente pessoal',
         album:'Personal AI — Online',
       });
@@ -2122,7 +2167,7 @@ window.addEventListener('beforeinstallprompt',e=>{
 
 // ── AVISOS NO IPHONE (Web Push) ───────────────────────────────────────────────
 // Lembretes e "site pronto" chegam como notificacao mesmo com o app fechado.
-// iOS: so com a Friday aberto pela Tela de Inicio, e a permissao precisa de
+// iOS: so com a Sexta-Feira aberto pela Tela de Inicio, e a permissao precisa de
 // um toque (botao). Na janela do PC nao aparece: la os avisos ja tocam na hora.
 function _b64ParaBytes(b64){
   const pad='='.repeat((4-b64.length%4)%4);
@@ -2169,7 +2214,7 @@ function initAvisosIphone(){
     _inscreverAvisos().then(()=>addEvent('ok','AVISOS: ativos neste aparelho')).catch(e=>addEvent('warn','AVISOS: '+e.message));
     return;
   }
-  const b=_botaoAvisos('🔔 Ativar avisos da Friday neste aparelho',async()=>{
+  const b=_botaoAvisos('🔔 Ativar avisos da Sexta-Feira neste aparelho',async()=>{
     b.textContent='…';
     try{
       const p=await Notification.requestPermission();
@@ -2191,7 +2236,7 @@ setTimeout(()=>{
 },1500);
 
 // ══════════════════════════════════════════════════════════════════════════════
-// Friday v8.0 — 50+ MELHORIAS DE UX E FUNCIONALIDADES
+// Sexta-Feira v8.0 — 50+ MELHORIAS DE UX E FUNCIONALIDADES
 // ══════════════════════════════════════════════════════════════════════════════
 
 // ── #1: ENTRADA — HISTÓRICO DE COMANDOS ──────────────────────────────────────
@@ -2247,9 +2292,9 @@ if(inputHistBtn){
 
 // ── #2: EXPORTAR CONVERSA ──────────────────────────────────────────────────────
 function exportConversation(){
-  const lines=[`# Friday — Conversa exportada em ${new Date().toLocaleString('pt-BR')}`,`Sessão: ${_sessionId||'—'}`,'---',''];
+  const lines=[`# Sexta-Feira — Conversa exportada em ${new Date().toLocaleString('pt-BR')}`,`Sessão: ${_sessionId||'—'}`,'---',''];
   convHistory.forEach(e=>{
-    const role=e.role==='user'?'**Você**':'**Friday**';
+    const role=e.role==='user'?'**Você**':'**Sexta-Feira**';
     lines.push(`${role} [${e.ts}]`);
     lines.push(e.text||'');lines.push('');
   });
@@ -2265,7 +2310,7 @@ function exportConversation(){
 // ── #3: EXPORTAR RESPOSTA ATUAL ─────────────────────────────────────────────
 function exportResponse(){
   if(!_fullResponseText){showToast('Nenhuma resposta para exportar','warn');return;}
-  const header=`# Friday — Resposta exportada\n${new Date().toLocaleString('pt-BR')}\n\n---\n\n`;
+  const header=`# Sexta-Feira — Resposta exportada\n${new Date().toLocaleString('pt-BR')}\n\n---\n\n`;
   const blob=new Blob([header+_fullResponseText],{type:'text/markdown;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
@@ -2760,7 +2805,7 @@ setTimeout(()=>{
 },2000);
 
 // ══════════════════════════════════════════════════════════════════════════════
-// Friday v9.0 — 90 FEATURES PREMIUM
+// Sexta-Feira v9.0 — 90 FEATURES PREMIUM
 // ══════════════════════════════════════════════════════════════════════════════
 
 // ── STATS TRACKING ────────────────────────────────────────────────────────────
@@ -2834,7 +2879,7 @@ function openStats(){
   const s2=document.getElementById('statsSection2');
   if(s2){
     const adapt=Math.min(Math.round(((_stats.totalMessages||0)/500)*100),100);
-    s2.innerHTML=`<div class="stats-title" style="font-size:6px;margin-top:4px">NÍVEL DE ADAPTAÇÃO DA FRIDAY</div>
+    s2.innerHTML=`<div class="stats-title" style="font-size:6px;margin-top:4px">NÍVEL DE ADAPTAÇÃO DA SEXTA-FEIRA</div>
       <div style="margin-top:6px">
         <div class="stats-bar-row"><span class="stats-bar-label">Estilo pessoal</span><div class="stats-bar-track"><div class="stats-bar-fill" style="width:${adapt}%"></div></div><span class="stats-bar-val">${adapt}%</span></div>
         <div class="stats-bar-row"><span class="stats-bar-label">Preferências</span><div class="stats-bar-track"><div class="stats-bar-fill" style="width:${Math.min(adapt*1.1,100)}%"></div></div><span class="stats-bar-val">${Math.min(Math.round(adapt*1.1),100)}%</span></div>
@@ -2851,7 +2896,7 @@ const ACHIEVEMENTS=[
   {id:'msg10',name:'CONVERSADOR',desc:'10 mensagens enviadas',check:()=>_stats.totalMessages>=10},
   {id:'msg100',name:'USUÁRIO DEDICADO',desc:'100 mensagens enviadas',check:()=>_stats.totalMessages>=100},
   {id:'streak3',name:'CONSISTENTE',desc:'3 dias consecutivos',check:()=>_stats.streak>=3},
-  {id:'streak7',name:'SEMANA FRIDAY',desc:'7 dias consecutivos',check:()=>_stats.streak>=7},
+  {id:'streak7',name:'SEMANA SEXTA-FEIRA',desc:'7 dias consecutivos',check:()=>_stats.streak>=7},
   {id:'voice5',name:'VOZ DE COMANDO',desc:'5 comandos de voz',check:()=>_stats.voiceCommands>=5},
   {id:'code5',name:'GERADOR DE CÓDIGO',desc:'5 códigos gerados',check:()=>_stats.codesGenerated>=5},
   {id:'pomo5',name:'FOCO TOTAL',desc:'5 pomodoros completados',check:()=>_stats.pomodorosDone>=5},
@@ -3116,7 +3161,7 @@ async function shareResponse(){
   const text=document.getElementById('restext')?.innerText||_fullResponseText;
   if(!text)return;
   if(navigator.share){
-    try{await navigator.share({title:'Friday — Resposta',text:text.substring(0,2000)});showToast('COMPARTILHADO!','success');}
+    try{await navigator.share({title:'Sexta-Feira — Resposta',text:text.substring(0,2000)});showToast('COMPARTILHADO!','success');}
     catch(e){if(e.name!=='AbortError')copyResponse();}
   }else{copyResponse();showToast('URL COPIADA (Web Share não disponível)','info');}
 }
@@ -3162,7 +3207,7 @@ function _resetLockTimer(){
     const overlay=document.createElement('div');
     overlay.id='lockOverlay';
     overlay.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.9);cursor:pointer;flex-direction:column;gap:10px';
-    overlay.innerHTML=`<div style="font-size:12px;letter-spacing:4px;color:rgba(0,229,255,0.6);text-transform:uppercase">FRIDAY BLOQUEADO</div><div style="font-size:7px;color:rgba(0,229,255,0.3);letter-spacing:2px">CLIQUE PARA DESBLOQUEAR</div>`;
+    overlay.innerHTML=`<div style="font-size:12px;letter-spacing:4px;color:rgba(0,229,255,0.6);text-transform:uppercase">SEXTA-FEIRA BLOQUEADO</div><div style="font-size:7px;color:rgba(0,229,255,0.3);letter-spacing:2px">CLIQUE PARA DESBLOQUEAR</div>`;
     overlay.onclick=()=>{overlay.remove();document.body.style.filter='';_resetLockTimer();};
     document.body.appendChild(overlay);
     addEvent('warn','Auto-lock ativado por inatividade');
@@ -3509,8 +3554,8 @@ function _pedirConfirmacao(m){
   el.querySelector('.ac-nao').focus();
 
   addEvent('warn','AGUARDANDO SUA AUTORIZAÇÃO — '+(m.preview||m.name||''));
-  try{window.JarvisTTS&&window.JarvisTTS.falar('Preciso da sua autorização, senhor. Para confirmar, diga: Friday, autorizo. Para negar, diga: não.');}catch(e){}
-  el.querySelector('.ac-dica').textContent='Esc ou "não" nega · "Friday, autorizo" confirma';
+  try{window.JarvisTTS&&window.JarvisTTS.falar('Preciso da sua autorização, senhor. Para confirmar, diga: Sexta-Feira, autorizo. Para negar, diga: não.');}catch(e){}
+  el.querySelector('.ac-dica').textContent='Esc ou "não" nega · "Sexta-Feira, autorizo" confirma';
 
   // Barra de prazo: responde "quanto tempo eu tenho", não é decoração.
   const prazo=Number(m.timeout_s)||120;
@@ -3526,14 +3571,14 @@ function _pedirConfirmacao(m){
 
 // Resposta FALADA ao pedido de autorizacao (escuta local, Super+J ou texto).
 // Negar: qualquer "nao/cancela/nega". Autorizar: so a frase explicita
-// "autorizo"/"confirmo" (com "Friday" na escuta local) -- "sim" ou "pode"
+// "autorizo"/"confirmo" (com "Sexta-Feira" na escuta local) -- "sim" ou "pode"
 // soltos no ambiente (TV, outra pessoa) nao aprovam acao irreversivel.
 function _respostaFaladaAConfirmacao(texto){
   if(!_confirmAtual)return false;
   const t=(texto||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.!?,]/g,' ').trim();
   if(/^(nao|nega|negado|negar|cancela|cancelar|nao autorizo|para)\b/.test(t)){_responderConfirmacao(false);return true;}
   if(/^(autorizo|confirmo|autorizado|confirmado|eu autorizo|pode executar)\b/.test(t)){_responderConfirmacao(true);return true;}
-  addEvent('warn','Autorização pendente: diga "Friday, autorizo" ou "não"');
+  addEvent('warn','Autorização pendente: diga "Sexta-Feira, autorizo" ou "não"');
   return true;  // enquanto ha pedido aberto, outra frase nao vira comando
 }
 
@@ -3560,7 +3605,7 @@ document.addEventListener('keydown',(e)=>{
   if(e.key==='Escape'&&_confirmAtual)_responderConfirmacao(false);
 });
 
-// ── MODO DONO: abrir o chat sozinho quando a Friday pedir a senha ──
+// ── MODO DONO: abrir o chat sozinho quando a Sexta-Feira pedir a senha ──
 // Quando a resposta contem o desafio ("PRECISO DA SENHA DE AUTORIZACAO"),
 // abre a caixa de chat, poe o cursor dentro e mascara o campo (modo senha).
 // Ao chegar qualquer resposta que NAO seja o desafio, volta ao normal.

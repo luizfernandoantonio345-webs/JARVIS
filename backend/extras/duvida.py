@@ -58,7 +58,7 @@ _FATO = re.compile(
 _NOME_NO_MEIO = re.compile(r"\b[A-ZÀ-Þ][\wÀ-ÿ]{2,}|\d")
 _QUAL = re.compile(r"^(?:em |de |com |por )?(?:qual|quais) (?!.*\b(?:diferenca|relacao|vantage\w+|objetivo|sentido|motivo|papel|importancia|significado)\b)")
 
-# opiniao, conta, codigo, a propria Friday, data que se calcula, agenda e uso do PC
+# opiniao, conta, codigo, a propria Sexta-Feira, data que se calcula, agenda e uso do PC
 _FORA = re.compile(
     r"\b(?:melhor|pior|opiniao|acha|recomenda\w*|sugere|devo|deveria|vale a pena|prefer\w+|gosta\w*|bonit[oa]|voce|vc|te|ti|contigo|"
     r"seu nome|sua funcao|friday|jarvis|falta[mr]?|dias (?:ate|para|pra)|semanas (?:ate|para|pra)|"
@@ -152,7 +152,7 @@ def _inteira(texto: str) -> str:
 def medir(pergunta: str) -> tuple[str, bool]:
     """(melhor resposta do modelo, tem duvida?). No maximo duas chamadas curtas."""
     primeira = _inteira(_perguntar(
-        pergunta, "Você é a Friday, assistente em português do Brasil. Responda em uma ou duas frases curtas, começando pelo dado "
+        pergunta, "Você é a Sexta-Feira, assistente em português do Brasil. Responda em uma ou duas frases curtas, começando pelo dado "
         "pedido, com nome, data ou número exatos. Se não souber, responda só: não sei.", 90, 0))
     if not primeira or _NAO_SABE.search(norm(primeira)):
         return "", True

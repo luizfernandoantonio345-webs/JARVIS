@@ -1,11 +1,11 @@
 @echo off
-title F.R.I.D.A.Y. v6.0 — Initializing
+title SEXTA-FEIRA v6.0 — Initializing
 color 0B
 cd /d "%~dp0"
 
 echo.
 echo  =============================================
-echo   F.R.I.D.A.Y. — Neural Core v6.0
+echo   SEXTA-FEIRA — Neural Core v6.0
 echo   Assistente pessoal de IA
 echo   Ollama Local  ^|  FastAPI
 echo  =============================================
@@ -52,7 +52,7 @@ for /f "tokens=5" %%a in ('netstat -ano 2^>nul ^| findstr ":8000 " ^| findstr "L
 timeout /t 1 /nobreak >nul
 
 :: [4] Iniciar backend
-echo [..] Starting Friday backend...
+echo [..] Starting Sexta-Feira backend...
 start "JARVIS-Backend" cmd /k "cd /d "%~dp0" && set KMP_DUPLICATE_LIB_OK=TRUE && set OMP_NUM_THREADS=1 && set OLLAMA_HOST=127.0.0.1:11434 && venv311\Scripts\python.exe -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --log-level warning"
 
 :: Aguardar backend
@@ -73,7 +73,7 @@ start "" "http://localhost:8000"
 
 echo.
 echo  =============================================
-echo   FRIDAY ONLINE — Good day, Sir.
+echo   SEXTA-FEIRA ONLINE — Good day, Sir.
 echo.
 echo   Local  : http://localhost:8000
 echo.

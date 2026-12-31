@@ -1,6 +1,6 @@
 """
-Wake Word Engine — Friday v8.0
-Detecta "Hey Friday" (ou variantes) no áudio em tempo real e acorda o pipeline.
+Wake Word Engine — Sexta-Feira v8.0
+Detecta "Hey Sexta-Feira" (ou variantes) no áudio em tempo real e acorda o pipeline.
 
 Estratégia: keyword spotting leve por energia + template matching.
 Não requer modelo externo — funciona com NumPy puro.
@@ -18,7 +18,7 @@ import numpy as np
 
 log = logging.getLogger("jarvis.wake_word")
 
-# Palavras-chave que ativam a Friday (lowercase, sem acentos OK)
+# Palavras-chave que ativam a Sexta-Feira (lowercase, sem acentos OK)
 WAKE_WORDS = [
     "hey jarvis", "jarvis", "ei jarvis", "oi jarvis",
     "hey jarvis", "ok jarvis", "activate jarvis",
@@ -63,7 +63,7 @@ class WakeWordEngine:
             name="jarvis-wake-word",
         )
         self._thread.start()
-        log.info("[WAKE_WORD] Engine iniciado — aguardando 'Hey Friday'")
+        log.info("[WAKE_WORD] Engine iniciado — aguardando 'Hey Sexta-Feira'")
 
     def stop(self):
         self._running = False
@@ -141,7 +141,7 @@ class WakeWordEngine:
                     # Verificar wake word
                     if self._check_wake_word(audio):
                         self._last_wake = now
-                        log.info("[WAKE_WORD] Wake word detectada! Ativando Friday...")
+                        log.info("[WAKE_WORD] Wake word detectada! Ativando Sexta-Feira...")
                         buf.clear()
 
                         # Capturar comando após wake word

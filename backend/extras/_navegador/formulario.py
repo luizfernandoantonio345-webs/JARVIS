@@ -1,8 +1,8 @@
-"""Preencher formulario numa janela visivel, com perfil so da Friday.
+"""Preencher formulario numa janela visivel, com perfil so da Sexta-Feira.
 
     abrir o link -> ler os campos -> propor -> "sim" -> digitar -> o Senhor confere e envia
 
-A Friday so digita. Nao ha clique, Enter nem envio neste arquivo, e enquanto ela
+A Sexta-Feira so digita. Nao ha clique, Enter nem envio neste arquivo, e enquanto ela
 digita a pagina nao pode navegar (formulario que se envia sozinho fica parado).
 Senha, cartao, documento, codigo, arquivo, caixinha e termos ficam com o Senhor.
 

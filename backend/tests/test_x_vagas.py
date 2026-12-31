@@ -61,7 +61,7 @@ def limpo(monkeypatch, tmp_path):
     docs = tmp_path / "docs"
     docs.mkdir()
     monkeypatch.setenv("JARVIS_EXTRAS_DIR", str(tmp_path / "x"))
-    monkeypatch.setenv("JARVIS_NOTAS", str(tmp_path / "Notas da Friday"))
+    monkeypatch.setenv("JARVIS_NOTAS", str(tmp_path / "Notas da Sexta-Feira"))
     monkeypatch.setenv("JARVIS_BASE_PASTAS", str(docs))
     monkeypatch.setenv("JARVIS_PASTAS", str(docs))
     monkeypatch.setattr(lembretes, "DB", tmp_path / "lemb.db")
@@ -102,7 +102,7 @@ def falar(frase, sessao="s-vagas"):
 # ── Perfil ───────────────────────────────────────────────────────────────────
 
 def test_perfil_dito_vira_arquivo_editavel():
-    assert "Perfil gravado" in falar("Friday, minha área é backend Python, júnior, remoto ou BH.")
+    assert "Perfil gravado" in falar("Sexta-Feira, minha área é backend Python, júnior, remoto ou BH.")
     p = pf.ler()
     assert (p.area, p.tecnologias, p.niveis, p.modalidades, p.cidades) == ("backend Python", ["Python"], ["júnior"], ["remoto"], ["Belo Horizonte"])
     a = pf.arquivo()
@@ -293,7 +293,7 @@ def test_falso_positivo(f, limpo):
     assert not limpo
 
 
-@pytest.mark.parametrize("f", ["procura vagas pra mim", "Friday, tem vaga nova?", "busca vaga de backend python remota", "mostra as vagas novas", "tem vaga de emprego pra mim?",
+@pytest.mark.parametrize("f", ["procura vagas pra mim", "Sexta-Feira, tem vaga nova?", "busca vaga de backend python remota", "mostra as vagas novas", "tem vaga de emprego pra mim?",
                                "procura vagas de estágio", "acha umas vagas de python pra mim, por favor", "analisa essa vaga https://x.test/vaga/1",
                                "faz a mensagem de candidatura", "adapta meu currículo pra vaga da Acme", "escreve uma carta de apresentação pra essa vaga"])
 def test_frases_que_valem(f):
@@ -311,7 +311,7 @@ def test_rapido():
 # ── Curriculo ────────────────────────────────────────────────────────────────
 
 def arquivos(tmp):
-    return sorted((tmp / "Notas da Friday" / "Currículos").glob("*.md"))
+    return sorted((tmp / "Notas da Sexta-Feira" / "Currículos").glob("*.md"))
 
 
 def test_adapta_sem_modelo_so_reordena(pronto):

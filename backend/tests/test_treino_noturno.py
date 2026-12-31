@@ -91,8 +91,8 @@ def test_casos_da_prova_sao_so_de_modelo():
 
 
 def test_nota_na_prova_usa_o_corretor():
-    casos = [{"id": "nome", "cat": "identidade", "pergunta": "qual é o seu nome", "deve": ["friday"]}]
-    assert evaluator.nota_na_prova(lambda p: "Sou a Friday, Senhor.", casos)["acertos"] == 1
+    casos = [{"id": "nome", "cat": "identidade", "pergunta": "qual é o seu nome", "deve": ["sexta-feira"]}]
+    assert evaluator.nota_na_prova(lambda p: "Sou a Sexta-Feira, Senhor.", casos)["acertos"] == 1
     assert evaluator.nota_na_prova(lambda p: "Sou um assistente.", casos)["acertos"] == 0
 
 

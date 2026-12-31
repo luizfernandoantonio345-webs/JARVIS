@@ -1,5 +1,5 @@
 """
-Agent Registry — central registry for all Friday specialized agents.
+Agent Registry — central registry for all Sexta-Feira specialized agents.
 
 Usage:
     from services.agent_registry import get_agent, list_agents
@@ -114,7 +114,7 @@ def agent_info() -> list[dict]:
         {
             "role":        role,
             "class":       agent.__class__.__name__,
-            "description": descriptions.get(role, "Specialized Friday agent."),
+            "description": descriptions.get(role, "Specialized Sexta-Feira agent."),
         }
         for role, agent in _REGISTRY.items()
     ]

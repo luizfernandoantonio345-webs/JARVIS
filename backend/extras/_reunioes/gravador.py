@@ -46,7 +46,7 @@ def livre(pasta: Path) -> int:
 
 # ── De onde vem o som ────────────────────────────────────────────────────────
 # Uma fonte e fonte(receber) -> fechar(). O PipeWire entrega o mesmo microfone a
-# varios programas: a escuta do "Friday" continua aberta para ouvir o "para".
+# varios programas: a escuta do "Sexta-Feira" continua aberta para ouvir o "para".
 
 def _so_no_pc() -> None:
     if os.getenv("JARVIS_NO_DESKTOP") == "1":

@@ -1,5 +1,5 @@
 """
-Friday Audit Logger — Log imutável de todas as operações.
+Sexta-Feira Audit Logger — Log imutável de todas as operações.
 Regista: IP, endpoint, método, session_id, status, latência, user-agent.
 Detecta padrões suspeitos: muitos erros, IPs desconhecidos, horários estranhos.
 """

@@ -8,11 +8,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+from core.identidade import chamado
 from utils.texto import normal
 
 
 def norm(x: str) -> str:
-    return normal((x or "").replace("º", "").replace("ª", ""))
+    return normal(chamado(x or "").replace("º", "").replace("ª", ""))
 
 
 # ── Datas ────────────────────────────────────────────────────────────────────

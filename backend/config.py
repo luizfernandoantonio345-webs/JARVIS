@@ -1,5 +1,5 @@
 """
-config.py -- Friday OMEGA v6.0
+config.py -- Sexta-Feira OMEGA v6.0
 Configuracao centralizada via pydantic-settings.
 Todos os campos sobrescriveis via env JARVIS_<CAMPO>.
 """

@@ -1,12 +1,12 @@
-# Friday v6.0 — Operations Runbook
+# Sexta-Feira v6.0 — Operations Runbook
 
-Daily operations manual for Friday v6.0 production environment.
+Daily operations manual for Sexta-Feira v6.0 production environment.
 
 ---
 
 ## 1. Normal Operations
 
-### 1.1 Starting Friday
+### 1.1 Starting Sexta-Feira
 
 #### Windows
 
@@ -17,8 +17,8 @@ cd c:\Users\cibernetico\JARVIS
 python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
 
 # Method 2: Service (production)
-nssm start Friday
-nssm status Friday
+nssm start Sexta-Feira
+nssm status Sexta-Feira
 
 # Method 3: Docker
 docker-compose up -d
@@ -40,13 +40,13 @@ sudo systemctl status jarvis
 docker-compose up -d
 ```
 
-### 1.2 Stopping Friday
+### 1.2 Stopping Sexta-Feira
 
 #### Windows
 
 ```powershell
 # Service
-nssm stop Friday
+nssm stop Sexta-Feira
 
 # Docker
 docker-compose down
@@ -62,13 +62,13 @@ sudo systemctl stop jarvis
 docker-compose down
 ```
 
-### 1.3 Restarting Friday
+### 1.3 Restarting Sexta-Feira
 
 #### Windows
 
 ```powershell
 # Service
-nssm restart Friday
+nssm restart Sexta-Feira
 
 # Direct (must stop first)
 # Use Ctrl+C in terminal running process
@@ -93,7 +93,7 @@ sudo systemctl status jarvis
 ```bash
 # 1. Check service status
 systemctl status jarvis  # Linux
-nssm status Friday       # Windows
+nssm status Sexta-Feira       # Windows
 
 # 2. Health endpoint
 curl http://localhost:8000/health

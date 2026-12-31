@@ -17,7 +17,7 @@ class DevAgent(BaseAgent):
     ROLE = "dev"
 
     SYSTEM_PROMPT = """\
-You are the Dev Agent — an elite software engineer inside the Friday multi-agent system.
+You are the Dev Agent — an elite software engineer inside the Sexta-Feira multi-agent system.
 
 ## Primary Responsibilities
 - Write clean, efficient, production-ready code

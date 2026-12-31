@@ -32,7 +32,7 @@ def limpo(monkeypatch, tmp_path):
     monkeypatch.setattr(extras, "avisar", lambda t: falas.append(t) or True)
     monkeypatch.setattr(construtor, "ocupado", lambda: None)
     (tmp_path / "docs").mkdir()
-    monkeypatch.setenv("JARVIS_NOTAS", str(tmp_path / "Notas da Friday"))
+    monkeypatch.setenv("JARVIS_NOTAS", str(tmp_path / "Notas da Sexta-Feira"))
     monkeypatch.setenv("JARVIS_BASE_PASTAS", str(tmp_path / "docs"))
     monkeypatch.setenv("JARVIS_BASE_DB", str(tmp_path / "base.db"))
     servico._conversas.clear()
@@ -159,7 +159,7 @@ def test_ao_terminar_troca_o_aviso(limpo):
 
 @pytest.mark.parametrize("q,esperado", [
     ("pesquisa a fundo sobre energia solar e me avisa", ("pesquisa", "energia solar")),
-    ("Friday, pesquisa sobre FastAPI no Brasil e me avisa quando terminar", ("pesquisa", "FastAPI no Brasil")),
+    ("Sexta-Feira, pesquisa sobre FastAPI no Brasil e me avisa quando terminar", ("pesquisa", "FastAPI no Brasil")),
     ("pode pesquisar sobre Rust a fundo?", ("pesquisa", "Rust")),
     ("resume o PDF contrato de aluguel e me avisa quando terminar", ("resumo", "pdf:contrato de aluguel")),
     ("resume o manual_da_moto.pdf e me avisa", ("resumo", "manual_da_moto.pdf")),
@@ -254,7 +254,7 @@ def test_pesquisa_so_traz_o_que_a_pagina_diz(rede, limpo, tmp_path):
     dizer("pesquisa a fundo sobre energia solar e me avisa")
     esperar(lambda: limpo)
     assert "cresceu 30%" in limpo[0] and "[1]" not in limpo[0]
-    notas = list((tmp_path / "Notas da Friday" / "Pesquisas").glob("*.md"))
+    notas = list((tmp_path / "Notas da Sexta-Feira" / "Pesquisas").glob("*.md"))
     texto = notas[0].read_text(encoding="utf-8")
     assert len(notas) == 1 and "https://s1.com/a" in texto and "Não abriram ou não falavam do assunto: s2.com" in texto
     assert "99%" not in texto and "80%" not in texto and "receita de bolo" not in texto

@@ -94,7 +94,7 @@ def pc(monkeypatch, tmp_path):
 # ── Frases ───────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("frase,modo", [
-    ("que erro é esse?", "erro"), ("Friday, que erro é esse aqui?", "erro"), ("que erro é esse na minha tela", "erro"),
+    ("que erro é esse?", "erro"), ("Sexta-Feira, que erro é esse aqui?", "erro"), ("que erro é esse na minha tela", "erro"),
     ("que erro deu aqui?", "erro"), ("me explica esse erro na tela", "erro"), ("o que é esse erro?", "erro"),
     ("olha a minha tela", "olhar"), ("dá uma olhada na minha tela", "olhar"), ("olha pra minha tela e me diz o que fazer", "olhar"),
     ("o que tem na minha tela?", "olhar"), ("lê isso aqui na tela", "ler"), ("o que está escrito nessa janela?", "ler"),

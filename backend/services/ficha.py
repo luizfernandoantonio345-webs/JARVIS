@@ -1,5 +1,5 @@
 """
-Ficha real da Friday (docs/v6/ROADMAP.md, item 2).
+Ficha real da Sexta-Feira (docs/v6/ROADMAP.md, item 2).
 
 A persona antiga prometia "lembra TUDO", "voz britanica", "modo maos-livres
 via headset"... e o modelo, perguntado sobre si, inventava. A ficha e montada

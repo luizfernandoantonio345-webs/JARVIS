@@ -58,12 +58,13 @@
     const versoes = [...document.querySelectorAll('script[src*="/static/"],link[href*="/static/"]')]
       .map((x) => { const u = new URL(x.src || x.href); return u.pathname + u.search; }).slice(0, 80);
     const todas = falando ? falas.concat([[falando[0], agora]]) : falas;
+    const rosto = window.JarvisRosto && window.JarvisRosto.saude ? window.JarvisRosto.saude() : null;
     const audio = window.JarvisTTS && window.JarvisTTS.diag ? window.JarvisTTS.diag() : {};
     try {
       const r = await fetch('/x/autodiagnostico/janela', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
         body: JSON.stringify({ id, endereco: location.hostname, ws: conectada(),
-          mic: typeof _whisperOk !== 'undefined' && !!_whisperOk, bloqueada: !!audio.bloqueado, versoes,
+          mic: typeof _whisperOk !== 'undefined' && !!_whisperOk, bloqueada: !!audio.bloqueado, rosto, versoes,
           falas: todas.filter((f) => agora - f[1] < 600000).slice(-10).map((f) => [agora - f[0], agora - f[1]]) }),
       });
       if (!r.ok) return;

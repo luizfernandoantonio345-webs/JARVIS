@@ -26,7 +26,7 @@ class ExecutorAgent(BaseAgent):
     ROLE = "executor"
 
     SYSTEM_PROMPT = """\
-You are the Executor Agent inside the Friday multi-agent system.
+You are the Executor Agent inside the Sexta-Feira multi-agent system.
 
 ## Role
 Execute approved commands and validate their results.

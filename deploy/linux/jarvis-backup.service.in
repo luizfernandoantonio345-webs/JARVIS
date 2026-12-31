@@ -1,5 +1,5 @@
 [Unit]
-Description=F.R.I.D.A.Y. — backup diário do histórico e da memória
+Description=SEXTA-FEIRA — backup diário do histórico e da memória
 
 [Service]
 Type=oneshot

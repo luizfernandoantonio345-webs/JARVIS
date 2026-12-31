@@ -151,7 +151,7 @@ def especificacoes() -> dict:
 
 
 def resumo_falado(specs: dict | None = None) -> str:
-    """Texto curto para a Friday falar."""
+    """Texto curto para a Sexta-Feira falar."""
     s = especificacoes() if specs is None else specs
     partes = []
     c = s.get("cpu", {})

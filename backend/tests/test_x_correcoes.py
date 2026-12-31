@@ -13,7 +13,7 @@ from services import agir, caderno, chat_service as cs, command_agent as ca, con
 
 @pytest.fixture
 def feitos(tmp_path, monkeypatch):
-    """Friday inteira, com os efeitos no PC trocados por uma lista."""
+    """Sexta-Feira inteira, com os efeitos no PC trocados por uma lista."""
     monkeypatch.setenv("JARVIS_CADERNO", "1")
     monkeypatch.setenv("JARVIS_CONHECIMENTO", "1")
     monkeypatch.setenv("JARVIS_CADERNO_DB", str(tmp_path / "caderno.db"))
@@ -52,7 +52,7 @@ def test_corrige_faz_na_hora_e_nao_erra_mais(feitos):
     r = diz("não era pra tocar música, era pra abrir o VS Code")
     assert "Aprendido" in r and "“bota pra rodar” é “abrir o VS Code”" in r and "Abrindo vs code" in r
     assert feitos == [{"intent": "abrir", "alvo": "vs code"}]
-    for variacao in ("bota pra rodar", "Friday, bota para rodar!", "botar pra rodar aí, por favor"):
+    for variacao in ("bota pra rodar", "Sexta-Feira, bota para rodar!", "botar pra rodar aí, por favor"):
         diz(variacao)
     assert [f["alvo"] for f in feitos] == ["vs code"] * 4
 
@@ -158,7 +158,7 @@ def test_frase_so_parecida_nao_casa(feitos):
     for f in ("não bota pra rodar", "como bota pra rodar", "bota pra rodar o teste", "bota pra tocar", "roda", "bota",
               "desliga o modo foco", "liga o modo sono", "modo foco", "o que é modo foco", "liga o modo foco amanhã", "rodar pra bota"):
         assert cr.regra_para(f) is None, f
-    assert cr.regra_para("ligue o modo foco agora") and cr.regra_para("Friday, liga modo foco")
+    assert cr.regra_para("ligue o modo foco agora") and cr.regra_para("Sexta-Feira, liga modo foco")
 
 
 @pytest.mark.parametrize("a,b,igual", [
@@ -208,7 +208,7 @@ def _ensina_dois(feitos):
 def test_listar(feitos):
     assert "Ainda não aprendi" in diz("o que você aprendeu comigo?")
     _ensina_dois(feitos)
-    r = diz("Friday, o que você aprendeu comigo?")
+    r = diz("Sexta-Feira, o que você aprendeu comigo?")
     assert "“bota pra rodar” é abrir o VS Code" in r and "“qual o meu time” → Cruzeiro" in r
 
 
@@ -336,8 +336,8 @@ def test_sessao_de_prova_nao_aprende_nem_esquece(feitos):
 def test_resposta_ensinada_vale_sem_embedding(feitos, monkeypatch):
     cn.aprender("qual o meu time", "Cruzeiro", "usuario")
     monkeypatch.setattr(cn, "buscar", lambda p: (_ for _ in ()).throw(ConnectionError()))
-    assert cn.responder("Friday, qual é o meu time?") is None        # "é" muda a forma: fica para o embedding
-    assert cn.responder("Friday, qual o meu time?") == "Cruzeiro"
+    assert cn.responder("Sexta-Feira, qual é o meu time?") is None        # "é" muda a forma: fica para o embedding
+    assert cn.responder("Sexta-Feira, qual o meu time?") == "Cruzeiro"
 
 
 def test_desligado(feitos, monkeypatch):

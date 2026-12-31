@@ -88,7 +88,7 @@ class ChatView {
     } catch (e) {
       if (e.name !== 'AbortError') {
         const msg = e.cause && e.cause.code === 'ECONNREFUSED'
-          ? `a Friday não está respondendo em ${url}. Veja com: systemctl --user status jarvis`
+          ? `a Sexta-Feira não está respondendo em ${url}. Veja com: systemctl --user status jarvis`
           : e.message;
         this.postar({ tipo: 'evento', ev: { type: 'error', detail: msg } });
       }
@@ -116,20 +116,20 @@ class ChatView {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${css}">
-<title>Friday</title>
+<title>Sexta-Feira</title>
 </head>
 <body>
 <div id="mensagens" aria-live="polite">
   <div class="vazio" id="vazio">
-    <p><strong>Friday</strong> às ordens, senhor.</p>
+    <p><strong>Sexta-Feira</strong> às ordens, senhor.</p>
     <p>Pergunte aqui, ou selecione um trecho de código e aperte <kbd>Ctrl+Alt+J</kbd>
-    (ou botão direito › <em>Perguntar à Friday sobre a seleção</em>).</p>
-    <p>Diga "boa resposta" ou "isso está errado" para ensinar a Friday, como na interface.</p>
+    (ou botão direito › <em>Perguntar à Sexta-Feira sobre a seleção</em>).</p>
+    <p>Diga "boa resposta" ou "isso está errado" para ensinar a Sexta-Feira, como na interface.</p>
   </div>
 </div>
 <div id="passo" hidden></div>
 <form id="form">
-  <textarea id="entrada" rows="3" placeholder="Fale com a Friday… (Enter envia, Shift+Enter quebra linha)"></textarea>
+  <textarea id="entrada" rows="3" placeholder="Fale com a Sexta-Feira… (Enter envia, Shift+Enter quebra linha)"></textarea>
   <div class="acoes">
     <button type="button" id="parar" class="secundario" hidden>Parar</button>
     <button type="submit" id="enviar">Enviar</button>
@@ -150,10 +150,10 @@ function activate(context) {
     }),
   );
 
-  // ── barra de status: a Friday está no ar? ───────────────────────────────
+  // ── barra de status: a Sexta-Feira está no ar? ───────────────────────────────
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   status.command = 'jarvis.focar';
-  status.text = '$(sync~spin) Friday';
+  status.text = '$(sync~spin) Sexta-Feira';
   status.show();
   context.subscriptions.push(status);
 
@@ -162,17 +162,17 @@ function activate(context) {
     const { url, token } = await credenciais();
     const s = await api.saude(url, token);
     if (s.ok) {
-      status.text = s.degradado ? '$(warning) Friday' : '$(circle-filled) Friday';
-      status.tooltip = `Friday no ar em ${api.base(url)}\nModelo: ${s.modelo || '?'}${s.degradado ? '\nAlgum serviço degradado' : ''}\nClique para abrir o chat`;
+      status.text = s.degradado ? '$(warning) Sexta-Feira' : '$(circle-filled) Sexta-Feira';
+      status.tooltip = `Sexta-Feira no ar em ${api.base(url)}\nModelo: ${s.modelo || '?'}${s.degradado ? '\nAlgum serviço degradado' : ''}\nClique para abrir o chat`;
       status.backgroundColor = s.degradado
         ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     } else {
-      status.text = '$(debug-disconnect) Friday';
-      status.tooltip = `Friday ${s.erro} em ${api.base(url)}\nVeja: systemctl --user status jarvis`;
+      status.text = '$(debug-disconnect) Sexta-Feira';
+      status.tooltip = `Sexta-Feira ${s.erro} em ${api.base(url)}\nVeja: systemctl --user status jarvis`;
       status.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
     }
     if (ultimoOk === true && !s.ok) {
-      vscode.window.showWarningMessage(`Friday saiu do ar (${s.erro}).`);
+      vscode.window.showWarningMessage(`Sexta-Feira saiu do ar (${s.erro}).`);
     }
     ultimoOk = s.ok;
   }
@@ -192,7 +192,7 @@ function activate(context) {
 
     vscode.commands.registerCommand('jarvis.definirToken', async () => {
       const valor = await vscode.window.showInputBox({
-        title: 'Conectar à Friday',
+        title: 'Conectar à Sexta-Feira',
         prompt: 'Cole o link de acesso gerado por scripts/seguranca.py (https://…/?auth=…) ou só o token. Vazio apaga o token.',
         password: true,
         ignoreFocusOut: true,
@@ -207,10 +207,10 @@ function activate(context) {
         const s = await api.saude(url || cfg().url, token);
         vscode.window.showInformationMessage(
           `Token guardado no cofre de senhas${url ? ` e endereço definido (${url})` : ''}. ` +
-          (s.ok ? 'Friday respondeu.' : `Mas a Friday não respondeu (${s.erro}): o Tailscale está ligado aqui?`));
+          (s.ok ? 'Sexta-Feira respondeu.' : `Mas a Sexta-Feira não respondeu (${s.erro}): o Tailscale está ligado aqui?`));
       } else {
         await context.secrets.delete(CHAVE_TOKEN);
-        vscode.window.showInformationMessage('Token da Friday apagado.');
+        vscode.window.showInformationMessage('Token da Sexta-Feira apagado.');
       }
       checar();
     }),
@@ -225,7 +225,7 @@ function activate(context) {
         return;
       }
       const pergunta = await vscode.window.showInputBox({
-        title: 'Perguntar à Friday sobre a seleção',
+        title: 'Perguntar à Sexta-Feira sobre a seleção',
         value: 'Explique este código',
         valueSelection: [0, 'Explique este código'.length],
         prompt: 'Ex.: "Tem algum bug aqui?", "Como eu testo isso?", "Explique este código"',

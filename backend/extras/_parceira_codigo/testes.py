@@ -79,7 +79,7 @@ def _suite_python(d: Path, raiz: Path) -> Suite | None:
         return None
     py, proprio = _python(d, raiz)
     if not proprio and not _tem_modulo(py, "pytest"):
-        py = sys.executable                     # sem ambiente no projeto: o da Friday serve se tiver o pytest
+        py = sys.executable                     # sem ambiente no projeto: o da Sexta-Feira serve se tiver o pytest
     if _tem_modulo(py, "pytest"):
         # sem -q: somado ao -q de um pytest.ini, o total sumiria
         return Suite(d, "pytest", [py, "-m", "pytest", "--tb=short", "--color=no", "-rfE", "-p", "no:cacheprovider"])

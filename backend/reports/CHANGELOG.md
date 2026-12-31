@@ -1,4 +1,4 @@
-# Friday CHANGELOG
+# Sexta-Feira CHANGELOG
 
 Auto-generated log of all agent actions.
 

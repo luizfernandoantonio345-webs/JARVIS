@@ -51,7 +51,7 @@ def texto(r: dict) -> str:
               f"{r['traducoes']} traduzidas do chinês"]
     if r.get("conhecimentos") is not None:
         partes.append(f"{r['conhecimentos']} conhecimentos no caderno")
-    return "Semana da Friday: " + ", ".join(partes) + "."
+    return "Semana da Sexta-Feira: " + ", ".join(partes) + "."
 
 
 def _prova_das_50() -> str:
@@ -78,7 +78,7 @@ def enviar_se_segunda(agora: datetime | None = None, enviar=None) -> str | None:
     if enviar is None:
         from services import notificacoes
         enviar = notificacoes.enviar_em_segundo_plano
-    enviar("Friday — resumo da semana", corpo)
+    enviar("Sexta-Feira — resumo da semana", corpo)
     ESTADO.parent.mkdir(parents=True, exist_ok=True)
     ESTADO.write_text(json.dumps({"semana": semana}), encoding="utf-8")
     return corpo

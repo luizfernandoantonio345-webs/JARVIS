@@ -1,5 +1,5 @@
 """
-SystemAgent — OS and browser automation agent for Friday.
+SystemAgent — OS and browser automation agent for Sexta-Feira.
 
 Capabilities:
   - OS-level file operations (via FSController — workspace-scoped)
@@ -33,7 +33,7 @@ class SystemAgent(BaseAgent):
     ROLE = "system"
 
     SYSTEM_PROMPT = """\
-You are the System Agent inside the Friday multi-agent system.
+You are the System Agent inside the Sexta-Feira multi-agent system.
 
 ## Role
 Interact with the local OS and browser environment in a CONTROLLED, SAFE manner.

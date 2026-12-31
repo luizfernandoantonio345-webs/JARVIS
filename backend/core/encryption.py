@@ -1,5 +1,5 @@
 """
-Encryption module for sensitive data in Friday.
+Encryption module for sensitive data in Sexta-Feira.
 Provides EncryptedString for API keys, tokens, and passwords.
 """
 import os

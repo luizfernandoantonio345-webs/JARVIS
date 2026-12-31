@@ -25,7 +25,7 @@ _token: tuple[str, float] | None = None
 _MPRIS = "org.mpris.MediaPlayer2.spotify"
 
 # O Spotify em snap so aceita comandos de midia (MPRIS) de processos "nao
-# confinados" pelo AppArmor. a Friday iniciada de dentro do VS Code herda o
+# confinados" pelo AppArmor. a Sexta-Feira iniciada de dentro do VS Code herda o
 # rotulo "vscode" e o Spotify recusa (AccessDenied). Iniciado de um terminal
 # normal ou como servico do usuario, funciona.
 _bloqueado_apparmor = False
@@ -150,7 +150,7 @@ def _gdbus(*args: str) -> subprocess.CompletedProcess | None:
         return None
     if r.returncode != 0 and "AccessDenied" in (r.stderr or "") and "AppArmor" in (r.stderr or ""):
         if not _bloqueado_apparmor:
-            log.warning("[SPOTIFY] AppArmor recusou o comando de midia: a Friday foi iniciada de um "
+            log.warning("[SPOTIFY] AppArmor recusou o comando de midia: a Sexta-Feira foi iniciada de um "
                         "processo confinado (ex.: terminal do VS Code). Inicie por um terminal normal "
                         "ou pelo servico do usuario.")
         _bloqueado_apparmor = True

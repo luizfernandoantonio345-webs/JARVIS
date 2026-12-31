@@ -197,14 +197,14 @@ def test_botao_nova_conversa(client):
     assert client.post("/x/mesma_conversa/nova", json={"sessao": "prova-x"}).json() == {"fora": True}
 
 
-@pytest.mark.parametrize("f", ["nova conversa", "Friday, começa uma nova conversa", "vamos começar uma conversa nova, por favor"])
+@pytest.mark.parametrize("f", ["nova conversa", "Sexta-Feira, começa uma nova conversa", "vamos começar uma conversa nova, por favor"])
 def test_frases_de_nova(f):
     assert mc._NOVA.fullmatch(mc._norm(f).strip(" .,!?"))
 
 
 # ── Celular ──────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("f", ["continua no celular", "Friday, continua no iPhone", "manda essa conversa pro celular",
+@pytest.mark.parametrize("f", ["continua no celular", "Sexta-Feira, continua no iPhone", "manda essa conversa pro celular",
                                "vou continuar no celular", "quero continuar essa conversa no meu celular", "continua isso pelo telefone"])
 def test_continua_no_celular_manda_o_link(dois, monkeypatch, f):
     foi = threading.Event()

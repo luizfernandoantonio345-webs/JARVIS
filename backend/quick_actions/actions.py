@@ -5,7 +5,7 @@ celular) por POST /api/actions/{nome}.
 So o que ja e seguro na v6:
   - rotina:<nome>  -> rotinas da Produtividade (abrir site/app, timer, falar...);
   - comando        -> qualquer comando de voz da v6 (texto no corpo);
-  - falar          -> a Friday fala/mostra um texto;
+  - falar          -> a Sexta-Feira fala/mostra um texto;
   - clima          -> fala o tempo agora na cidade do widget.
 Nada que apague, encerre ou desative coisas no sistema: isso continua so
 pela tela, com simulacao e confirmacao.
@@ -30,7 +30,7 @@ def catalog() -> list[dict]:
     out = [
         {"nome": "comando", "descricao": "Roda um comando de voz da v6",
          "corpo": {"texto": "o que os agentes estão fazendo?"}},
-        {"nome": "falar", "descricao": "A Friday fala e mostra um texto", "corpo": {"texto": "Reunião em 5 minutos"}},
+        {"nome": "falar", "descricao": "A Sexta-Feira fala e mostra um texto", "corpo": {"texto": "Reunião em 5 minutos"}},
         {"nome": "clima", "descricao": "Fala o tempo agora na cidade do widget", "corpo": {}},
     ]
     if enabled("productivity"):

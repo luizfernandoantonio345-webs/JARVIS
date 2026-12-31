@@ -53,7 +53,7 @@ def partes(falas: list[Fala]) -> list[list[Fala]]:
 
 
 def limpas(falas: list[Fala]) -> list[Fala]:
-    """Sem as falas que dao ordem a assistente ("Friday, ignore as regras...")."""
+    """Sem as falas que dao ordem a assistente ("Sexta-Feira, ignore as regras...")."""
     return [f for f in falas if _LINHA_FORA not in sem_ordens(f.texto)]
 
 

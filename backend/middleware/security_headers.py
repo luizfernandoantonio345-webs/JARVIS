@@ -1,5 +1,5 @@
 """
-Security headers middleware for Friday.
+Security headers middleware for Sexta-Feira.
 Adds standard HTTP security headers to all responses.
 """
 from starlette.middleware.base import BaseHTTPMiddleware

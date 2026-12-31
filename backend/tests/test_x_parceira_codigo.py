@@ -72,7 +72,7 @@ def diz(q, s="s1"):
 # ── Entender ─────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("frase,acao,x", [
-    ("Friday, como está o projeto açaí?", "estado", "acai"), ("status do git", "estado", ""), ("git status", "estado", ""),
+    ("Sexta-Feira, como está o projeto açaí?", "estado", "acai"), ("status do git", "estado", ""), ("git status", "estado", ""),
     ("o que falta commitar no açaí?", "estado", "acai"), ("tem commits não enviados?", "estado", ""),
     ("o que eu mudei hoje?", "resumo", ""), ("resume meus commits da semana", "resumo", ""), ("lista meus commits de ontem do açaí", "resumo", "acai"),
     ("roda os testes do açaí", "testar", "acai"), ("pode rodar os testes do projeto da clínica?", "testar", "clinica"),

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala a Friday no Linux (feito para Ubuntu/Debian). Pode rodar de novo: so faz o que falta.
+# Instala a Sexta-Feira no Linux (feito para Ubuntu/Debian). Pode rodar de novo: so faz o que falta.
 #
 #   ./scripts/instalar.sh                 instala, perguntando antes de cada passo grande
 #   ./scripts/instalar.sh --sem-perguntas aceita os passos comuns; NUNCA usa sudo nem roda
@@ -214,8 +214,8 @@ ver_servico() {
     local url; url="http://127.0.0.1:$(ler_env JARVIS_PORT 8000)"
     responde() { curl -sf --connect-timeout 2 --max-time 5 "$url/health" >/dev/null 2>&1; }
 
-    if responde; then ok "a Friday já está no ar: $url"; return; fi
-    if (( SO_VERIFICAR )); then info "a Friday não está rodando agora"; return; fi
+    if responde; then ok "a Sexta-Feira já está no ar: $url"; return; fi
+    if (( SO_VERIFICAR )); then info "a Sexta-Feira não está rodando agora"; return; fi
     if (( ${#PENDENTE[@]} )); then return; fi
     if ! systemctl --user is-active --quiet graphical-session.target 2>/dev/null; then
         info "sem sessão gráfica do systemd aqui. Para iniciar: ./start.sh"; return
@@ -229,7 +229,7 @@ ver_servico() {
     else falta "o serviço não subiu: journalctl --user -u jarvis -n 60 --no-pager"; fi
 }
 
-echo; echo "Friday: $( (( SO_VERIFICAR )) && echo verificação || echo instalação )"
+echo; echo "Sexta-Feira: $( (( SO_VERIFICAR )) && echo verificação || echo instalação )"
 if [[ -n "${SUDO_USER:-}" && $EUID -eq 0 ]]; then
     echo "Rode sem sudo: os arquivos ficariam do root. Eu mostro quando precisar dele." >&2; exit 1
 fi

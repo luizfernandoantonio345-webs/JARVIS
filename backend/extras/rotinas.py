@@ -1,4 +1,4 @@
-"""Rotinas criadas falando: na hora marcada a Friday EXECUTA (o lembrete so avisa).
+"""Rotinas criadas falando: na hora marcada a Sexta-Feira EXECUTA (o lembrete so avisa).
 
     "todo dia util as 8h, abre o VS Code e me diz a agenda"
     "quando eu ligar o PC, abre o Spotify"

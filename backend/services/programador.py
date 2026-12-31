@@ -1,11 +1,11 @@
-"""Programador da Friday: scripts, APIs, bots e ferramentas em Python ou Node,
+"""Programador da Sexta-Feira: scripts, APIs, bots e ferramentas em Python ou Node,
 que saem TESTADOS. 100% local (qwen2.5-coder:7b).
 
-    "Friday, cria um script em Python que renomeia fotos pela data"
-    "Friday, faz uma API de tarefas"
-    "Friday, cria um programa em Node que converte CSV para JSON"
-    "Friday, adiciona uma opção de exportar no script renomeador de fotos"
-    "Friday, roda os testes do conversor"
+    "Sexta-Feira, cria um script em Python que renomeia fotos pela data"
+    "Sexta-Feira, faz uma API de tarefas"
+    "Sexta-Feira, cria um programa em Node que converte CSV para JSON"
+    "Sexta-Feira, adiciona uma opção de exportar no script renomeador de fotos"
+    "Sexta-Feira, roda os testes do conversor"
 
 Por que sai melhor que pedir codigo ao chat: um 7B acerta de primeira mais ou
 menos metade das vezes. Aqui ele nao fica so na primeira tentativa:
@@ -175,7 +175,7 @@ Regras:
 - Biblioteca padrão sempre que der. Biblioteca externa só se for essencial, listada em requirements.txt (sem versão).
 - Erros com mensagens claras em português; nada de except vazio.
 - README.md curto em português: o que faz, como instalar e como rodar, com exemplos REAIS e completos
-  (`python arquivo.py argumentos de verdade`, sem <marcadores>): a Friday vai rodar esses exemplos.
+  (`python arquivo.py argumentos de verdade`, sem <marcadores>): a Sexta-Feira vai rodar esses exemplos.
 """ + "\n" + _FORMATO
 
 _ROTEIRO_NODE = """Você é um engenheiro de software Node.js sênior. Escreva um projeto PEQUENO, completo e que funciona de primeira.
@@ -195,7 +195,7 @@ Regras:
   Dependências só se forem essenciais (em "dependencies").
 - Erros com mensagens claras em português.
 - README.md curto em português: o que faz, como instalar e como rodar, com exemplos REAIS e completos
-  (`node arquivo.js argumentos de verdade`, sem <marcadores>): a Friday vai rodar esses exemplos.
+  (`node arquivo.js argumentos de verdade`, sem <marcadores>): a Sexta-Feira vai rodar esses exemplos.
 """ + "\n" + _FORMATO
 
 
@@ -403,7 +403,7 @@ COMO_LIBERAR = "./scripts/isolamento_bwrap.sh"
 
 def isolamento() -> dict:
     """O isolamento funciona AQUI (neste processo)? No Ubuntu 24.04, pelo
-    servico da Friday, o AppArmor nega o bwrap ate instalar o perfil dele
+    servico da Sexta-Feira, o AppArmor nega o bwrap ate instalar o perfil dele
     (scripts/isolamento_bwrap.sh). Testado de novo a cada 60 s se falhou."""
     if os.getenv("JARVIS_SEM_ISOLAMENTO") == "1":
         return {"ok": True, "erro": "", "desligado": True}
@@ -448,7 +448,7 @@ def _isolado_em(p: Path, copia: Path, cmd: list[str], segundos: int) -> subproce
     base = ["timeout", "-k", "5", str(segundos)] + cmd
     if os.getenv("JARVIS_SEM_ISOLAMENTO") != "1":
         # interpretadores ficam visiveis (so leitura); o resto da casa some
-        # (o .venv da propria Friday NAO: o projeto tem o seu)
+        # (o .venv da propria Sexta-Feira NAO: o projeto tem o seu)
         leitura = [d for d in (Path(casa) / ".pyenv", Path(casa) / ".local/share/uv", Path(casa) / ".nvm",
                                Path(sys.base_prefix)) if d.exists() and not str(p).startswith(str(d))]
         args = ["bwrap", "--ro-bind", "/", "/", "--tmpfs", casa, "--tmpfs", "/tmp"]

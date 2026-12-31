@@ -59,7 +59,7 @@ def test_tema_de_hoje_pelos_lembretes():
 
 def test_revisao_inteira_por_voz():
     sessao = "s"
-    fala = ca.executar(ca.entender("Friday, começar a revisão de Docker", sessao, usar_llm=False))
+    fala = ca.executar(ca.entender("Sexta-Feira, começar a revisão de Docker", sessao, usar_llm=False))
     assert fala.startswith("Revisão de Docker e Kubernetes, 3 perguntas")
     fila = rv._sessoes[sessao]["fila"]
     assert all(p["tema"] == "docker" for p in fila)

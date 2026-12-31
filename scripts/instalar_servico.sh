@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala a Friday como servico do usuario: sobe sozinho ao entrar no Ubuntu,
+# Instala a Sexta-Feira como servico do usuario: sobe sozinho ao entrar no Ubuntu,
 # reinicia se cair, ganha icone no menu e abre a interface ao entrar.
 #
 #   ./scripts/instalar_servico.sh              instala e inicia
@@ -32,7 +32,7 @@ atalho_instalar() {
         gsettings set "$KB_SCHEMA" custom-keybindings "$lista"
     fi
     local k="$KB_SCHEMA.custom-keybinding:$KB_PATH"
-    gsettings set "$k" name "Friday: ouvir"
+    gsettings set "$k" name "Sexta-Feira: ouvir"
     gsettings set "$k" command "$RAIZ/scripts/jarvis-ouvir.sh"
     gsettings set "$k" binding "$TECLA"
 }
@@ -56,21 +56,21 @@ if [[ "${1:-}" == "desinstalar" ]]; then
           "$APPS/jarvis.desktop" "$AUTOSTART/jarvis.desktop"
     atalho_remover
     systemctl --user daemon-reload
-    ok "Friday removida do início automático (o projeto continua em $RAIZ)."
+    ok "Sexta-Feira removida do início automático (o projeto continua em $RAIZ)."
     exit 0
 fi
 
-echo; echo "  Instalando a Friday como serviço do usuário"; echo
+echo; echo "  Instalando a Sexta-Feira como serviço do usuário"; echo
 
 [[ -f "$RAIZ/.env" ]] || die ".env não encontrado em $RAIZ"
 [[ -x "$RAIZ/.venv/bin/python" ]] || die ".venv não encontrado (veja o README)"
 systemctl --user is-active --quiet graphical-session.target \
     || die "Rode de dentro da sua sessão gráfica (terminal normal, Ctrl+Alt+T)."
 
-# Uma Friday rodando a mão (./start.sh) ocupa a porta e o serviço nao sobe.
+# Uma Sexta-Feira rodando a mão (./start.sh) ocupa a porta e o serviço nao sobe.
 PORTA="$(grep -E '^JARVIS_PORT=' "$RAIZ/.env" | tail -n1 | cut -d= -f2-)"; PORTA="${PORTA:-8000}"
 if ss -ltn "sport = :$PORTA" | grep -q LISTEN && ! systemctl --user is-active --quiet jarvis.service; then
-    die "Já existe uma Friday rodando na porta $PORTA (./start.sh?). Encerre com Ctrl+C e rode de novo."
+    die "Já existe uma Sexta-Feira rodando na porta $PORTA (./start.sh?). Encerre com Ctrl+C e rode de novo."
 fi
 
 chmod +x "$RAIZ/start.sh" "$RAIZ/scripts/jarvis-abrir.sh" "$RAIZ/scripts/jarvis-ouvir.sh"
@@ -86,7 +86,7 @@ else
     gerar jarvis-autostart.desktop.in "$AUTOSTART/jarvis.desktop"
     ok "interface abre sozinha ao entrar (a palavra \"JARVIS\" só é ouvida com ela aberta)"
 fi
-atalho_instalar;                                     ok "atalho ${TECLA/<Super>/Super+} → falar com a Friday"
+atalho_instalar;                                     ok "atalho ${TECLA/<Super>/Super+} → falar com a Sexta-Feira"
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" 2>/dev/null || true
 
 systemctl --user daemon-reload
@@ -102,7 +102,7 @@ for _ in $(seq 1 120); do
     sleep 1
 done
 if curl -s --connect-timeout 2 "http://127.0.0.1:$PORTA/health" >/dev/null; then
-    ok "Friday online em http://localhost:$PORTA"
+    ok "Sexta-Feira online em http://localhost:$PORTA"
 else
     die "não subiu. Veja: journalctl --user -u jarvis -n 60 --no-pager"
 fi
@@ -117,7 +117,7 @@ cat <<EOF
     backup     .venv/bin/python scripts/backup.py   (--listar para ver)
     remover    ./scripts/instalar_servico.sh desinstalar
 
-  Abra pelo menu (ícone Friday) ou: ./scripts/jarvis-abrir.sh
-  Falar sem dizer "Friday": Super+J (de novo para encerrar)
+  Abra pelo menu (ícone Sexta-Feira) ou: ./scripts/jarvis-abrir.sh
+  Falar sem dizer "Sexta-Feira": Super+J (de novo para encerrar)
 
 EOF

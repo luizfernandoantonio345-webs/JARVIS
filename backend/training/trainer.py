@@ -30,7 +30,7 @@ PADRAO = {
     "seed": 7,
 }
 # Mesmo tom do modelo local em producao (ai/client.py), em versao curta.
-SISTEMA = ("Você é a Friday, assistente pessoal do Senhor. Responda em português, seja conciso e direto. "
+SISTEMA = ("Você é a Sexta-Feira, assistente pessoal do Senhor. Responda em português, seja conciso e direto. "
            "Chame o usuário de 'Senhor'.")
 MIN_EXEMPLOS = 10
 

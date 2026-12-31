@@ -1,8 +1,8 @@
 """Voz do dono: "aprende a minha voz" e ela passa a separar o Senhor da TV e das visitas.
 
 A escuta do PC (voice_v2/escuta_local) pergunta aqui de quem e cada fala:
-  - outra voz sem "Friday", no meio da conversa: ignorada;
-  - outra voz com "Friday": responde o que e comum;
+  - outra voz sem "Sexta-Feira", no meio da conversa: ignorada;
+  - outra voz com "Sexta-Feira": responde o que e comum;
   - outra voz pedindo algo que exige confirmacao, ou dizendo o "sim": recusada, e o
     Senhor pode confirmar digitando na tela.
 So RESTRINGE: nao libera nada e nao substitui nenhuma confirmacao, porque uma gravacao
@@ -36,11 +36,11 @@ from services.ferramentas import CATALOGO, Resultado, ferramenta
 log = logging.getLogger("jarvis.extras.voz_do_dono")
 router = APIRouter()
 
-FRASES = ("Friday, quero saber como vai ficar o tempo amanhã.",
+FRASES = ("Sexta-Feira, quero saber como vai ficar o tempo amanhã.",
           "Abre a minha lista de tarefas e toca uma música calma.",
           "Hoje eu trabalhei bastante e preciso descansar um pouco.",
           "Me lembra de ligar para o banco na sexta às dez horas.",
-          "Friday, sim, eu confirmo.")           # ela vai ouvir justo isto nas confirmacoes
+          "Sexta-Feira, sim, eu confirmo.")           # ela vai ouvir justo isto nas confirmacoes
 _ORDINAL = ("Primeira", "Segunda", "Terceira", "Quarta", "Quinta")
 ESPERA_S = 90.0            # sem ouvir a frase, o cadastro termina sozinho
 MIN_VOZ_S = 0.8            # menos que isso nao descreve a voz de ninguem
@@ -197,7 +197,7 @@ def decidir(cmd: str, tipo: str, v: Voz | None) -> tuple[str, str]:
         _recusada = {"cmd": cmd if tipo == "pedido" else "", "ate": time.time() + RECUSA_S}
     log.info("[VOZ] pedido que exige o dono recusado (%s, %.2f)", v.quem, v.nota)     # nunca o texto
     if v.quem == "curta":
-        return "", "Foi curto demais para eu reconhecer a sua voz. Diga “Friday, sim, eu confirmo”, ou digite “sim” na tela."
+        return "", "Foi curto demais para eu reconhecer a sua voz. Diga “Sexta-Feira, sim, eu confirmo”, ou digite “sim” na tela."
     porque = "Não tenho certeza de que é a voz do senhor" if v.quem == "duvida" else "Não reconheci a voz do senhor"
     return "", f"{porque}, então não fiz. Se for o senhor, digite “sim” na tela."
 
@@ -407,7 +407,7 @@ def _estado() -> tuple[str, str]:
         return ("Tenho o cadastro, mas o modelo de voz mudou e ele não vale mais. Diga “aprende a minha voz” de novo, senhor.",) * 2
     quando = time.strftime("%d/%m/%Y", time.localtime(s["em"]))
     return (f"**Reconheço a sua voz**, senhor (aprendi em {quando}).\n"
-            "- Outra voz sem “Friday”: ignoro.\n- Outra voz com “Friday”: respondo o que é comum.\n"
+            "- Outra voz sem “Sexta-Feira”: ignoro.\n- Outra voz com “Sexta-Feira”: respondo o que é comum.\n"
             "- O que pede confirmação: só com a sua voz, ou digitando na tela.\n\n"
             + (FRACO + " " if s["modo"] == "simples" else "") + AVISO,
             "Reconheço, senhor, mas " + ("de um jeito simples, que confunde vozes parecidas. " if s["modo"] == "simples" else "")
@@ -443,6 +443,6 @@ def estado() -> dict:
 
 
 async def laco() -> None:
-    """Carrega o modelo antes do primeiro "Friday"."""
+    """Carrega o modelo antes do primeiro "Sexta-Feira"."""
     if cadastrado():
         await asyncio.to_thread(vz.tipo)

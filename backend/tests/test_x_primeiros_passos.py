@@ -73,7 +73,7 @@ def test_um_que_quebra_nao_derruba_os_outros(monkeypatch):
 
 
 @pytest.mark.parametrize("frase, alvo", [
-    ("o que falta configurar?", ""), ("Friday, o que ainda falta configurar em você?", ""), ("falta configurar alguma coisa?", ""),
+    ("o que falta configurar?", ""), ("Sexta-Feira, o que ainda falta configurar em você?", ""), ("falta configurar alguma coisa?", ""),
     ("quais recursos estão ligados?", ""), ("mostra os primeiros passos", ""),
     ("como configuro o e-mail?", "email"), ("como eu ativo a agenda?", "agenda"), ("como faço para configurar a casa inteligente?", "casa"),
 ])

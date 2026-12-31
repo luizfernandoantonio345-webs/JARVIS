@@ -31,6 +31,7 @@ import time
 import unicodedata
 from pathlib import Path
 from utils.texto import sem_acento
+from core.identidade import chamado
 
 log = logging.getLogger("jarvis.caderno")
 
@@ -78,7 +79,7 @@ def _conn() -> sqlite3.Connection:
 
 
 def _norm(texto: str) -> str:
-    t = sem_acento((texto or "").lower())
+    t = sem_acento(chamado(texto or "").lower())
     t = re.sub(r"\b(ei|ok|oi|hey)?\s*(?:friday|jarvis)\b", " ", t)
     t = re.sub(r"[^\w\s]", " ", t)
     return re.sub(r"\s+", " ", t).strip()

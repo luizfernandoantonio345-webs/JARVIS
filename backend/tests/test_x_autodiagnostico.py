@@ -310,7 +310,7 @@ def test_ronda_nunca_abre_processo_que_mata_ou_reinicia(monkeypatch, falas):
 
 # ── Conversa ─────────────────────────────────────────────────────────────────
 
-SIM = ["você está bem?", "Friday, você está bem?", "se diagnostica", "faz um autodiagnóstico", "tudo certo com você?",
+SIM = ["você está bem?", "Sexta-Feira, você está bem?", "se diagnostica", "faz um autodiagnóstico", "tudo certo com você?",
        "o que está com defeito?", "tem algo errado com você?", "por que você está lenta?", "você tá muito lenta hoje",
        "por que você está demorando tanto pra responder?", "que versão você está rodando?", "de onde você está rodando?"]
 NAO = ["tudo bem?", "eu não estou bem", "por que a internet está lenta?", "como está meu microfone?", "o que está errado?",
@@ -331,7 +331,7 @@ def test_nao_rouba_a_conversa(q):
 
 def test_voce_esta_bem_pela_conversa(monkeypatch):
     usar(monkeypatch, item(), item(nome="voz"))
-    r = cs.coletar(cs.responder("Friday, você está bem?", "diag1"))
+    r = cs.coletar(cs.responder("Sexta-Feira, você está bem?", "diag1"))
     assert "Estou bem, senhor" in r["response"] and "2 checagens" in r["response"]
 
 
@@ -390,3 +390,13 @@ def test_medida_do_modelo_sai_dos_numeros_do_ollama(monkeypatch):
     monkeypatch.setattr("requests.post", lambda *a, **k: resposta)
     m = lentidao._modelo()
     assert "40 pedaços" in m.texto and "5,0 s para carregar" in m.causa
+
+
+def test_rosto_parado_aparece_no_diagnostico():
+    """"O rosto trava": a janela conta quanto tempo ficou sem desenhar."""
+    d = {"id": "janela-r", "endereco": "localhost", "ws": True, "mic": True, "bloqueada": False, "versoes": [], "falas": []}
+    janelas.batida({**d, "rosto": {"fps": 30, "pior": 120}}, "127.0.0.1")
+    assert janelas.checar().estado == base.OK
+    janelas.batida({**d, "rosto": {"fps": 4, "pior": 5200}}, "127.0.0.1")
+    r = janelas.checar()
+    assert r.estado == base.ATENCAO and "parou por 5 segundos" in r.significa

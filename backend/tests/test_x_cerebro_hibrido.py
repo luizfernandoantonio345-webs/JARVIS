@@ -139,7 +139,7 @@ def test_outro_extra_que_sabe_responder_vem_antes(claude, sessao, monkeypatch):
 # ── pedido explicito ─────────────────────────────────────────────────────────
 
 def test_pedido_explicito_ja_e_a_permissao(claude, sessao):
-    evs = list(cs.responder("Friday, pergunta pro Claude o que é um CRDT", sessao))
+    evs = list(cs.responder("Sexta-Feira, pergunta pro Claude o que é um CRDT", sessao))
     assert evs[0]["type"] == "step" and evs[0]["texto"] == "Perguntando ao Claude"
     assert claude.pedidos[0]["messages"][0]["content"] == "o que é um CRDT"
     turbo = next(e for e in evs if e["type"] == "turbo")

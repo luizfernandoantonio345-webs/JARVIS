@@ -174,7 +174,7 @@ def pesquisar(t: Tarefa, tema: str) -> dict:
     rel = _relatorio(tema, buscas, resumo, fontes, sem_nada)
     try:
         arquivo = str(salvar(tema, rel))
-        onde = f"Salvo em Notas da Friday/Pesquisas/{Path(arquivo).name}"
+        onde = f"Salvo em Notas da Sexta-Feira/Pesquisas/{Path(arquivo).name}"
     except OSError as e:
         log.warning("[SEGUNDO] relatorio nao salvo: %s", e)
         arquivo, onde = "", "Não consegui salvar nas notas; o relatório está só aqui."
@@ -185,7 +185,7 @@ def pesquisar(t: Tarefa, tema: str) -> dict:
 
 
 def _relatorio(tema: str, buscas: list[str], resumo: list[str], fontes: list[dict], sem_nada: list[str]) -> str:
-    li = [f"# Pesquisa: {tema}", "", f"Feita pela Friday em {datetime.now():%d/%m/%Y às %H:%M}. Só entra o que as páginas dizem.",
+    li = [f"# Pesquisa: {tema}", "", f"Feita pela Sexta-Feira em {datetime.now():%d/%m/%Y às %H:%M}. Só entra o que as páginas dizem.",
           "", "## Resumo", "", *(f"- {f}" for f in resumo), "", "## O que cada fonte diz"]
     for i, x in enumerate(fontes, 1):
         li += ["", f"### [{i}] {x['titulo']}", "", *(f"- {f}" for f in x["fatos"])]
@@ -197,7 +197,7 @@ def _relatorio(tema: str, buscas: list[str], resumo: list[str], fontes: list[dic
 
 
 def salvar(tema: str, texto: str) -> Path:
-    """Notas da Friday/Pesquisas/<tema> <data>.md, sem nunca passar por cima de outra."""
+    """Notas da Sexta-Feira/Pesquisas/<tema> <data>.md, sem nunca passar por cima de outra."""
     from services import base_pessoal as bp
     pasta = bp.pasta_notas() / "Pesquisas"
     pasta.mkdir(parents=True, exist_ok=True)

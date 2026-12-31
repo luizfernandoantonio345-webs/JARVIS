@@ -1,7 +1,7 @@
 """
-Prova fixa da Friday (docs/v6/ROADMAP.md, item 11).
+Prova fixa da Sexta-Feira (docs/v6/ROADMAP.md, item 11).
 
-Faz as perguntas de prova.json ao /chat/stream de uma Friday rodando, confere
+Faz as perguntas de prova.json ao /chat/stream de uma Sexta-Feira rodando, confere
 cada resposta com regras fixas (sem modelo julgando modelo) e salva o
 resultado em backend/data/provas/. Sessoes "prova-..." nao viram memoria,
 historico nem caderno.

@@ -315,7 +315,7 @@ def test_voz(conn):
     r = commands.interceptar("minhas notificações do github")
     assert r.comando == "conexoes_github" and "Nenhuma conexão de github" in r.texto
     conn["service"].create("github", "gh", {"token": TOKEN})
-    r = commands.interceptar("Friday, minhas notificações do github")
+    r = commands.interceptar("Sexta-Feira, minhas notificações do github")
     assert r.texto == "1 notificações no GitHub. As mais recentes: Fix bug em jarvis."
     assert r.ui == {"type": "navigate", "page": "connections"}
     assert commands.interceptar("abrir as conexões").comando == "conexoes_abrir"

@@ -1,5 +1,5 @@
 """
-Friday Security Routes — Dashboard e controle de segurança.
+Sexta-Feira Security Routes — Dashboard e controle de segurança.
 
 Endpoints:
   GET  /security/status          — status do health middleware (coexiste)

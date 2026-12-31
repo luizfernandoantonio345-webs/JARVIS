@@ -1,5 +1,5 @@
 """
-Friday Threat Detector — Sistema de defesa ativa em tempo real.
+Sexta-Feira Threat Detector — Sistema de defesa ativa em tempo real.
 
 Detecta e reage a:
   - Brute force (tentativas repetidas de token inválido)

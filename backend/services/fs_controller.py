@@ -1,5 +1,5 @@
 """
-FSController — safe filesystem operations for Friday.
+FSController — safe filesystem operations for Sexta-Feira.
 
 Security model:
   - All operations restricted to WORKSPACE_DIR

@@ -1,5 +1,5 @@
 /*
- * Painel de detalhes: o que a Friday diz que "esta na tela" aparece aqui.
+ * Painel de detalhes: o que a Sexta-Feira diz que "esta na tela" aparece aqui.
  *
  * Usa o painel grande que ja existe (#richPanel) com:
  *   - os passos ao vivo (pesquisando, lendo cada site, escrevendo);

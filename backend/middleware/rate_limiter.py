@@ -1,5 +1,5 @@
 """
-Rate limiting middleware for Friday.
+Rate limiting middleware for Sexta-Feira.
 Prevents abuse of API endpoints.
 """
 import time

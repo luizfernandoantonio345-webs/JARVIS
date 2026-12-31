@@ -77,7 +77,7 @@ def no_banco():
 @pytest.mark.parametrize("q", [
     SEMANA, ENTREVISTA,
     "prepara minha entrevista de sexta: marca revisão, separa meu currículo e anota os tópicos",
-    "Friday, me lembra da reunião às 10h, procura o contrato da Gabriela e adiciona a tarefa revisar o contrato",
+    "Sexta-Feira, me lembra da reunião às 10h, procura o contrato da Gabriela e adiciona a tarefa revisar o contrato",
     "organiza meu dia:\n- 8h academia\n- 10h reunião\n- 15h dentista",
     "em etapas: procura meu currículo, lê ele e anota o que falta",
     "você pode marcar a reunião às 10h, procurar o contrato e anotar os pontos principais?",
@@ -101,7 +101,7 @@ def test_dia_da_entrevista_nao_e_o_dia_da_revisao():
     "preciso marcar dentista, buscar meu irmão, anotar os gastos e procurar emprego", "o que é um plano de estudos?",
     "ontem marquei o dentista, procurei o contrato e anotei tudo", "prepara minha apresentação: introdução, meio e conclusão",
     "escreve um e-mail, marca o assunto, anota o destinatário e procura erros", "qual a previsão do tempo para sexta?",
-    "guarda que meu tênis é 42", "```\nmarca x, procura y, anota z\n```", "bom dia, tudo certo por aí hoje, Friday?",
+    "guarda que meu tênis é 42", "```\nmarca x, procura y, anota z\n```", "bom dia, tudo certo por aí hoje, Sexta-Feira?",
 ])
 def test_pedido_simples_nao_vira_plano(q):
     assert not portao.grande(q)

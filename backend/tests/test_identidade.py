@@ -1,18 +1,19 @@
-"""Friday: nome, voz e os comandos com o nome novo e o antigo."""
+"""Sexta-Feira: nome, voz e os comandos com o nome novo e o antigo."""
 import asyncio
 import time
 
 import numpy as np
 import pytest
 
+from core.identidade import chamado
 from voice_v2 import escuta_local as el
 from voice_v2 import stt_precise
 
-NOMES = ["Friday", "JARVIS"]
+NOMES = ["Sexta-Feira", "Friday", "JARVIS"]
 
 
 @pytest.mark.parametrize("fala,chamou,cmd", [
-    ("Friday, volume 30.", True, "volume 30"),
+    ("Sexta-Feira, volume 30.", True, "volume 30"),
     ("Ei, Fraidei, que horas são?", True, "que horas são"),
     ("JARVIS, pausa", True, "pausa"),
     ("Javas, que horas são?", True, "que horas são"),       # log real de 30/12
@@ -32,8 +33,8 @@ def test_regras_valem_para_os_dois_nomes(nome):
     assert (entender(f"bom dia {nome}") or {}).get("intent") == "rotina"
     assert normalizar(f"{nome}, modo foco!") == "modo foco"
     assert chat_service._expressao_matematica(f"{nome}, quanto é 2 + 2") == "2 + 2"
-    assert construtor._RE_ABRIR.match(f"{nome.lower()} abre o site da loja")
-    assert lembretes._FEITO.fullmatch(f"feito {nome.lower()}")
+    assert construtor._RE_ABRIR.match(chamado(f"{nome}, abre o site da loja").lower().replace(",", ""))
+    assert lembretes._FEITO.fullmatch(chamado(f"feito {nome}").lower())
     assert habilidades
 
 
@@ -56,12 +57,12 @@ def test_persona_no_feminino():
     from core.jarvis_persona import _build_main_prompt
     longa = _build_main_prompt()
     curta = JarvisAIClient._compress_for_local([{"role": "system", "content": longa}, {"role": "user", "content": "oi"}])
-    assert "Friday" in longa and curta[0]["content"].startswith("Você é a Friday")
+    assert "Sexta-Feira" in longa and curta[0]["content"].startswith("Você é a Sexta-Feira")
 
 
 def test_tela_sem_mistura_de_versoes(client):
     html = client.get("/").text
-    assert "<title>F.R.I.D.A.Y.</title>" in html and "JARVIS" not in html
+    assert "<title>SEXTA-FEIRA</title>" in html and "JARVIS" not in html
     assert "/static/app.js?v=" in html
     assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
 
@@ -100,10 +101,10 @@ def test_nome_ouvido_na_previa_vale_na_frase_inteira(monkeypatch):
 
 
 @pytest.mark.parametrize("dizendo,ouvido,feito", [
-    ("São 16h31, senhor.", "Friday, o que é Python?", ["o que é Python"]),
-    ("Para confirmar, diga: Friday, autorizo.", "Friday, autorizo.", []),
-    ("Eu sou a Friday, sua assistente pessoal.", "Friday, sua assistente pessoal.", []),
-    ("", "Friday, o que é Python?", []),                    # nao sabe o que dizia: nao arrisca
+    ("São 16h31, senhor.", "Sexta-Feira, o que é Python?", ["o que é Python"]),
+    ("Para confirmar, diga: Sexta-Feira, autorizo.", "Sexta-Feira, autorizo.", []),
+    ("Eu sou a Sexta-Feira, sua assistente pessoal.", "Sexta-Feira, sua assistente pessoal.", []),
+    ("", "Sexta-Feira, o que é Python?", []),                    # nao sabe o que dizia: nao arrisca
 ])
 def test_pergunta_por_cima_da_fala(monkeypatch, dizendo, ouvido, feito):
     def falando(e):

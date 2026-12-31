@@ -1,5 +1,5 @@
 """
-Friday Guardian — Orquestrador de segurança e auto-defesa.
+Sexta-Feira Guardian — Orquestrador de segurança e auto-defesa.
 
 Conecta AuthManager + ThreatDetector e define a resposta automática:
   - Recebe eventos do ThreatDetector
@@ -37,7 +37,7 @@ _ROTAS_CONVERSA = frozenset({"/chat", "/chat/", "/chat/stream", "/chat/process",
 
 class JarvisGuardian:
     """
-    Ponto central de segurança da Friday.
+    Ponto central de segurança da Sexta-Feira.
     Instancia auth + detector e coordena as respostas a ameaças.
     """
 
@@ -52,7 +52,7 @@ class JarvisGuardian:
         self._started_at = time.time()
         self._lockdown = False  # Modo lockdown — rejeita tudo exceto /health
         self._last_alert_time: dict[str, float] = {}  # dedup de alertas WS
-        log.info("[GUARDIAN] Defesas da Friday ativas.")
+        log.info("[GUARDIAN] Defesas da Sexta-Feira ativas.")
 
     # ── WebSocket alertas ──────────────────────────────────────────────────────
 

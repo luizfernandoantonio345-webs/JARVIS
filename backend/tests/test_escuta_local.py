@@ -1,4 +1,4 @@
-"""Escuta local da palavra Friday (sem Chrome/Google)."""
+"""Escuta local da palavra Sexta-Feira (sem Chrome/Google)."""
 from __future__ import annotations
 
 import asyncio
@@ -11,10 +11,10 @@ from voice_v2 import escuta_local as el
 
 
 @pytest.mark.parametrize("texto,chamado,cmd", [
-    ("Friday, toca Coldplay.", True, "toca Coldplay"),
-    ("Friday.", True, ""),
-    ("Ei, Friday, que horas são?", True, "que horas são"),
-    ("JavaScript, abre o Visual Studio.", True, "abre o Visual Studio"),   # Whisper ouvindo "Friday"
+    ("Sexta-Feira, toca Coldplay.", True, "toca Coldplay"),
+    ("Sexta-Feira.", True, ""),
+    ("Ei, Sexta-Feira, que horas são?", True, "que horas são"),
+    ("JavaScript, abre o Visual Studio.", True, "abre o Visual Studio"),   # Whisper ouvindo "Sexta-Feira"
     ("E agora vamos para as notícias do esporte.", False, ""),
     ("O que é JavaScript?", False, ""),
 ])
@@ -117,32 +117,32 @@ def _rodar_com(monkeypatch, falas, espera=0.6, antes=None):
 
 
 def test_frase_completa_executa_na_hora(monkeypatch):
-    assert _rodar_com(monkeypatch, ["Friday, abre o spotify"]) == ["abre o spotify"]
+    assert _rodar_com(monkeypatch, ["Sexta-Feira, abre o spotify"]) == ["abre o spotify"]
 
 
 def test_continuacao_junta_sem_repetir_o_nome(monkeypatch):
-    feitos = _rodar_com(monkeypatch, ["Friday, pesquisa pra mim o preço do", "dólar hoje"])
+    feitos = _rodar_com(monkeypatch, ["Sexta-Feira, pesquisa pra mim o preço do", "dólar hoje"])
     assert feitos == ["pesquisa pra mim o preço do dólar hoje"]
 
 
 def test_sem_continuacao_executa_o_que_ouviu(monkeypatch):
-    assert _rodar_com(monkeypatch, ["Friday, me fala sobre o"]) == ["me fala sobre o"]
+    assert _rodar_com(monkeypatch, ["Sexta-Feira, me fala sobre o"]) == ["me fala sobre o"]
 
 
-# ── a propria voz da Friday ──────────────────────────────────────────────────
+# ── a propria voz da Sexta-Feira ──────────────────────────────────────────────────
 
 def _falando(e):
     e.voz("tocando")
     e.voz_desde -= 5   # comecou a falar antes do trecho
 
 def test_voz_do_jarvis_nao_vira_comando(monkeypatch):
-    feitos = _rodar_com(monkeypatch, ["Friday, seu assistente, às suas ordens."],
+    feitos = _rodar_com(monkeypatch, ["Sexta-Feira, seu assistente, às suas ordens."],
                         antes=_falando)
     assert feitos == []
 
 
 def test_jarvis_para_interrompe_a_fala(monkeypatch):
-    assert _rodar_com(monkeypatch, ["Friday, para!"], antes=_falando) == ["para"]
+    assert _rodar_com(monkeypatch, ["Sexta-Feira, para!"], antes=_falando) == ["para"]
 
 
 def test_depois_do_fim_volta_ao_normal(monkeypatch):
@@ -151,7 +151,7 @@ def test_depois_do_fim_volta_ao_normal(monkeypatch):
         e.voz("fim")
         e.voz_ate = time.time() - 5   # o eco ja passou
         e.voz_desde = e.voz_ate - 3
-    assert _rodar_com(monkeypatch, ["Friday, abre o spotify"], antes=antes) == ["abre o spotify"]
+    assert _rodar_com(monkeypatch, ["Sexta-Feira, abre o spotify"], antes=antes) == ["abre o spotify"]
 
 
 def test_intervalo_da_voz(monkeypatch):
@@ -174,3 +174,75 @@ def test_intervalo_da_voz(monkeypatch):
     e.voz("tocando")                              # nova fala: novo inicio
     assert e.voz_desde == 1020
     assert not e.sobre_a_voz(1010, 1015)
+
+
+# ── som de fundo (log real de 30/12: "que horas sao?" levou 11 s) ────────────
+
+def _com_musica(voz_s: float, total_s: float) -> np.ndarray:
+    """Musica que varia o tempo todo: a energia nunca fica 1,1 s abaixo do limite."""
+    rng = np.random.default_rng(3)
+    n = int(el.SR * total_s)
+    t = np.arange(n) / el.SR
+    fundo = rng.normal(0, 0.05, n) * (0.15 + np.abs(np.sin(2 * np.pi * 0.9 * t)))
+    return np.concatenate([rng.normal(0, 0.002, el.SR * 2), fundo]).astype(np.float32)
+
+
+def _cortar_vigiado(x, voz_ate: float):
+    """Como a escuta: a cada pedido do segmentador, o detector diz onde a voz acabou."""
+    seg, trechos, comeco = el.Segmentador(), [], None
+    for i in range(0, len(x) - el.BLOCO, el.BLOCO):
+        r = seg.bloco(x[i:i + el.BLOCO])
+        if seg.falando and comeco is None:
+            comeco = i / el.SR - el.PRE_ROLL_S
+        if seg.vigia:
+            (fala, audio), seg.vigia = seg.vigia, None
+            total = len(audio) / el.SR
+            inicio = seg.dur - total
+            seg.ouvi(fala, max(0.0, min(total, voz_ate - inicio)) if voz_ate else 0.0, total)
+        if r is not None:
+            trechos.append(len(r) / el.SR)
+    return trechos
+
+
+def test_musica_de_fundo_nao_segura_a_resposta():
+    x = _com_musica(2.5, 12)
+    assert not _cortar(x) or _cortar(x)[0] > 8                 # so pela energia: espera quase tudo
+    trechos = _cortar_vigiado(x, voz_ate=2.5)
+    assert trechos and trechos[0] <= 2.5 + el.PAUSA_FIM_S + el.VIGIA_S + 0.2
+
+
+def test_barulho_sem_voz_e_largado_e_nao_vira_trecho():
+    assert _cortar_vigiado(_com_musica(0, 8), voz_ate=0) == []
+
+
+def test_resposta_atrasada_do_detector_nao_corta_a_frase():
+    seg = el.Segmentador()
+    x = _com_musica(9, 6)
+    for i in range(0, len(x) - el.BLOCO, el.BLOCO):
+        assert seg.bloco(x[i:i + el.BLOCO]) is None or seg.dur > 5
+        if seg.falando and seg.dur < 1.2:
+            seg.ouvi(seg.fala_id, 1.0, 1.0)                    # respondeu uma vez, com voz ate o fim, e atrasou
+    seg.ouvi(seg.fala_id - 1, 0.5, 5.0)                        # resposta de outra fala: ignorada
+    assert not seg._voz or seg._voz[1] < 5
+
+
+def test_frase_igual_em_duas_previas_fecha():
+    e = el.EscutaLocal(None, None)
+    r = {"accepted": True, "text": "Sexta-feira, que horas são?", "confidence": 0.71}
+    assert not e._frase_firme(1, r)
+    assert not e._frase_firme(1, r)                            # cedo demais
+    e._dito = (1, e._dito[1], e._dito[2] - 1)
+    assert e._frase_firme(1, r)
+    e._dito = (1, e._dito[1], e._dito[2] - 1)
+    assert not e._frase_firme(2, r)                            # outra fala
+    assert not e._frase_firme(2, {**r, "text": "me passa o sal"})
+    assert not e._frase_firme(2, {**r, "text": "Sexta-feira, me fala sobre o"})
+
+
+def test_detector_de_verdade():
+    pytest.importorskip("faster_whisper")
+    from _vozes import DONO, falar
+    rng = np.random.default_rng(0)
+    assert el.fala_ate(rng.normal(0, 0.02, el.SR * 3).astype(np.float32)) == 0.0
+    ate = el.fala_ate(falar(DONO, s=2.0, silencio=(0.3, 2.0)))
+    assert ate == 0.0 or ate < 3.2                             # voz sintetica: se ouvir, tem de parar no fim dela

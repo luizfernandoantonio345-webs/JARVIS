@@ -131,7 +131,7 @@ _PROVAVEL = re.compile(
     r"erro (?:a[oa]|n[ao]|de|interno|fatal|inesperado)\b|\b(?:erro|error|falha)\s?:|nao foi possivel|parou de funcionar|nao esta respondendo|"
     r"algo deu errado|something went wrong|not recognized|is not defined|undefined reference|not found$|timed? ?out")
 _TALVEZ = re.compile(r"\b(?:erro|error|falha|exception)\b")
-# codigo no editor, contadores zerados e a propria conversa da Friday aberta na tela
+# codigo no editor, contadores zerados e a propria conversa da Sexta-Feira aberta na tela
 _NAO_E = re.compile(r"^\W*(?:except|raise|class|catch|throw|import|from|def|if|return|assert|with|#|//)\b.*|\b(?:0|no|sem|zero|nenhum) (?:errors?|erros?|falhas?|failed)\b|"
                     r"\b0 failed\b|que erro|qual (?:e )?(?:o )?erro|li na tela|esse erro")
 

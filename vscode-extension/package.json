@@ -1,7 +1,7 @@
 {
   "name": "jarvis-vscode",
-  "displayName": "F.R.I.D.A.Y.",
-  "description": "Chat com a Friday local na barra lateral do VSCode e perguntas sobre o código selecionado.",
+  "displayName": "SEXTA-FEIRA",
+  "description": "Chat com a Sexta-Feira local na barra lateral do VSCode e perguntas sobre o código selecionado.",
   "version": "0.3.0",
   "publisher": "luiz",
   "private": true,
@@ -21,7 +21,7 @@
       "activitybar": [
         {
           "id": "jarvis",
-          "title": "Friday",
+          "title": "Sexta-Feira",
           "icon": "media/jarvis.svg"
         }
       ]
@@ -38,30 +38,30 @@
     "commands": [
       {
         "command": "jarvis.perguntarSelecao",
-        "title": "Perguntar à Friday sobre a seleção",
-        "category": "Friday"
+        "title": "Perguntar à Sexta-Feira sobre a seleção",
+        "category": "Sexta-Feira"
       },
       {
         "command": "jarvis.novaConversa",
         "title": "Nova conversa",
-        "category": "Friday",
+        "category": "Sexta-Feira",
         "icon": "$(add)"
       },
       {
         "command": "jarvis.abrirInterface",
         "title": "Abrir a interface completa",
-        "category": "Friday",
+        "category": "Sexta-Feira",
         "icon": "$(link-external)"
       },
       {
         "command": "jarvis.definirToken",
         "title": "Conectar com o link de acesso",
-        "category": "Friday"
+        "category": "Sexta-Feira"
       },
       {
         "command": "jarvis.focar",
         "title": "Abrir o chat",
-        "category": "Friday"
+        "category": "Sexta-Feira"
       }
     ],
     "menus": {
@@ -104,18 +104,18 @@
       }
     ],
     "configuration": {
-      "title": "Friday",
+      "title": "Sexta-Feira",
       "properties": {
         "jarvis.url": {
           "type": "string",
           "default": "http://localhost:8000",
-          "description": "Endereço da Friday. No próprio PC não precisa de token."
+          "description": "Endereço da Sexta-Feira. No próprio PC não precisa de token."
         },
         "jarvis.token": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Obsoleto: fica em texto puro no settings.json. Prefira o comando **Friday: Conectar com o link de acesso**, que guarda no cofre de senhas.",
-          "deprecationMessage": "Use o comando \"Friday: Conectar com o link de acesso\"."
+          "markdownDescription": "Obsoleto: fica em texto puro no settings.json. Prefira o comando **Sexta-Feira: Conectar com o link de acesso**, que guarda no cofre de senhas.",
+          "deprecationMessage": "Use o comando \"Sexta-Feira: Conectar com o link de acesso\"."
         },
         "jarvis.maxCaracteresSelecao": {
           "type": "number",

@@ -110,7 +110,7 @@ VENDAS = [["Relatório de vendas"], ["Data", "Cliente", "Valor", "Desconto"],
 
 def test_total_da_coluna_sem_modelo(modelo):
     assert soltar("vendas.xlsx", xlsx({"Jan": VENDAS}))["resumo"] == "4 linhas"
-    r = pergunta("Friday, qual o total da coluna valor?")
+    r = pergunta("Sexta-Feira, qual o total da coluna valor?")
     assert "é 350,50." in r and "Fonte: vendas.xlsx" in r and "total da própria planilha" in r
     assert not modelo.pedidos
     assert "é 116,83." in pergunta("qual a média da coluna Valor")
@@ -358,7 +358,7 @@ def test_talvez_sem_resposta_volta_para_a_conversa(modelo):
 def test_esquece_o_arquivo(modelo):
     soltar("a.txt", b"um")
     soltar("b.txt", b"dois")
-    assert "Apaguei b.txt" in pergunta("Friday, esquece o arquivo") and [m["nome"] for m in guarda.lista(S)] == ["a.txt"]
+    assert "Apaguei b.txt" in pergunta("Sexta-Feira, esquece o arquivo") and [m["nome"] for m in guarda.lista(S)] == ["a.txt"]
     soltar("c.txt", b"tres")
     assert "2 arquivos" in pergunta("apaga os arquivos") and not guarda.pasta(S).exists()
 

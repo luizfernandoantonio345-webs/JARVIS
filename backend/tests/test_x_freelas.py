@@ -187,7 +187,7 @@ def test_pagou_e_desfaz():
 
 
 @pytest.mark.parametrize("frase,saldo", [
-    ("a Ana me pagou R$ 750,00 ontem", 75000), ("Friday, a Ana fez um pix de 300 reais", 120000), ("recebi 500 da Ana", 100000),
+    ("a Ana me pagou R$ 750,00 ontem", 75000), ("Sexta-Feira, a Ana fez um pix de 300 reais", 120000), ("recebi 500 da Ana", 100000),
     ("a Ana pagou tudo", 0), ("a Ana pagou a primeira parcela", 75000), ("a Ana pagou metade", 75000), ("a Anna pagou 750 do site", 75000),
     ("a Ana transferiu mil e duzentos pra mim no pix", 30000), ("a Ana pagou 2 parcelas", 0), ("recebi 100 reais da Ana dia 28", 140000)])
 def test_formas_de_pagar(frase, saldo):

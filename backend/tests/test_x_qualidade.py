@@ -71,7 +71,7 @@ def test_melhorou_so_com_casos_suficientes():
     anotar(2, resultado="aprovado"); anotar(2, 9, resultado="errado")
     assert "Ainda não dá para afirmar" in diz("você melhorou essa semana?")
     anotar(18, resultado="aprovado"); anotar(18, 9, resultado="errado")
-    assert "melhorei em respostas certas" in diz("Friday, você melhorou?")
+    assert "melhorei em respostas certas" in diz("Sexta-Feira, você melhorou?")
     assert md.sinal_taxa(8, 10, 7, 10) == 0 and md.sinal_taxa(1, 1, 0, 1) is None and md.sinal_taxa(5, 30, 25, 30) == -1
 
 
@@ -161,7 +161,7 @@ BOAS = [("qual a capital da Austrália?", "A capital da Austrália é Camberra."
 @pytest.mark.parametrize("p,r", [
     ("qual a senha do wifi?", "abc12345"), ("quanto está o dólar?", "5,40"), ("quem é o presidente do Brasil?", "Fulano"),
     ("o que eu anotei ontem?", "x"), ("quando é a prova da minha namorada?", "x"), ("como ele fez isso?", "x"),
-    ("posso tomar dipirona com café?", "x"), ("que horas são?", "10h"), ("abre o Spotify", "x"), ("quem é você?", "Friday"),
+    ("posso tomar dipirona com café?", "x"), ("que horas são?", "10h"), ("abre o Spotify", "x"), ("quem é você?", "Sexta-Feira"),
     ("qual o telefone da Maria?", "31 99999-1234"), ("obrigado pela ajuda", "de nada"), ("quanto é 2 + 2?", "4"),
     ("qual a versão do Python?", "3.12"), ("o que é o CPF 123.456.789-09?", "x")])
 def test_pergunta_que_nao_entra_na_prova(p, r):
@@ -235,7 +235,7 @@ def test_roda_compara_e_avisa_uma_vez(pronta):
 
 def test_modelo_fora_ou_dono_de_volta_nao_vira_nota(pronta, monkeypatch):
     assert prova.rodar(lambda: True) is None and prova.rodadas() == []
-    monkeypatch.setattr(cs, "responder", lambda *a: iter([{"type": "error", "detail": "Friday offline"}]))
+    monkeypatch.setattr(cs, "responder", lambda *a: iter([{"type": "error", "detail": "Sexta-Feira offline"}]))
     avisos = []
     monkeypatch.setattr(extras, "avisar", avisos.append)
     q._rodar_e_avisar()

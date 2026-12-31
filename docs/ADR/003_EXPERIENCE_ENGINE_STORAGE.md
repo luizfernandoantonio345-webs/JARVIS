@@ -2,13 +2,13 @@
 
 **Status**: Accepted  
 **Date**: May 25, 2026  
-**Participants**: Friday Development Team  
+**Participants**: Sexta-Feira Development Team  
 
 ---
 
 ## Context
 
-Friday v6.0 requires persistent memory of past interactions to:
+Sexta-Feira v6.0 requires persistent memory of past interactions to:
 - Learn user preferences over time
 - Provide personalized responses
 - Maintain conversation context across sessions
@@ -272,7 +272,7 @@ async def call_ollama_with_context(prompt: str) -> str:
     context = await memory_agent.query_context(prompt, limit=10)
     
     # 2. Prepare system prompt with context
-    system_prompt = f"""You are Friday, a helpful AI assistant.
+    system_prompt = f"""You are Sexta-Feira, a helpful AI assistant.
     
 Based on past interactions with the user:
 
@@ -436,5 +436,5 @@ memory_lock_waits           # Database lock contentions
 
 ---
 
-**Approved by**: Friday Development Team  
+**Approved by**: Sexta-Feira Development Team  
 **Last Updated**: May 25, 2026

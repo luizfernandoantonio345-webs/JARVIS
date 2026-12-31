@@ -2,7 +2,7 @@
 
 O reconhecimento do Chrome nao aceita vocabulario e troca termos em ingles
 por palavras parecidas ("o que e Python" virava "o que e pai"). Aqui o audio
-do comando (gravado no navegador depois do "Friday") passa por:
+do comando (gravado no navegador depois do "Sexta-Feira") passa por:
 
   1. Tira o nivel DC e passa-alta (80 Hz): ronco de ventilador, vibracao, rede.
   2. Reducao de ruido por mascara espectral: o perfil do ruido e estimado nos
@@ -13,7 +13,7 @@ do comando (gravado no navegador depois do "Friday") passa por:
      (Python, GitHub, Spotify...), em portugues.
   4. Filtro de confianca: audio sem fala, transcricao de baixa probabilidade
      ou as "alucinacoes" classicas do Whisper em ruido ("Legendas pela
-     comunidade Amara.org") sao recusados -> a Friday pede para repetir em
+     comunidade Amara.org") sao recusados -> a Sexta-Feira pede para repetir em
      vez de responder a outra coisa.
   5. Confianca baixa num pedido feito a ela: segunda tentativa, com limite de
      tempo, que so vale se a confianca subir (ver melhorar).
@@ -40,8 +40,7 @@ log = logging.getLogger("jarvis.stt")
 SR = 16000
 
 VOCABULARIO = (
-    # os dois nomes: so com "Friday" aqui, "JARVIS" virava "Javas" e "Jobs"
-    "Friday, JARVIS, Luiz. Python, JavaScript, TypeScript, Node, React, GitHub, Git, "
+    "Sexta-feira, Luiz. Python, JavaScript, TypeScript, Node, React, GitHub, Git, "
     "Docker, Linux, Ubuntu, VS Code, API, Ollama, GPU, Spotify, YouTube, "
     "WhatsApp, Chrome, Gmail."
 )
@@ -80,12 +79,12 @@ def _eco_do_vocabulario(texto: str) -> bool:
         return False
     if len(p) >= 2 and set(p) <= _PALAVRAS_VOCAB:
         return True
-    # "Friday, agenda" e pedido, mesmo com um projeto chamado agenda: com os nomes
+    # "Sexta-Feira, agenda" e pedido, mesmo com um projeto chamado agenda: com os nomes
     # do dono, so a lista (3 ou mais itens e nenhuma outra palavra) e eco.
     ditos = [n for n in _nomes if set(_palavras(n)) <= set(p)]
     if ditos:
         resto = set(p) - {w for n in ditos for w in _palavras(n)}
-        if resto <= _PALAVRAS_VOCAB and len(ditos) + len(resto - {"friday", "jarvis"}) >= 3:
+        if resto <= _PALAVRAS_VOCAB and len(ditos) + len(resto - {"sexta", "feira"}) >= 3:
             return True
     from collections import Counter
     palavra, n = Counter(p).most_common(1)[0]
@@ -403,7 +402,7 @@ def _modelo_cpu():
 
 
 # Detector de fala (Silero) do Whisper: 0,5 e o padrao. Quando a fala e
-# ESPERADA (depois do bipe do "Friday" ou com o botao do microfone apertado),
+# ESPERADA (depois do bipe do "Sexta-Feira" ou com o botao do microfone apertado),
 # 0,3: frase dita baixo logo apos o bipe era descartada como "sem fala" e o
 # comando sumia. A protecao contra ruido continua na confianca do texto.
 VAD_LIMIAR = 0.5
@@ -470,7 +469,7 @@ def _avaliar(segs: list) -> dict:
     if _ALUCINACOES.search(texto):
         res.update(accepted=False, reason="alucinacao")
     elif _eco_do_vocabulario(texto):
-        # Sem fala, o Whisper repete o prompt: "Friday, Friday, Friday..."
+        # Sem fala, o Whisper repete o prompt: "Sexta-Feira, Sexta-Feira, Sexta-Feira..."
         # (aconteceu de verdade em 28/11 11:03).
         res.update(accepted=False, reason="eco_do_prompt")
     elif logprob < MIN_AVG_LOGPROB:
@@ -558,7 +557,7 @@ def _com_limite(modelo, x, vad: float, beam: int, limite: float) -> list | None:
 def melhorar(dados: bytes, res: dict, esperando_fala: bool = False, previa: bool = False) -> dict:
     """Tenta de novo quando a confianca foi baixa; so troca se ela subir.
 
-    Vale so para o que foi dito a Friday: conversa e TV nao gastam a GPU. O
+    Vale so para o que foi dito a Sexta-Feira: conversa e TV nao gastam a GPU. O
     segundo ouvido recebe o audio SEM a mascara de ruido, que as vezes come
     consoantes. O modelo maior nao roda na previa: a fala ainda pode continuar."""
     modo, conf = _modo_segunda(), res.get("confidence")

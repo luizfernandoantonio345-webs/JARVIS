@@ -1,4 +1,4 @@
-"""Friday Backend — FastAPI v9.0"""
+"""Sexta-Feira Backend — FastAPI v9.0"""
 import asyncio
 import json
 import logging
@@ -31,7 +31,7 @@ logging.basicConfig(
         ),
     ]
 )
-log = logging.getLogger('Friday')
+log = logging.getLogger('Sexta-Feira')
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -65,9 +65,9 @@ CORS_ORIGINS: List[str] = (
 )
 
 app = FastAPI(
-    title='Friday v8.0',
+    title='Sexta-Feira v8.0',
     version='8.0.0',
-    description='F.R.I.D.A.Y. — assistente pessoal. Personal AI Backend.',
+    description='SEXTA-FEIRA — assistente pessoal. Personal AI Backend.',
     docs_url='/docs',
     redoc_url='/redoc',
 )
@@ -234,7 +234,7 @@ async def serve_frontend():
             pagina = f.read().replace('</body>', extras.da_tela(Path(FRONTEND_DIR)) + '\n</body>', 1)
             html = re.sub(r'/static/([\w./-]+\.(?:js|css))(?=")', _versao, pagina)
         return HTMLResponse(html, headers={'Cache-Control': 'no-cache'})
-    return {'message': 'Friday API v9.0'}
+    return {'message': 'Sexta-Feira API v9.0'}
 
 
 @app.get('/sw.js', include_in_schema=False)
@@ -347,6 +347,18 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
+@app.post('/voice/janela_nova')
+async def voice_janela_nova():
+    """O icone vai abrir uma janela: as que ja estao abertas no PC fecham."""
+    velhas = manager.janelas_locais()
+    for ws in velhas:
+        try:
+            await ws.send_json({'type': 'substituida'})
+        except Exception:
+            manager.disconnect(ws)
+    return {'janelas': len(velhas)}
+
+
 @app.post('/voice/ouvir')
 async def voice_ouvir():
     """Atalho global (Super+J): manda a interface aberta comecar a ouvir, como
@@ -377,13 +389,13 @@ def _mount_routers():
         ('routes.intro',        '/intro',         False),  # musica de abertura + saudacao
         ('routes.memory',       '/memory',        False),
         ('routes.voice',        '/voice',         False),
-        # ── Friday v7.0: Power routes ──────────────────────────────────────
+        # ── Sexta-Feira v7.0: Power routes ──────────────────────────────────────
         ('routes.investigate',  '/investigate',   False),  # OSINT: phone/IP/email
         ('routes.analyze',      '/analyze',       False),  # Code analysis + errors
         ('routes.architect',    '/architect',     False),  # System architecture planner
-        # ── Friday v8.0: Generation + Task queue ───────────────────────────
+        # ── Sexta-Feira v8.0: Generation + Task queue ───────────────────────────
         ('routes.generate',     '/generate',      False),  # Code/docs/diagrams/tests generation
-        # ── Friday v9.0: Security dashboard ───────────────────────────────────
+        # ── Sexta-Feira v9.0: Security dashboard ───────────────────────────────────
         ('routes.security',     '/security',      False),  # Auth tokens + threat dashboard
         ('routes.saude',        '/status',        False),  # Painel de saude da interface
         ('routes.push',         '/push',          False),  # Notificacoes no iPhone (Web Push)
@@ -431,7 +443,7 @@ except Exception as _v6e:
 @app.on_event('startup')
 async def startup():
     log.info('=' * 50)
-    log.info('Friday v8.0 iniciando...')
+    log.info('Sexta-Feira v8.0 iniciando...')
     log.info('Ollama: %s', _cfg.ollama_url)
 
     # Seleciona modelo por RAM (JARVIS_MODEL manual sempre tem prioridade)
@@ -476,8 +488,8 @@ async def startup():
     asyncio.create_task(_prewarm_ollama())
     asyncio.create_task(_check_model_health())
 
-    await manager.broadcast(idle_msg('Friday online. Ready, Sir.'))
-    log.info('Friday pronta.')
+    await manager.broadcast(idle_msg('Sexta-Feira online. Ready, Sir.'))
+    log.info('Sexta-Feira pronta.')
     log.info('=' * 50)
 
 
@@ -499,7 +511,7 @@ async def _falar_ao_dono(msg: str):
     if not falou_no_celular:
         try:
             from services import notificacoes
-            titulo = 'Lembrete' if msg.lower().startswith(('lembrete', 'senhor, lembrete', 'senhor, o tempo', 'hora de')) else 'Friday'
+            titulo = 'Lembrete' if msg.lower().startswith(('lembrete', 'senhor, lembrete', 'senhor, o tempo', 'hora de')) else 'Sexta-Feira'
             notificacoes.enviar_em_segundo_plano(titulo, msg)
         except Exception as e:
             log.debug('[PUSH] %s', e)
@@ -530,7 +542,7 @@ async def _init_voice():
         log.info('[VOICE] desligada (JARVIS_VOICE_ENABLED=false)')
         return
     await asyncio.sleep(2)
-    # Whisper do comando de voz ja carregado: o primeiro "Friday, ..." nao
+    # Whisper do comando de voz ja carregado: o primeiro "Sexta-Feira, ..." nao
     # paga a carga do modelo.
     if os.getenv('JARVIS_NO_DESKTOP') != '1':
         try:
@@ -646,7 +658,7 @@ async def _init_headset_pipeline():
 
             loop = asyncio.get_event_loop()
             start_wake_word(on_wake=_on_wake, loop=loop)
-            log.info('[WAKE_WORD] Engine ativo — diga "Hey Friday" para ativar')
+            log.info('[WAKE_WORD] Engine ativo — diga "Hey Sexta-Feira" para ativar')
         except Exception as e:
             log.warning('[WAKE_WORD] Não foi possível iniciar: %s', e)
 
@@ -747,7 +759,7 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
     permissoes.marcar_origem(session_id, permissoes.veio_do_pc(ws))
 
     try:
-        init_msg = idle_msg('Friday online. Awaiting your command, Sir.')
+        init_msg = idle_msg('Sexta-Feira online. Awaiting your command, Sir.')
         init_msg['session_id'] = session_id
         await ws.send_json(init_msg)
 
@@ -796,7 +808,7 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
                     # so falha de audio interessa no dia a dia; o resto e debug
                     _nivel = logging.INFO if ('"voz:erro"' in data or '"voz:bloqueado"' in data) else logging.DEBUG
                     log.log(_nivel, '[DIAG-UI] %s', data[:400])
-                    # a escuta local nao toma a voz da Friday por comando
+                    # a escuta local nao toma a voz da Sexta-Feira por comando
                     try:
                         _diag = json.loads(data)
                         _ev = str(_diag.get('ev') or '')

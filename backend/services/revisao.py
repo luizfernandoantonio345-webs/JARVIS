@@ -1,7 +1,7 @@
 """
 Revisao falada com perguntas (docs/v6/ROADMAP.md, item 8).
 
-"Friday, comecar a revisao" -> tres perguntas do tema estudado hoje (lido dos
+"Sexta-Feira, comecar a revisao" -> tres perguntas do tema estudado hoje (lido dos
 lembretes "estudar ...: tema"); as que o Senhor errou antes vem primeiro.
 Cada resposta e corrigida por palavras-chave (sem modelo: rapido e previsivel)
 e a pergunta entra na repeticao espacada (caixas de Leitner): errou -> volta

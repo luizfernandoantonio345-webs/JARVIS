@@ -39,7 +39,7 @@ CHECAVEIS = [
     "qual a capital da Austrália",
     "em que ano o homem pisou na lua?",
     "qual a altura do monte Everest?",
-    "Friday, você sabe quem inventou o telefone?",
+    "Sexta-Feira, você sabe quem inventou o telefone?",
     "que lei criou o Código de Defesa do Consumidor?",
     "em que versão do Python entrou o match case?",
     "quem é o presidente da França?",
@@ -92,7 +92,7 @@ FORA = [
     "quem ligou",
     "quanto falta para acabar",
     "quando a Gabriela mandou mensagem?",
-    "quem criou a Friday",
+    "quem criou a Sexta-Feira",
     "qual a cidade em que estou",
     "quanta água devo beber",
     "qual a primeira coisa que faço hoje",
@@ -315,7 +315,7 @@ def test_sem_duvida_responde_com_a_primeira_e_nao_pesquisa(modelo):
     r = conversa("quem descobriu o Brasil?")
     assert r["response"] == "Pedro Álvares Cabral, em 22 de abril de 1500."
     assert [p[1]["temperatura"] for p in ped] == [0, .8] and all(p[1]["num_predict"] <= 90 for p in ped)
-    assert conversa("Friday, quem descobriu o Brasil") == r and len(ped) == 2        # a segunda vez vem do cache
+    assert conversa("Sexta-Feira, quem descobriu o Brasil") == r and len(ped) == 2        # a segunda vez vem do cache
 
 
 def test_com_duvida_pesquisa_e_cita_a_fonte_certa(modelo):
