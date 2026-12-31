@@ -37,6 +37,7 @@ def _sub(nome: str) -> str:
 
 os.environ["JARVIS_MEMORY_DB_PATH"] = os.path.join(_sub("mem"), "memory.db")        # nunca o historico real
 os.environ["JARVIS_PERSISTENT_DB"] = os.path.join(_sub("pm"), "jarvis_memory.db")
+os.environ["JARVIS_CADERNO_DB"] = os.path.join(_sub("caderno"), "caderno.db")                 # nunca o caderno real
 os.environ["JARVIS_V6_DB"] = os.path.join(_sub("v6"), "v6.db")                         # nunca o historico de acoes real
 os.environ["JARVIS_TASKS_DB"] = os.path.join(_sub("tarefas"), "tasks.db")
 os.environ["JARVIS_EXTRAS_DIR"] = _sub("extras")                                    # nunca os dados dos extras
