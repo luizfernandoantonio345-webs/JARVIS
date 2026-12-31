@@ -251,3 +251,16 @@ def test_ws_v6_aceita_a_origem_da_propria_pagina(client):
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect("/ws/v6", headers={"origin": "http://site-malicioso.com"}) as ws:
             ws.receive_json()
+
+
+def test_um_pedido_de_lembrete_marca_um_so(flags, tmp_path, monkeypatch):
+    """A v6 criava o lembrete, jogava a resposta fora e o command_agent criava
+    outro igual: dois avisos, e o "desfaz" parecia nao funcionar."""
+    import productivity.voice  # noqa: F401
+    from services import chat_service, lembretes as lb
+    monkeypatch.setattr(lb, "DB", tmp_path / "l.db")
+    flags("productivity")
+    for frase in ("me lembra de pagar a zebra amanhã às 9h", "me lembra de regar a zebra em 30 minutos"):
+        chat_service.etapas_rapidas(frase, "t-um-so")
+    with lb._conn() as c:
+        assert sorted(t for t, in c.execute("SELECT texto FROM lembretes")) == ["pagar a zebra", "regar a zebra"]

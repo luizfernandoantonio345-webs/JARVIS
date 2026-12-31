@@ -430,3 +430,22 @@ def test_desligado_o_pedido_segue_como_antes(monkeypatch):
     vistos = modelo(monkeypatch, [REVISAO])
     conversa(ENTREVISTA)
     assert vistos == []
+
+
+TRES = lemb(("estudar SQL", "segunda às 19h"), ("estudar Docker", "terça às 20h"), ("estudar testes", "quarta às 19h"))
+TAREFAS = E("criar_tarefas", itens=["Estudo SQL às 19h na segunda-feira", "Estudo Docker às 20h na terça", "Estudo testes às 19h na quarta"])
+
+
+@pytest.mark.parametrize("etapas", [[TAREFAS, TRES], [TRES, TAREFAS]])
+def test_o_mesmo_item_nao_vira_tarefa_e_lembrete(etapas):
+    p = montar.validar(etapas, SEMANA)
+    assert [e.nome for e in p.etapas] == ["criar_lembretes"] and len(p.etapas[0].args["itens"]) == 3
+    assert not p.faltou
+
+
+def test_tarefa_que_nao_e_lembrete_ou_que_ele_pediu_fica():
+    outra = E("criar_tarefas", itens=["Estudo SQL segunda", "comprar caderno de estudo"])
+    p = montar.validar([outra, TRES], SEMANA + " e comprar caderno de estudo")
+    assert p.etapas[0].args["itens"] == ["comprar caderno de estudo"]
+    p = montar.validar([TAREFAS, TRES], SEMANA + ", e cria as tarefas também")
+    assert [e.nome for e in p.etapas] == ["criar_tarefas", "criar_lembretes"]

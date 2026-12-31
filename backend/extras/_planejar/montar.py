@@ -173,6 +173,26 @@ def _indices(usa: Any, novos: dict[int, int]) -> list[int]:
     return sorted({novos[n] for n in ns if n in novos})
 
 
+def _sem_repetir(p: Plano) -> None:
+    """O modelo poe "segunda SQL as 19h" como tarefa E como lembrete. O que ja
+    vai ser lembrado nao vira tarefa, a nao ser que o Senhor tenha pedido tarefa."""
+    if re.search(r"\btarefas?\b", fx._norm(p.pedido)):
+        return
+    lembrados = [ps for e in p.etapas if e.nome == "criar_lembretes" and not e.usa
+                 for i in e.args["itens"] if (ps := _palavras(str(i.get("texto") or "")))]
+    for n, e in enumerate(p.etapas):
+        if e.nome != "criar_tarefas" or e.usa:
+            continue
+        ficam = [t for t in e.args["itens"] if not any(ps <= _palavras(t) or _palavras(t) <= ps for ps in lembrados)]
+        if ficam:
+            e.args = {**e.args, "itens": ficam}
+        elif not any(n in o.usa for o in p.etapas):
+            p.etapas.pop(n)
+            for o in p.etapas:                    # as posicoes depois dela andam uma casa
+                o.usa, o.recebe = ([d - (d > n) for d in ds] for ds in (o.usa, o.recebe))
+        return                                    # JUNTA: so existe uma etapa de tarefas sem dependencia
+
+
 def validar(bruto: Any, mensagem: str, sessao: str = "", catalogo: set[str] | None = None) -> Plano:
     """O rascunho do modelo -> um plano que da para executar."""
     p = Plano(mensagem, sessao, [])
@@ -216,6 +236,7 @@ def validar(bruto: Any, mensagem: str, sessao: str = "", catalogo: set[str] | No
             continue
         novos[n] = len(p.etapas)
         p.etapas.append(Etapa(nome, args, usa, le))
+    _sem_repetir(p)
     p.faltou = esquecidos(p, mensagem)
     p.fora += [f"“{x}”" for x in p.faltou]
     return p
