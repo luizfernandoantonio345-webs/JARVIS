@@ -1,9 +1,10 @@
-"""Tom conforme a hora: de noite a voz fica mais baixa, mais lenta e mais curta.
+"""Tom conforme a hora: de noite a voz fica mais baixa e mais lenta.
 
     JARVIS_NOITE=22-7 (aceita 22:30-6:45; 0 desliga)
 
 O que o Senhor pede ("fala mais baixo", "sussurra", "voz normal") fica guardado e
-vale mais que a hora. "Modo silencioso" deixa a resposta so na tela ate "pode
+vale mais que a hora. Ela fala a resposta inteira, de dia e de noite; "fala só o
+resumo" encurta para as 2 primeiras frases ate "fala a resposta completa". "Modo silencioso" deixa a resposta so na tela ate "pode
 falar" ou o fim do periodo; lembrete e alarme falam sempre. So volume e ritmo
 mudam, dentro de limites: o timbre e sempre o mesmo e, de dia, nada muda.
 """
@@ -30,7 +31,7 @@ SUSSURRO_VOLUME, SUSSURRO_RITMO = -55, -12
 PISO_VOLUME = -60                               # abaixo disso some no ventilador do PC
 MAX_RITMO = 24
 RITMO_MIN, RITMO_MAX = -30, 35                  # no total: alem disso a voz vira caricatura
-FRASES_NOITE = 2
+FRASES_RESUMO = 2
 
 
 # ── A noite ──────────────────────────────────────────────────────────────────
@@ -98,6 +99,10 @@ def silencioso(e: dict | None = None) -> bool:
     return bool(ate) and relogio().timestamp() < float(ate)
 
 
+def so_resumo(e: dict | None = None) -> bool:
+    return (_ler() if e is None else e).get("tamanho") == "resumo"
+
+
 def _noturno(e: dict) -> bool:
     return "normal" not in e and de_noite()
 
@@ -134,6 +139,11 @@ _PEDIDOS = (
     ("normal", _rx(rf"(?:(?:volt|fal|us){_AR} )?(?:pra |para |com |a |com a |pra a )?(?:sua )?voz normal"
                    rf"|fal{_AR} normal(?:mente)?|volt{_AR} a falar normal(?:mente)?")),
     ("automatico", _rx(rf"(?:volt{_AR} )?(?:com |pra |para |a )?(?:a )?(?:voz|tom) automatic[ao]")),
+    ("resumo", _rx(rf"{_FALA} (?:so|somente|apenas) (?:com )?(?:o |um )?resumo|{_FALA} (?:menos|resumido|mais curto|mais resumido)"
+                   r"|(?:respostas?|falas?) (?:mais )?(?:curtas?|resumidas?)|seja (?:mais )?breve|(?:entra (?:no|em) )?modo resumo")),
+    ("completa", _rx(rf"{_FALA} (?:tudo|(?:a |as )?respostas? (?:completas?|inteiras?|toda)|completo|inteiro|ate o (?:fim|final))"
+                     r"|(?:as )?respostas? (?:completas?|inteiras?)|(?:nao|para de|pare de) (?:me )?(?:cort(?:a|e|ar)|resum(?:a|e|ir))(?: (?:a|as) (?:fala|respostas?))?"
+                     r"|(?:sai|saia|sair) do modo resumo")),
     ("silencio", _rx(rf"(?:(?:(?:ativ|lig|entr|coloc|us){_AR}|fi(?:ca|que|car)) (?:em |no |o )?)?modo (?:silencioso|silencio)"
                      r"|fi(?:ca|que|car) (?:quiet[ao]|calad[ao]|em silencio)|(?:mostr{_AR}|respond(?:a|e|er)) so na tela"
                      rf"|so (?:mostr{_AR}|respond(?:a|e|er)) na tela")),
@@ -174,6 +184,12 @@ def _mudar(qual: str) -> str:
     if qual == "sussurro":
         _gravar(volume=SUSSURRO_VOLUME, ritmo=SUSSURRO_RITMO)
         return "Falo bem baixinho, senhor."
+    if qual == "resumo":
+        _gravar(tamanho="resumo")
+        return "Certo, senhor. Falo só o resumo. Para ouvir tudo de novo, diga: fala a resposta completa."
+    if qual == "completa":
+        _gravar(tamanho=None)
+        return "Certo, senhor. Falo as respostas até o fim."
     if qual == "silencio":
         fim = _fim_do_periodo(relogio())
         _gravar(silencio_ate=fim.timestamp())
@@ -183,7 +199,7 @@ def _mudar(qual: str) -> str:
     fica = qual == "normal" and de_noite()
     _gravar(volume=None, ritmo=None, silencio_ate=None, normal=1 if fica else None)
     if qual == "automatico":
-        return "Voz no automático, senhor: mais baixa e curta só de noite."
+        return "Voz no automático, senhor: mais baixa só de noite."
     return ("Voz normal, senhor, mesmo de noite. Para eu voltar a baixar sozinha, diga: voz automática." if fica
             else "Voz normal, senhor.")
 
@@ -275,7 +291,7 @@ def encurtar(texto: str) -> str:
     for f in _frases(texto):
         if f.strip() in _AVISOS:
             onde, avisou = len(fica), True
-        elif len(fica) < FRASES_NOITE or _protegida(f):
+        elif len(fica) < FRASES_RESUMO or _protegida(f):
             fica.append(f)
         else:
             fora.append(f)
@@ -312,12 +328,12 @@ def ao_falar(texto: str) -> str:
     if silencioso(e):
         return texto if _e_lembrete(texto) else ""
     texto = _abertura(texto)
-    return texto if not _noturno(e) or _e_lembrete(texto) else encurtar(texto)
+    return texto if not so_resumo(e) or _e_lembrete(texto) else encurtar(texto)
 
 
 def fala_inteira(texto: str) -> str:
     """A resposta toda, antes de a tela pedir o audio frase por frase."""
-    return texto if not _noturno(_ler()) else encurtar(texto)
+    return texto if not so_resumo() else encurtar(texto)
 
 
 def voz(perfil: dict) -> dict:

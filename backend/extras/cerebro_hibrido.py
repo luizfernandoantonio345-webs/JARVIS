@@ -185,13 +185,6 @@ def _com_o_local(q: str, sessao: str, motivo: str) -> tuple[str, str]:
 
 
 def _fala(texto: str, nome: str) -> str:
-    """As primeiras frases; o resto se le na tela."""
-    limpo = re.sub(r"\s+", " ", re.sub(r"[*_`]", "", re.sub(r"```[\s\S]*?(?:```|\Z)|^\s*[#>|].*$", " ", texto, flags=re.M))).strip()
-    curta = ""
-    for frase in re.split(r"(?<=[.!?])\s+", limpo):
-        if curta and len(curta) + len(frase) > 260:
-            break
-        curta = f"{curta} {frase}".strip()
-    if not curta or len(curta) > 400:
-        return f"A resposta do {nome} está na tela, senhor."
-    return curta if curta == limpo else f"{curta} O resto está na tela, senhor."
+    """A resposta inteira, sem codigo, titulo nem tabela (ficam na tela)."""
+    limpo = re.sub(r"[*_`]", "", re.sub(r"```[\s\S]*?(?:```|\Z)|^\s*[#>|].*$", " ", texto, flags=re.M))
+    return re.sub(r"[ \t]*\n\s*", "\n", limpo).strip() or f"A resposta do {nome} está na tela, senhor."

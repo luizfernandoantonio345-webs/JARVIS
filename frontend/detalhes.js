@@ -5,8 +5,7 @@
  *   - os passos ao vivo (pesquisando, lendo cada site, escrevendo);
  *   - a resposta inteira em markdown, com as citacoes [n] virando links;
  *   - os cards das fontes (imagem, titulo, site, trecho).
- * Abre sozinho quando ha passos/fontes, quando a fala foi cortada ("Os
- * detalhes estao na tela"), quando ha codigo ou a resposta e longa. Fica
+ * Abre sozinho quando ha passos/fontes, quando ha codigo ou a resposta e longa. Fica
  * aberto ate o ✕, o Esc, um clique fora ou o proximo comando.
  *
  * Depende de app.js (openRichPanel, closeRichPanel, renderMd, escHtml).

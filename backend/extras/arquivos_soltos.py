@@ -206,13 +206,7 @@ def responder(pergunta: str, sessao: str) -> tuple[str, str] | None:
 
 
 def _falavel(t: str) -> str:
-    t = re.sub(r"[*_#`|]+", "", t)
-    frases, saida = re.split(r"(?<=[.!?])\s+", t.strip()), ""
-    for f in frases:
-        if saida and len(saida) + len(f) > 280:
-            return saida + " O resto está na tela, senhor."
-        saida = f"{saida} {f}".strip()
-    return saida if len(saida) < 400 else saida[:300].rsplit(" ", 1)[0] + "... O resto está na tela, senhor."
+    return re.sub(r"[*_#`|]+", "", t).strip()
 
 
 _RESUMO = re.compile(r"\bresum|\bdo que se trata\b|\bde que se trata\b|\bsobre o que\b|\bpontos (?:principais|importantes)\b|"

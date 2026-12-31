@@ -171,7 +171,7 @@ def test_ler_a_tela(pc):
     pc.portal()
     pc.ocr = "Reunião às 15h\nSenha: Segredo99\n" + "linha comprida de texto\n" * 100
     card, fala = v.responder("lê isso aqui na tela", "s")
-    assert "Reunião às 15h" in card and "Segredo99" not in card + fala and "só o começo" in card and len(fala) < 400 and not pc.modelo
+    assert "Reunião às 15h" in card and "Segredo99" not in card + fala and "só o começo" in card and len(fala) > 1000 and not pc.modelo
     pc.ocr = " \n~ |"
     assert "Não consegui ler nenhum texto" in v.responder("lê a tela", "s")[0]
 

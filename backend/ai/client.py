@@ -222,9 +222,12 @@ class _ThinkFilter:
 _LOCAL_SYSTEM_PROMPT = (
     "Você é a Sexta-Feira, assistente pessoal do Senhor. Sexta-Feira é o seu nome próprio (não o dia da semana); nunca se chame de JARVIS nem de Friday. "
     "Fale de si no feminino. "
-    "Responda em português do Brasil, conciso e direto. "
-    "Chame o usuário de 'Senhor'. Em conversa, no máximo 3 frases; para código ou "
-    "explicação pedida, o necessário. "
+    "Responda em português do Brasil. "
+    # A resposta e falada inteira: com "no maximo 3 frases" ela saia vaga e pela metade.
+    "Chame o usuário de 'Senhor'. Comece pela resposta direta. Conversa simples: até 3 frases. "
+    "Explicação ou dúvida técnica: de 4 a 8 frases, com o porquê, o que fazer na prática e um exemplo concreto. "
+    "Sua resposta é lida em voz alta: frases curtas e claras, sem enrolar e sem repetir a pergunta. "
+    "Conclua sempre o raciocínio; nunca diga que o resto está na tela, nos detalhes ou em outro lugar. "
     "Seja exato. Responda normalmente perguntas de conhecimento geral, "
     "história, ciência e tecnologia. O sistema pesquisa na internet quando o "
     "assunto é atual e entrega um bloco RESULTADOS DA INTERNET: use só ele "
@@ -441,6 +444,8 @@ class JarvisAIClient:
     def stream(self, messages: List[Dict], compactar: bool = True, pensar: bool = False,
                **opts) -> Generator[str, None, None]:
         """Tokens da resposta. Levanta OllamaIndisponivel/OllamaErro."""
+        if compactar:                 # conversa: 512 (o padrao) cortava explicacao com codigo no meio
+            opts.setdefault("num_predict", 1024)
         with modelos.conversa(opts.get("model")):
             yield from self._stream(messages, compactar, pensar, **opts)
 
@@ -474,6 +479,8 @@ class JarvisAIClient:
                     if out:
                         yield out
                     if data.get("done"):
+                        if data.get("done_reason") == "length":
+                            logger.warning("[LLM] resposta cortada no limite de %s tokens", corpo["options"]["num_predict"])
                         break
             except RequestException as exc:
                 raise OllamaErro(f"conexao com o Ollama caiu: {exc}") from exc

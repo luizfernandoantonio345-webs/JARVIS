@@ -204,5 +204,4 @@ def _ler_em_voz(texto: str) -> tuple[str, str]:
     cortou = len(texto) > MAX_LEITURA
     corpo = (texto[:MAX_LEITURA].rsplit("\n", 1)[0] if cortou else texto).replace("```", "'''")
     fala = re.sub(r"\s+", " ", corpo)
-    fala = fala if len(fala) <= 300 else fala[:300].rsplit(" ", 1)[0] + "... O resto está na resposta escrita."
     return f"Está escrito, senhor:\n```\n{corpo}\n```" + ("\n(só o começo; a tela tem mais texto)" if cortou else ""), f"Está escrito: {fala}"
