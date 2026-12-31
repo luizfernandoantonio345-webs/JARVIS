@@ -175,10 +175,21 @@ def _wav(x: np.ndarray) -> bytes:
     return b.getvalue()
 
 
+_tocando: subprocess.Popen | None = None
+
+
+def parar_wav() -> None:
+    """Corta no meio o que tocar_wav esta tocando."""
+    p = _tocando
+    if p and p.poll() is None:
+        p.terminate()
+
+
 def tocar_wav(dados: bytes) -> None:
     """Toca pela saida padrao (PipeWire), sem depender da janela.
     Por arquivo: "pw-play -" (stdin) retorna sem tocar nada (medido: 0,6 s
     para um audio de 2,3 s) -- a voz sem janela saia muda."""
+    global _tocando
     import tempfile
     if _instancia:
         _instancia.som_ate = float("inf")
@@ -186,12 +197,19 @@ def tocar_wav(dados: bytes) -> None:
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as f:
             f.write(dados)
             f.flush()
-            r = subprocess.run(["pw-play", f.name], timeout=120, capture_output=True, text=True)
-            if r.returncode != 0:
-                log.warning("[ESCUTA] pw-play falhou (%s): %s", r.returncode, r.stderr[:120])
+            p = _tocando = subprocess.Popen(["pw-play", f.name], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            try:
+                erro = p.communicate(timeout=120)[1] or ""
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.communicate()
+                raise
+            if p.returncode > 0:                  # negativo = parar_wav()
+                log.warning("[ESCUTA] pw-play falhou (%s): %s", p.returncode, erro[:120])
     except Exception as e:
         log.warning("[ESCUTA] nao consegui tocar o audio: %s", e)
     finally:
+        _tocando = None
         if _instancia:
             _instancia.som_ate = time.time() + ECO_S
 

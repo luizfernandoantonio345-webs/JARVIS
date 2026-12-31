@@ -58,7 +58,7 @@ def test_hora_repetida_nao_vai_ao_modelo(monkeypatch):
     from services import chat_service as cs
     monkeypatch.setattr(cs, "call_llm_stream", lambda *a, **k: iter(["São 14:30 horas, Senhor."]))
     r = cs.responder_texto("Sexta-feira, que horas são? Que horas são? Sexta-feira, que horas são?", "t-hora")
-    assert re.match(r"São \d+h\d*", r) and "14:30" not in r
+    assert re.match(r"São \d+(?:h\d+| horas em ponto)", r) and "14:30" not in r
 
 
 def test_o_modelo_sabe_que_horas_sao_e_le_o_nome_certo():

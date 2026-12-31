@@ -356,7 +356,7 @@ function sendMessage(msg){
   const porVoz=!!window._origemVoz;window._origemVoz=false;
   _conv.turno=porVoz?'abrir':'estado';_conv.falou=false;_convAvisar('sessao');
   if(currentStream){currentStream.abort();currentStream=null;}
-  if(window.JarvisTTS)window.JarvisTTS.calar();_ttsStream.reset();
+  if(window.JarvisTTS)window.JarvisTTS.calar();_ttsStream.reset();_falaParada=null;
   clearResponse();resPanel.classList.add('show');
   window.JarvisDetalhes?.novo(msg);
   document.getElementById('stlive').textContent='STATUS: PROCESSANDO...';
@@ -396,11 +396,13 @@ function sendMessage(msg){
             removeThinking();showResponse(ev.response);setSpeaking(true,3500);
             // card maior que a fala (relatorio, specs): abre o painel de detalhes
             window.JarvisDetalhes?.fim(ev.response,{forcar:!!(ev.fala&&ev.fala!==ev.response)});
-            addConvEntry('jarvis',ev.response);_falarResposta(_fala,ev.tier==='instant'||ev.tier==='acao');spoke=true;
+            addConvEntry('jarvis',ev.response);_falarResposta(_fala);spoke=true;
             // Pergunta de volta ("Qual musica, senhor?"): ouve a resposta sem
             // precisar de "Sexta-Feira" de novo, como a Alexa.
             if(porVoz&&(ev.tier==='instant'||ev.tier==='acao')&&/\?\s*$/.test(_fala)&&_ouvirResposta())_conv.turno='';
             addEvent('ok',`RESP [${ev.tier||'turbo'}]: ${_fala.substring(0,60)}…`);
+          }else if(ev.type==='fala'){
+            _ttsStream.resumo=ev.modo==='resumo';
           }else if(ev.type==='step'){
             // passos ao vivo (pesquisando, lendo cada site, escrevendo)
             window.JarvisDetalhes?.passo(ev);addEvent('info',ev.texto.substring(0,60));
@@ -493,7 +495,7 @@ function connectWS(){
             if(/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t)&&!/grava/i.test(t))return;
           }
           if(window.JarvisTTS&&window.JarvisTTS.estaFalando()&&/^(para|pare|parar|chega|sil[eê]ncio|cala|stop)\b/i.test(t)&&!/grava/i.test(t)){
-            window.JarvisTTS.calar();addEvent('voice','FALA INTERROMPIDA');return;
+            _pararFala();return;
           }
           if(_pttWhisper||!t)return;
           _executarFalado(t,'OUVI (local): '+t.substring(0,60));
@@ -628,6 +630,7 @@ function runCmd(raw){
   const cmd=raw.trim().toLowerCase();
   if(!cmd)return;
   if(typeof _respostaFaladaAConfirmacao==='function'&&_respostaFaladaAConfirmacao(raw))return;
+  if(_continuarFala(raw))return;
   _hasInteracted=true;
   let ran=false;
   // Comando de tela so quando a frase E o comando ("fechar", "mostrar tudo").
@@ -653,30 +656,47 @@ function _limparParaFala(texto){
 }
 // Resposta inteira de uma vez (turbo/WS): tambem vai frase a frase, para a
 // primeira (curta) sintetizar e tocar logo enquanto as outras sao geradas.
-function _falarResposta(texto,inteira){
+function _falarResposta(texto){
   if(_ttsMudo()||!window.JarvisTTS||!texto)return;
   window.JarvisTTS.calar();
-  _ttsStream.reset();if(inteira)_ttsStream.MAX_FRASES_AGORA=99;
-  _ttsStream.token(texto);_ttsStream.fim();
+  _ttsStream.reset();_ttsStream.token(texto);_ttsStream.fim();
 }
 // Fala em streaming: cada frase vai para a fila do TTS assim que termina,
 // e a voz comeca enquanto o modelo ainda escreve o resto. Blocos de codigo
 // nao sao lidos: viram uma frase so ao fechar.
+//
+// Ela fala a resposta ATE O FIM. So a muito longa (mais de 1 min de voz) para num
+// fim de frase e pergunta se continua; "continua" segue dali, sem chamar o modelo.
+// "Fala só o resumo" (extras/tom.py) volta para as 2 primeiras frases.
 const _ttsStream={
-  buf:'',emCodigo:false,falouCodigo:false,
-  // Fala as 2 primeiras frases (ate ~260 caracteres) e avisa que o resto esta
-  // na tela: resposta longa lida inteira cansa e prende o microfone.
-  MAX_FRASES:2,MAX_CHARS:260,
-  reset(){this.buf='';this.emCodigo=false;this.falouCodigo=false;this.frases=0;this.chars=0;this.cortou=false;this.MAX_FRASES_AGORA=this.MAX_FRASES;},
+  buf:'',emCodigo:false,falouCodigo:false,chars:0,frases:0,resto:[],resumo:false,
+  MAX_CHARS:900,FOLGA:400,FRASES_RESUMO:2,
+  MAX_PEDACO:420,                              // o servidor le ate 500 letras por vez
+  reset(){this.buf='';this.emCodigo=false;this.falouCodigo=false;this.frases=0;this.chars=0;this.resto=[];this.resumo=false;},
   _enviar(frase){
     const limpo=_limparParaFala(frase);
     if(!(limpo&&/[\p{L}\p{N}]/u.test(limpo)&&window.JarvisTTS&&!_ttsMudo()))return;
-    if(this.cortou)return;
-    if(this.MAX_FRASES_AGORA<99&&(this.frases>=this.MAX_FRASES_AGORA||this.chars+limpo.length>this.MAX_CHARS*1.3)){
-      if(this.frases>0){this.cortou=true;const soRosto=!!(window.JarvisModoRosto&&window.JarvisModoRosto.ativo());if(!soRosto)window.JarvisDetalhes?.abrir();window.JarvisTTS.enfileirar(soRosto?'O resto está nos detalhes, senhor.':'Os detalhes estão na tela.');return;}
-    }
-    this.frases++;this.chars+=limpo.length;
-    window.JarvisTTS.enfileirar(limpo);
+    this.frases++;
+    for(const p of _partirFrase(limpo,this.MAX_PEDACO))this._por(p);
+  },
+  _por(p){
+    const cheio=this.resumo?this.frases>this.FRASES_RESUMO:this.chars&&this.chars+p.length>this.MAX_CHARS;
+    if(this.resto.length||cheio){this.resto.push(p);return;}
+    this.chars+=p.length;
+    window.JarvisTTS.enfileirar(p);
+  },
+  // Acabou a resposta: fala o que sobrou ou pergunta se continua.
+  _fechar(){
+    const resto=this.resto;this.resto=[];
+    if(!resto.length)return;
+    const falta=resto.reduce((n,p)=>n+p.length,0);
+    // termina em pergunta ("Posso enviar, senhor?"): ele ouve tudo antes de responder
+    const pergunta=/\?\s*$/.test(resto[resto.length-1]);
+    if(!this.resumo&&(falta<=this.FOLGA||pergunta)){resto.forEach(p=>window.JarvisTTS.enfileirar(p));return;}
+    _falaParada={resto,perguntou:!this.resumo,ate:Date.now()+FALA_PARADA_MS};
+    if(this.resumo)return;
+    window.JarvisTTS.enfileirar('Quer que eu continue, senhor?');
+    if(_conv.turno)_conv.turno='pergunta';     // a resposta vale sem dizer "Sexta-Feira"
   },
   token(t){
     this.buf+=t;
@@ -701,8 +721,48 @@ const _ttsStream={
       return;
     }
   },
-  fim(){if(!this.emCodigo)this._enviar(this.buf);this.reset();}
+  fim(){if(!this.emCodigo)this._enviar(this.buf);this._fechar();this.reset();}
 };
+// Frase maior que o limite do servidor sairia cortada: divide na pontuacao ou no espaco.
+function _partirFrase(t,max){
+  const partes=[];
+  while(t.length>max){
+    const pedaco=t.slice(0,max);
+    const corte=Math.max(pedaco.lastIndexOf('; '),pedaco.lastIndexOf(', '),pedaco.lastIndexOf(': '));
+    const i=corte>max/3?corte+1:pedaco.lastIndexOf(' ')>0?pedaco.lastIndexOf(' '):max;
+    partes.push(t.slice(0,i).trim());t=t.slice(i).trim();
+  }
+  if(t)partes.push(t);
+  return partes;
+}
+// O que ela deixou de falar: resposta muito longa, resumo ou "Sexta-Feira, para".
+const FALA_PARADA_MS=10*60*1000,INTERROMPIDA_MS=2*60*1000;   // interrompida: depois disso "continua" e a musica
+let _falaParada=null;
+const _SEGUE=/^(?:(?:pode )?(?:continu(?:a|e|ar)|seguir|segue|prosseg(?:ue|uir)|prossiga|termin(?:a|e|ar))(?: (?:falando|a falar|lendo|a ler|a resposta|de onde parou|o que (?:estava|tava) (?:falando|dizendo)))?|(?:fala|le|diz|quero ouvir) o resto|e o resto)$/;
+const _SIM=/^(?:sim|quero|quero sim|pode|pode sim|claro|isso|vai|manda|manda ver|por favor|uhum|aham|ok|beleza)$/;
+const _NAO=/^(?:nao|nao precisa|nao quero|agora nao|ta bom|ta bom assim|chega|deixa|deixa pra la|ja basta|e so isso|so isso)$/;
+function _pararFala(){
+  const falta=[...window.JarvisTTS.restante(),..._ttsStream.resto];
+  window.JarvisTTS.calar();
+  if(falta.length)_falaParada={resto:falta,perguntou:false,ate:Date.now()+INTERROMPIDA_MS};
+  else if(_falaParada)_falaParada.perguntou=false;
+  addEvent('voice','FALA INTERROMPIDA');
+}
+// "Continua", "sim" ou "não" para "Quer que eu continue?": resolve aqui, na hora.
+function _continuarFala(raw){
+  const p=_falaParada;
+  if(!p||Date.now()>p.ate||currentStream||!window.JarvisTTS)return false;
+  const t=_nomeDela(raw).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.!?,;:]+/g,' ').replace(/\s+/g,' ').trim()
+    .replace(/^(?:friday|jarvis) /,'').replace(/ (?:friday|jarvis|por favor|senhora)$/,'');
+  const segue=_SEGUE.test(t)||p.perguntou&&_SIM.test(t);
+  if(!segue&&!(p.perguntou&&_NAO.test(t)))return false;
+  _falaParada=null;addConvEntry('user',raw);
+  window.JarvisTTS.calar();_ttsStream.reset();
+  _conv.turno='abrir';_conv.falou=false;
+  if(segue){p.resto.forEach(f=>{_ttsStream.frases++;_ttsStream._por(f);});_ttsStream._fechar();_ttsStream.reset();}
+  else window.JarvisTTS.enfileirar('Certo, senhor.');
+  return true;
+}
 // Avisos do TTS: sem isso a voz falhava em silencio.
 window.addEventListener('jarvis-tts',e=>{
   const{estado,info}=e.detail||{};
@@ -1029,8 +1089,7 @@ function _iniciarSRChrome(SR){
       // "Sexta-Feira, para" / "chega" / "silencio" corta a fala no meio. Exige o
       // "Sexta-Feira" junto: "para" sozinho aparece na propria fala dele.
       if(_STOP_RE.test(_nomeDela(transcript,true))){
-        window.JarvisTTS.calar();_segTratado.add(chave);
-        addEvent('voice','FALA INTERROMPIDA');_capturaFimEm=Date.now();
+        _pararFala();_segTratado.add(chave);_capturaFimEm=Date.now();
       }
       continue;
     }
@@ -1475,60 +1534,6 @@ initSpeech=function(){
 // OSINT Investigation | Code Analysis | System Architect
 // ══════════════════════════════════════════════════════════════════════════════
 
-// ── INTENT DETECTION ─────────────────────────────────────────────────────────
-function detectIntent(msg){
-  const m=msg.toLowerCase();
-  // OSINT: investigação de telefone, IP, email, perfil
-  const osintKw=[
-    'hackear','hackear o','localizar','rastrear','investigar','investigação',
-    'número de telefone','número desse','osint','quem é esse número',
-    'descobrir onde','descobrir quem','encontrar essa pessoa',
-    'pesquisa o ip','pesquisa o número','pesquisa esse número',
-    'quem é dono','dono do número','dono desse número',
-    'pesquisar número','buscar número','informações sobre o número',
-    'que número é esse','localização dessa pessoa',
-  ];
-  if(osintKw.some(k=>m.includes(k))) return 'osint';
-  // Regex: phone numbers in message
-  if(/\+?\d[\d\s\-().]{8,18}\d/.test(msg)&&/(localiz|investig|hackear|osint|rastr|descobrir|quem|número|phone)/i.test(msg)) return 'osint';
-  // IP addresses
-  if(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/.test(msg)&&/(investigar|osint|ip|localiz|rastr)/i.test(msg)) return 'osint';
-
-  // CODE ANALYSIS: analisar arquivos, erros, bugs
-  const analyzeKw=[
-    'analise o arquivo','analise esse arquivo','analise esse código','analise o código',
-    'analise o main','analise o backend','analise o frontend',
-    'o que está errado','o que está dando errado','o que está errado no arquivo',
-    'analyze the file','analyze this code','what\'s wrong',
-    'qual é o bug','qual é o erro','me explique o erro',
-    'me explique o código','explique esse arquivo','explique o código',
-    'bug no arquivo','erro no arquivo','problema no arquivo',
-    'debug o arquivo','debug o código','review o arquivo',
-    'o que tem de errado','encontre o bug','encontre o erro',
-    'qual o erro do arquivo','corrija o arquivo','corrija o código',
-  ];
-  if(analyzeKw.some(k=>m.includes(k))) return 'code_analysis';
-  // File path patterns with analysis intent
-  if(/(analise|analyze|revise|review|debug|erro|bug|errado|problema|explain|explique)/.test(m)&&/\.(py|js|ts|jsx|tsx|java|go|rs|php|rb|cs|cpp|html|css|sql|sh)/.test(m)) return 'code_analysis';
-
-  // ARCHITECT: criar sistemas, apps, planos de desenvolvimento
-  const archKw=[
-    'criar sistema de','criar um sistema','criar app de','criar um app',
-    'criar plataforma','criar uma plataforma','desenvolver sistema','desenvolver app',
-    'quero criar um sistema','quero criar um app','quero desenvolver',
-    'plano para sistema','arquitetura para','arquitetura de sistema',
-    'como criar um sistema','como criar um app','design de sistema',
-    'system design','plano completo para','estrutura do sistema',
-    'me mostre a linguagem','que tecnologia usar','que stack usar',
-    'preciso criar um','preciso de um sistema','quero montar um',
-    'montar um sistema','montar um app','criar um e-commerce',
-    'criar um saas','criar um marketplace',
-  ];
-  if(archKw.some(k=>m.includes(k))) return 'architect';
-
-  return null;
-}
-
 // ── TARGET EXTRACTORS ─────────────────────────────────────────────────────────
 function extractOsintTarget(msg){
   // Phone number
@@ -1803,7 +1808,7 @@ async function runOsintInvestigation(msg){
     const data=await r.json();
     renderOsintPanel(data);
     const voice=data.voice_response||'Investigação concluída, Senhor.';
-    showResponse(voice);addConvEntry('jarvis',voice);
+    showResponse(voice);_falarResposta(voice);addConvEntry('jarvis',voice);
     addEvent('ok','OSINT concluído: '+(target||'').substring(0,40));
     showToast('OSINT CONCLUÍDO','success');
   }catch(e){
@@ -1872,31 +1877,19 @@ async function runArchitectPlan(msg){
   }
 }
 
-// ── PATCH runCmd TO USE INTENT DETECTION ──────────────────────────────────────
+// ── PAINEIS QUE NAO PASSAM PELA CONVERSA ──────────────────────────────────────
+// So com pedido explicito. Aqui havia listas de palavras ("explica", "resume", "qual é o
+// erro", "como criar um app"...) que desviavam a pergunta para um painel sem voz: ela
+// nunca chegava à Sexta-Feira. Pergunta e pedido comum vão sempre para a conversa.
+function _querInvestigar(cmd){
+  return /^(?:(?:friday|jarvis)\W+)?(?:investiga|investigue|investigar|osint|rastreia|rastreie|rastrear)(?![\p{L}])/iu.test(_nomeDela(cmd))&&!!extractOsintTarget(cmd).target;
+}
 const _origRunCmdV7=window.runCmd;
 window.runCmd=function(raw){
   const cmd=(raw||'').trim();
   if(!cmd)return;
   _hasInteracted=true;
-
-  const intent=detectIntent(cmd);
-
-  if(intent==='osint'){
-    showAll();
-    runOsintInvestigation(cmd);
-    return;
-  }
-  if(intent==='code_analysis'){
-    showAll();
-    runCodeAnalysis(cmd);
-    return;
-  }
-  if(intent==='architect'){
-    showAll();
-    runArchitectPlan(cmd);
-    return;
-  }
-
+  if(_querInvestigar(cmd)){showAll();runOsintInvestigation(cmd);return;}
   // Default: original handler
   return _origRunCmdV7(cmd);
 };
@@ -2766,34 +2759,12 @@ setTimeout(refreshModelBadge,2000);setInterval(refreshModelBadge,60000);
   }
 })();
 
-// ── #26: F-KEY INTENT DETECTION UPGRADE ──────────────────────────────────────
-// Update existing runCmd to detect v8.0 intents
+// ── #26: DIAGRAMA ─────────────────────────────────────────────────────────────
+// Desenhado no painel (Mermaid), que a conversa nao faz.
 const _origRunCmd=window.runCmd;
 window.runCmd=function(raw){
-  if(!raw)return;
-  const msg=raw.toLowerCase().trim();
-  // v8.0 intents
-  if(msg.startsWith('gera ')||msg.startsWith('cria o código')||msg.startsWith('generate ')){
-    const desc=raw.replace(/^(gera|cria o código|generate)\s+/i,'').trim();
-    if(desc){runGenerateCode(desc);return;}
-  }
-  if(msg.startsWith('resume ')||msg.startsWith('summarize ')||msg.startsWith('resumo de ')){
-    const t=raw.replace(/^(resume|summarize|resumo de)\s+/i,'').trim();
-    if(t){runSummarize(t);return;}
-  }
-  if(msg.startsWith('explica ')||msg.startsWith('explain ')){
-    const t=raw.replace(/^(explica|explain)\s+/i,'').trim();
-    if(t){runExplain(t);return;}
-  }
-  if(msg.startsWith('diagrama ')||msg.startsWith('cria diagrama ')||msg.startsWith('diagram ')){
-    const t=raw.replace(/^(diagrama|cria diagrama|diagram)\s+/i,'').trim();
-    if(t){runGenerateDiagram(t);return;}
-  }
-  if(msg.startsWith('testes para ')||msg.startsWith('generate tests ')){
-    const t=raw.replace(/^(testes para|generate tests)\s+/i,'').trim();
-    if(t){runGenerateTests(t);return;}
-  }
-  // Fall through to original runCmd
+  const m=/^(?:cria |faz |gera )?(?:um )?diagrama (?:de |do |da |para )?(.{4,})$/i.exec((raw||'').trim());
+  if(m){runGenerateDiagram(m[1]);return;}
   _origRunCmd(raw);
 };
 

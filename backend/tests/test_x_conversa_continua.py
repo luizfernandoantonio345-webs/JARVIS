@@ -236,8 +236,17 @@ def test_aviso_pela_caixa_de_som_nao_vira_pedido(monkeypatch):
     e.conversa.desde -= 10
     monkeypatch.setattr(el, "_instancia", e)
     durante = []
-    monkeypatch.setattr(el.subprocess, "run", lambda *a, **k: durante.append(e._em_conversa(time.time()))
-                        or subprocess.CompletedProcess(a, 0, "", ""))
+
+    class Toca:
+        returncode = 0
+
+        def __init__(self, *a, **k):
+            pass
+
+        def communicate(self, timeout=None):
+            durante.append(e._em_conversa(time.time()))
+            return "", ""
+    monkeypatch.setattr(el.subprocess, "Popen", Toca)
     assert e._em_conversa(time.time() - 1)
     el.tocar_wav(b"RIFF")
     assert durante == [False] and not e._em_conversa(time.time() - 1)

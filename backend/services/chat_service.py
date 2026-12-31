@@ -752,6 +752,10 @@ def eventos(message: str, session_id: str = "default") -> Iterator[Evento]:
             log.exception("[CHAT] falha ao responder")
             yield {"type": "error", "detail": str(exc)}
     partes: list[str] = []
+    if not (session_id or "").startswith(PREFIXO_PROVA):
+        from extras import tom
+        if tom.so_resumo():
+            yield {"type": "fala", "modo": "resumo"}       # a tela fala frase a frase: precisa saber antes
     for ev in com_caderno(_seguro(), session_id, message, registrar, t0):
         if ev["type"] == "token":
             partes.append(ev.get("content") or "")

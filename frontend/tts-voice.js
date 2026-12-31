@@ -5,7 +5,7 @@
  * responder às vogais e pausas em vez de pulsar numa senoide fixa.
  *
  * Fila por frase: o app.js entrega cada frase assim que o modelo termina de
- * escrevê-la (`enfileirar`). A síntese de todas começa na hora, em paralelo,
+ * escrevê-la (`enfileirar`). A síntese das próximas começa na hora, em paralelo,
  * e elas tocam em ordem — a primeira frase sai enquanto o resto ainda está
  * sendo gerado, em vez de esperar a resposta inteira.
  *
@@ -37,7 +37,8 @@ let tocando = false;        // há áudio saindo agora
 let nivel = 0;
 let _fimEm = 0;
 let _geracao = 0;           // muda a cada calar(): itens antigos se descartam
-let _fila = [];             // [{texto, som: Promise<Blob|Fluxo|null>, ger, resolver}]
+let _fila = [];             // [{texto, som: Promise<Blob|Fluxo|null>|null, ger, resolver}]
+const ADIANTAR = 3;         // frases sintetizadas antes da vez: resposta longa não pede 20 de uma vez
 let _rodando = false;
 let _bloqueado = null;      // item barrado pelo autoplay, à espera de gesto
 
@@ -203,15 +204,25 @@ function _tocarSom(som, ger) {
   });
 }
 
+function _adiantar() {
+  for (const item of _fila.slice(0, ADIANTAR)) item.som ??= _sintetizar(item.texto);
+}
+
+/** Tira ESTE item. Depois de calar() a fila já é da resposta nova: shift() comeria a 1ª frase dela. */
+function _tirar(item) {
+  if (_fila[0] === item) _fila.shift();
+}
+
 async function _rodarFila() {
   if (_rodando) return;
   _rodando = true;
   try {
     while (_fila.length) {
+      _adiantar();
       const item = _fila[0];
       const som = await item.som;
-      if (item.ger !== _geracao) { _fila.shift(); item.resolver(false); continue; }
-      if (!som) { _fila.shift(); item.resolver(false); continue; }
+      if (item.ger !== _geracao) { _tirar(item); item.resolver(false); continue; }
+      if (!som) { _tirar(item); item.resolver(false); continue; }
       await _ligarAnalise();
       _avisar('tocando', item.texto.slice(0, 300));
       let r = await _tocarSom(som, item.ger);
@@ -230,7 +241,7 @@ async function _rodarFila() {
         return;
       }
       if (r === 'erro') _avisar('erro', 'falha ao tocar o áudio');
-      _fila.shift();
+      _tirar(item);
       item.resolver(r === 'ok');
     }
   } finally {
@@ -245,7 +256,8 @@ export function enfileirar(texto) {
   _garantir();
   _avisar('pedido', texto.slice(0, 40));
   return new Promise((resolver) => {
-    _fila.push({ texto, som: _sintetizar(texto), ger: _geracao, resolver });
+    _fila.push({ texto, som: null, ger: _geracao, resolver });
+    _adiantar();
     if (_bloqueado === null) _rodarFila();
   });
 }
@@ -254,6 +266,11 @@ export function enfileirar(texto) {
 export function falar(texto) {
   calar();
   return enfileirar(texto);
+}
+
+/** O que ainda não foi falado, a partir da frase que está tocando. */
+export function restante() {
+  return _fila.filter((i) => i.ger === _geracao).map((i) => i.texto);
 }
 
 /** Para tudo e esvazia a fila. */
@@ -319,4 +336,4 @@ function _aoGesto() {
   document.addEventListener(ev, _aoGesto, { capture: true, passive: true }));
 
 // Exposto também em window: o app.js é script clássico, não módulo.
-window.JarvisTTS = { falar, enfileirar, calar, nivelTTS, espectroTTS, analisadorTTS, estaFalando, diag };
+window.JarvisTTS = { falar, enfileirar, calar, restante, nivelTTS, espectroTTS, analisadorTTS, estaFalando, diag };

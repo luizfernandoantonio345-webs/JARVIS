@@ -71,9 +71,14 @@ def test_voz_da_noite_abaixa_e_desacelera_sem_mudar_o_timbre(monkeypatch):
 
 # ── fala curta ───────────────────────────────────────────────────────────────
 
-def test_encurta_so_de_noite_e_so_avisa_quando_corta(monkeypatch):
-    assert extras.ao_falar(LONGA) == LONGA
-    as_(monkeypatch, NOITE)
+def test_fala_inteira_de_dia_e_de_noite(monkeypatch):
+    for hora in (DIA, NOITE):
+        as_(monkeypatch, hora)
+        assert extras.ao_falar(LONGA) == tom.fala_inteira(LONGA) == LONGA
+
+
+def test_so_encurta_quando_ele_pede_e_so_avisa_quando_corta():
+    assert "só o resumo" in diz("fala só o resumo")
     curta = extras.ao_falar(LONGA)
     assert curta.endswith("tipo da linguagem. " + tom.NA_TELA) and "documentação" not in curta
     assert extras.ao_falar(curta) == curta == tom.fala_inteira(LONGA)
@@ -83,7 +88,7 @@ def test_encurta_so_de_noite_e_so_avisa_quando_corta(monkeypatch):
 
 
 def test_sem_janela_nao_manda_olhar_a_tela(monkeypatch):
-    as_(monkeypatch, NOITE)
+    tom._gravar(tamanho="resumo")
     monkeypatch.setattr(tom, "_tem_tela", lambda: False)
     r = extras.ao_falar(LONGA)
     assert r.endswith(tom.SEM_TELA) and "tela" not in r
@@ -92,8 +97,8 @@ def test_sem_janela_nao_manda_olhar_a_tela(monkeypatch):
 @pytest.mark.parametrize("fim", [
     "O total ficou em 1.250,50 reais.", "A reunião é às oito e meia.", "Posso apagar os arquivos?", "O voo sai à meia-noite.",
     "Cuidado, esse link parece falso.", "Isso não dá para desfazer.", "O senhor ainda tem um lembrete marcado."])
-def test_nunca_corta_o_que_importa(monkeypatch, fim):
-    as_(monkeypatch, NOITE)
+def test_nunca_corta_o_que_importa(fim):
+    tom._gravar(tamanho="resumo")
     r = extras.ao_falar(f"{LONGA} {fim}")
     assert r.endswith(f"{tom.NA_TELA} {fim}") and r.count("tela") == 1
 
@@ -104,8 +109,8 @@ def test_numero_e_abreviacao_nao_viram_fim_de_frase():
     assert "".join(tom._frases("a\n\n1. Pão\n2. Leite. Ok.")) == "a\n\n1. Pão\n2. Leite. Ok."
 
 
-def test_lista_sem_numero_tambem_encurta(monkeypatch):
-    as_(monkeypatch, NOITE)
+def test_lista_sem_numero_tambem_encurta():
+    tom._gravar(tamanho="resumo")
     r = extras.ao_falar("Achei alguns, senhor.\n1. Curso de Python básico\n2. Curso de Java avançado\n3. Curso de redes de computadores")
     assert "básico" in r and "Java" not in r and r.endswith(tom.NA_TELA)
     codigo = "Veja.\n```py\na\nb\nc\nd = um_nome_bem_grande_para_passar_do_aviso\n```"
@@ -121,7 +126,9 @@ def test_lista_sem_numero_tambem_encurta(monkeypatch):
     ("fala sussurrando", "sussurro"), ("voz normal", "normal"), ("volta pra voz normal", "normal"), ("volta com a sua voz normal", "normal"),
     ("fala normal", "normal"), ("voz automática", "automatico"), ("modo silencioso", "silencio"), ("ativa o modo silencioso", "silencio"),
     ("entra no modo silencioso", "silencio"), ("fica quieta", "silencio"), ("responde só na tela", "silencio"), ("pode falar", "falar"),
-    ("pode voltar a falar, Sexta-Feira", "falar"), ("sai do modo silencioso", "falar"), ("desliga o modo silencioso", "falar")])
+    ("pode voltar a falar, Sexta-Feira", "falar"), ("sai do modo silencioso", "falar"), ("desliga o modo silencioso", "falar"),
+    ("fala só o resumo", "resumo"), ("respostas mais curtas, por favor", "resumo"), ("seja mais breve", "resumo"),
+    ("fala a resposta completa", "completa"), ("fala até o fim", "completa"), ("para de cortar a fala", "completa"), ("não corta", "completa")])
 def test_entende(q, qual):
     assert tom.pedido(q) == qual
 
@@ -130,7 +137,8 @@ def test_entende(q, qual):
     "abaixa o volume", "mais baixo", "aumenta o som", "volume em 30", "coloca o celular no modo silencioso", "o que é modo silencioso?",
     "fala mais sobre Python", "fala mais baixo nível de programação", "ele falou mais alto que eu", "como falar mais devagar em público?",
     "fala com a minha mãe", "o preço está mais baixo", "aumentou a voz dele", "traduz fala mais baixo para inglês", "bom dia", "silêncio",
-    "pesquisa voz normal de barítono", "pode falar sobre Docker?", "me ensina a falar mais rápido em inglês", "usa a voz do ultron"])
+    "pesquisa voz normal de barítono", "pode falar sobre Docker?", "me ensina a falar mais rápido em inglês", "usa a voz do ultron",
+    "me dá um resumo", "fala o resumo da notícia", "fala tudo sobre Docker", "não corta o cabelo dele"])
 def test_conversa_comum_nao_casa(q):
     assert tom.pedido(q) is None
 
@@ -291,11 +299,12 @@ def test_lembrete_da_aba_de_produtividade_fala_no_silencio(client, edge, monkeyp
     assert client.get("/tts-iron/tts", params={"text": "Tomar remédio"}).headers["x-jarvis-tts"] == "ok"
 
 
-def test_conversa_de_noite_fala_curto_e_mostra_tudo(monkeypatch):
+def test_modo_resumo_fala_curto_e_mostra_tudo(monkeypatch):
     monkeypatch.setattr(tom, "direto", lambda p, s: (LONGA, LONGA) if "fastapi" in p else None)
     ev = lambda s: next(e for e in cs.eventos("fala do fastapi", s) if e["type"] == "turbo")
     assert "fala" not in ev("tom2")
-    as_(monkeypatch, NOITE)
+    tom._gravar(tamanho="resumo")
+    assert next(cs.eventos("fala do fastapi", "tom2")) == {"type": "fala", "modo": "resumo"}
     e = ev("tom2")
     assert e["response"] == LONGA and e["fala"].endswith(tom.NA_TELA)
     assert "fala" not in ev("prova-tom")
@@ -318,7 +327,7 @@ def test_ao_subir_cumprimenta_pela_hora_e_em_portugues(monkeypatch):
     assert ditas == [saudacao()]
 
 
-def test_comando_de_voz_sem_janela_de_noite(monkeypatch):
+def test_comando_de_voz_sem_janela_no_resumo(monkeypatch):
     import main
     from routes import jarvis_tts as m
     ditas = []
@@ -332,6 +341,6 @@ def test_comando_de_voz_sem_janela_de_noite(monkeypatch):
     monkeypatch.setattr(m, "sintetizar_wav", fala)
     monkeypatch.setattr(tom, "_tem_tela", lambda: False)
     monkeypatch.setattr(cs, "eventos", lambda q, s: iter([{"type": "token", "content": LONGA}]))
-    as_(monkeypatch, NOITE)
+    tom._gravar(tamanho="resumo")
     asyncio.run(main._executar_comando_voz("fala do fastapi"))
     assert len(ditas) == 3 and ditas[-1] == tom.SEM_TELA

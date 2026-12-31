@@ -290,7 +290,7 @@ def _mostrar(sessao: str, r: Rascunho) -> tuple[str, str]:
     aviso = f"\n\n{r.aviso}" if r.aviso else ""
     card = f"Para: {para}\nAssunto: {r.assunto}\n\n{r.texto}{aviso}\n\nPosso enviar, senhor?"
     corrido = " ".join(r.texto.split())
-    fala = (f"E-mail para {r.nome}, assunto {r.assunto}. {corrido[:300]}{'… O resto está na tela.' if len(corrido) > 300 else ''}"
+    fala = (f"E-mail para {r.nome}, assunto {r.assunto}. {corrido}"
             f"{' ' + r.aviso if r.aviso else ''} Posso enviar, senhor?")
     extras.confirmar(sessao, "enviar_email", {"rascunho": r.id}, card)
     return card, " ".join(fala.split())
@@ -491,7 +491,7 @@ def _inteiro(cartas: list[Carta], vazio: str) -> tuple[str, str]:
     card = f"De: {c.de} ({c.endereco})\nAssunto: {c.assunto}\nQuando: {_quando(c.data)}\n\n{corpo[:2500]}" + (
         "\n\n[O e-mail continua; mostrei só o começo.]" if longo else "")
     corrido = " ".join(corpo.split())
-    return card, f"De {c.de}, assunto {c.assunto}. {corrido[:500]}" + ("… O resto está na tela." if len(corrido) > 500 else "")
+    return card, f"De {c.de}, assunto {c.assunto}. {corrido[:2500]}" + ("… O e-mail continua; li só o começo." if longo else "")
 
 
 _RESUMIR = ("Você resume e-mails para o dono da caixa. Para cada e-mail escreva UMA linha: o número, ponto e o resumo em até 25 palavras, "

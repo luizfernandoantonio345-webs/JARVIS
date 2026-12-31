@@ -602,23 +602,50 @@ async def _executar_comando_voz(cmd: str):
     painel, pergunta de volta); sem janela, o backend executa e fala sozinho."""
     if await manager.enviar_locais({'type': 'comando_voz', 'texto': cmd}):
         return
-    from voice_v2.escuta_local import tocar_wav
-    from routes.jarvis_tts import sintetizar_wav
+    from services import chat_service, fala_longa
+    _calar_fala_local()
     if _STOP_FALA.match(cmd):
         return
-    from services import chat_service
-    r = await asyncio.to_thread(lambda: chat_service.coletar(chat_service.eventos(cmd, 'voz_local')))
-    import extras
-    resposta = extras.fala_inteira(r.get('fala') or r['response'] or '')
-    log.info('[ESCUTA] resposta (sem janela): %s', (resposta or '')[:120])
-    # sem janela nao ha tela: fala ate ~3 frases
-    frases = re.split(r'(?<=[.!?])\s+', (resposta or '').strip())
-    # todas sintetizam juntas; a primeira toca sem esperar as outras
-    sinteses = [asyncio.create_task(sintetizar_wav(f)) for f in frases[:3] if f]
-    from voice_v2.escuta_local import instancia as _escuta
+    frases = fala_longa.continuar(cmd)
+    if frases is None:
+        r = await asyncio.to_thread(lambda: chat_service.coletar(chat_service.eventos(cmd, 'voz_local')))
+        import extras
+        resposta = extras.fala_inteira(r.get('fala') or r['response'] or '')
+        log.info('[ESCUTA] resposta (sem janela): %s', (resposta or '')[:120])
+        frases = fala_longa.dividir(fala_longa.pedacos(resposta))
+    if len(frases) <= 3:
+        await _falar_local(frases)
+        return
+    # resposta comprida: a escuta segue livre para ouvir "Sexta-Feira, para"
+    _fala_local['tarefa'] = asyncio.create_task(_falar_local(frases, abrir=True))
+
+
+_fala_local: dict = {'tarefa': None, 'falta': []}
+
+
+def _calar_fala_local() -> None:
+    """Pedido novo (ou "para") no meio da fala: corta e guarda o que faltava para o "continua"."""
+    tarefa = _fala_local['tarefa']
+    if not tarefa or tarefa.done():
+        return
+    from services import fala_longa
+    from voice_v2.escuta_local import parar_wav
+    fala_longa.parou([f for f in _fala_local['falta'] if f != fala_longa.PERGUNTA] + fala_longa.guardado())
+    tarefa.cancel()
+    parar_wav()
+
+
+async def _falar_local(frases: list[str], abrir: bool = False) -> None:
+    from routes.jarvis_tts import sintetizar_wav
+    from voice_v2.escuta_local import instancia as _escuta, tocar_wav
+    # sintetiza as proximas enquanto uma toca; a primeira sai sem esperar as outras
+    sinteses = [asyncio.create_task(sintetizar_wav(f)) for f in frases[:3]]
     try:
-        for frase, tarefa in zip([f for f in frases[:3] if f], sinteses):
-            audio = await tarefa
+        for i, frase in enumerate(frases):
+            _fala_local['falta'] = frases[i:]
+            if len(sinteses) < min(len(frases), i + 3):
+                sinteses.append(asyncio.create_task(sintetizar_wav(frases[len(sinteses)])))
+            audio = await sinteses[i]
             if audio:
                 if _escuta():
                     _escuta().voz('tocando', frase)
@@ -628,6 +655,8 @@ async def _executar_comando_voz(cmd: str):
             tarefa.cancel()
         if _escuta():
             _escuta().voz('fim')
+    if abrir and _escuta():
+        _escuta().conversa.abrir(pergunta=frases[-1].endswith('?'))
 
 
 async def _init_escuta_local():
@@ -870,7 +899,7 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
                                             'full_response': full[:300]})
                         if full:
                             asyncio.create_task(_speak_bg(full))
-                        await ws.send_json(speaking_msg(full[:200]))      # so a tela que pediu fala
+                        await ws.send_json(speaking_msg(full))      # so a tela que pediu fala
                         continue
                     # Laço indisponível: cai no caminho de conversa sem reclamar.
 
@@ -892,7 +921,7 @@ async def websocket_endpoint(ws: WebSocket, session_id: str = ''):
             fala = r.get('fala') or full
             if fala:
                 asyncio.create_task(_speak_bg(fala))
-            await ws.send_json(speaking_msg(fala[:200]))
+            await ws.send_json(speaking_msg(fala))
 
     except WebSocketDisconnect:
         log.info('[WS] Desconectado: %s', session_id)
